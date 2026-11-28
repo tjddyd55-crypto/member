@@ -82,3 +82,17 @@
 | 2026-11-29 | 전체 타입 검사 | `npm run typecheck` | PASS | 종료 코드 0 |
 | 2026-11-29 | 전체 테스트 재실행 | `npm test` | PASS | 로컬 Postgres 55432. 도메인 73개, API 423개. local-profile-link 4개, local-access 13개, local-join 10개, local-approval 5개, member-book-regression 4개 포함. P1-07 가상 지구와 연결 이력 잔여 0건 확인 |
 | 2026-11-29 | 원격 CI 및 실기기 QA | — | NOT_RUN | |
+
+## PHASE 1 — P1-08
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-29 | ADD-ONLY 확인 | `git diff origin/develop -- prisma/schema.prisma`, 마이그레이션 SQL 검토 | PASS | 신규 마이그레이션 1개. enum·테이블·인덱스 생성과 새 테이블 외래 키 2개 추가. 기존 테이블 변경 0건. `LocalMemberClassChange`와 `admin-members.ts`는 develop과 동일 |
+| 2026-11-29 | 로컬 DB 적용 | 이전 P1-08 변경 복구 후 `npx prisma migrate deploy` | PASS | Postgres 55432의 public에 적용하고 체크섬 일치 확인. `changedByUserId` NOT NULL 확인. 이전 `changedByAdminId` 컬럼 및 actor CHECK 제약 0개 |
+| 2026-11-29 | Prisma Client | `npm run db:generate` | PASS | 종료 코드 0 |
+| 2026-11-29 | 린트 | `npm run lint` | PASS | 3개 워크스페이스, 종료 코드 0 |
+| 2026-11-29 | 타입 검사 | `npm run typecheck` | PASS | 7개 워크스페이스, 종료 코드 0 |
+| 2026-11-29 | 전체 테스트 | `npm test` | PASS | 도메인 73개 + API 429개 = 502개. P1-08 6개 포함. 본사 지정의 분류 이력 0행, 지정 이력·감사로그 메타, 수동 전환 전 되돌리기 거부 및 전환 후 되돌리기 성공 확인. 테스트 임시 스키마 잔여 0개 |
+| 2026-11-29 | 관리자 웹 빌드 | `npm run build -w @member/gathering-admin` | PASS | 종료 코드 0. Vite 500 kB 초과 청크 경고 |
+| 2026-11-29 | Prisma 스키마 | `npx prisma validate` | PASS | 종료 코드 0. Prisma 설정 사용 중단 예정 경고 |
+| 2026-11-29 | P1-08 후보 이름 검색·페이지 | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build -w @member/gathering-admin` | PASS | 종료 코드 모두 0. 도메인 73개 + API 431개 = 504개. 51번째 후보 지정, 로컬 범위, 전화·이메일 비노출 및 엄격한 쿼리 검증 통과. 테스트 임시 스키마 제거 확인. Vite 500 kB 초과 청크 경고 |

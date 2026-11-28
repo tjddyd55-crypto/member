@@ -14,7 +14,6 @@
 - P8-05 휴대폰 본인 확인은 유료 연동 승인 대기. 별도 트랙 JCI-4(12/1 09:00 KST) 유지.
 - 로컬 관리자의 명시적 본인 확인과 메모를 받아 기존 프로필을 앱 계정에 연결한다. 후보는 이름·회원번호로 찾을 수 있으며 연결과 해제는 감사로그와 이력에 기록한다(D-8).
 
-## 다음 작업 (P1-08 — WAITING_QUOTA, 2026-11-29 07:42 KST 이후 재개)
-- WIP 브랜치 `feat/local-p1-08`(push됨, PR 없음, 커밋 `wip(local)...`). 구현·API 테스트 6개(local-owner-assignment) 통과·typecheck 통과 확인. **남은 것**: 전체 `npm test`/build, 관리자 웹 build, docs(TASK_QUEUE·PROGRESS·TEST_RESULTS), 자기검토 후 PR.
-- 검토 필요: 마이그레이션이 기존 `local_member_class_changes.changedByUserId`를 NULL 허용으로 바꾸고 `changedByAdminId` 추가(+CHECK 둘 중 하나 필수). 기존 행 변경 없음이나 '추가만' 규칙의 완화이므로 병합 전 재검토.
-- 본사 최고관리자 웹에서 최초 로컬 관리자를 지정한다. `LOCAL_OWNER` 부여와 감사로그를 구현한다(D-10).
+## 다음 작업 (P1-09)
+
+- gathering-mobile에 ‘내 로컬’ 탭과 A/B/C/D 상태 화면을 구현한다. Figma 01 헤더·탭 토큰을 사용한다.

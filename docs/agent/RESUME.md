@@ -6,14 +6,22 @@
 재개 절차: `git fetch` → develop/main 최신 커밋·열린 PR 확인 → 이 파일 → `TASK_QUEUE.md` → `BLOCKERS.md` → Codex 사용량 확인(`codex exec --json` 짧은 호출, "usage limit" 메시지 여부) → IN_PROGRESS/WAITING_QUOTA 작업부터.
 
 ## 현재 상태 (2026-11-29 KST)
-- PHASE 1. P1-01~P1-04 DONE(develop에 병합, PR #62~#64). P1-05~P1-06은 develop에 병합됨(PR #66, `60a497b`). P1-07 DONE(PR #67, `4835bb8`, CI PASS, Codex 자동리뷰 지적 0). P1-08은 **WAITING_QUOTA**: Codex가 초안을 만든 뒤 한도로 중단.
+- PHASE 1. P1-01~P1-04 DONE(develop에 병합, PR #62~#64). P1-05~P1-06은 develop에 병합됨(PR #66, `60a497b`). P1-07 DONE(PR #67, `4835bb8`, CI PASS, Codex 자동리뷰 지적 0). P1-08 DONE(PR #69, `c12d4ae`, CI PASS, ADD-ONLY 마이그레이션 `20261129045855_local_owner_assignment`, Codex 자동리뷰 P2 1건(후보 50건 제한) 반영). Dev 배포 SUCCESS·마이그레이션 적용 확인. **P1-09는 WAITING_QUOTA**(Codex 한도, 코드 변경 없음).
 - 내 로컬 상태는 모임 로그인과 가장 최근의 현재 소속을 기준으로 조회한다. 가입 요청은 사용자가 직접 제출할 때만 생성되며 대기 중에는 로컬 데이터 접근이 차단된다.
 - 가입 요청과 취소는 기존 프로세스 메모리 레이트리미터를 공유하며 계정당 분당 30회로 제한한다.
 - 취소한 요청은 다시 제출할 수 있다. 거절 후 재요청 정책은 D-OPEN-8b 참고. 검증 결과는 `TEST_RESULTS.md` 참고.
-- 사용량: Codex 2026-11-29 03:00 KST 회복 확인, P1-01~04 구현에 사용. 한도 신호가 나오면 WAITING_QUOTA 기록.
+- 사용량: Codex 2026-11-29 07:55 KST 회복 확인 → P1-08 완료에 사용. 08:2x KST P1-09 착수 직후 다시 한도: "try again at Dec 3rd, 2026 1:48 PM" → **2026-12-03 13:48 KST 이후 재개**.
 - P8-05 휴대폰 본인 확인은 유료 연동 승인 대기. 별도 트랙 JCI-4(12/1 09:00 KST) 유지.
 - 로컬 관리자의 명시적 본인 확인과 메모를 받아 기존 프로필을 앱 계정에 연결한다. 후보는 이름·회원번호로 찾을 수 있으며 연결과 해제는 감사로그와 이력에 기록한다(D-8).
 
-## 다음 작업 (P1-09)
+## 다음 작업 (P1-09 — WAITING_QUOTA, 2026-12-03 13:48 KST 이후)
 
-- gathering-mobile에 ‘내 로컬’ 탭과 A/B/C/D 상태 화면을 구현한다. Figma 01 헤더·탭 토큰을 사용한다.
+- 브랜치: develop 최신(`c12d4ae` 이후)에서 `feat/local-p1-09` 새로 생성(이전 시도는 탐색만 하고 커밋 없음 → 원격 브랜치 없음).
+- Codex 지시문 초안: 박스 `/workspace/jci-codex/codex-prompt-p109.md` (Figma 01 기준 이미지 `/workspace/jci-codex/figma/01-local-home.png`). 그대로 `codex exec` 실행.
+- 내용: gathering-mobile 하단 탭 가장 왼쪽에 "로컬" 추가(기존 탭·기본 진입 화면 불변), `GET /api/local/me` 상태별 화면 A(SERVICE_NOT_ENABLED)/B(미요청: 가입 요청)/C(대기: 취소)/D(승인: Figma 01 배치, 타일은 "준비 중"만). 거절 후 재요청은 서버 응답을 그대로 따른다(B-006 미확정).
+- 완료 기준: lint·typecheck·전체 테스트 PASS, preview 하네스로 A~D 390폭 캡처 후 Figma 대조, PR → CI → 병합, docs 갱신.
+- 그다음 P1-10(PHASE 1 권한 통합 테스트 + 모임 회귀). 반드시 포함: 본사 서비스 활성화 → 최초 관리자 지정 → 로컬 관리자 가입 승인/거절 → YB/OB 전환까지 HTTP 단일 흐름 테스트(Dev에서 관리자 성공 경로를 못 본 부분의 대체 검증).
+- PHASE 1 끝에서 멈춘다. PHASE 2 시작 금지.
+
+## Dev 스모크 메모
+- Dev 관리자 성공 경로(본사 지정, 로컬 관리자 승인/거절, YB/OB)는 **BLOCKED**: Dev SUPER_ADMIN 자격증명이 박스에 없고 Dev DB는 외부 접근 불가(`railway ssh` 연결 종료). 필요 시 사용자에게 Dev 전용 SUPER_ADMIN 테스트 계정 제공 여부 확인.

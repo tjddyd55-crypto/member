@@ -95,3 +95,4 @@
 | 2026-11-29 | 전체 테스트 | `npm test` | PASS | 도메인 73개 + API 429개 = 502개. P1-08 6개 포함. 본사 지정의 분류 이력 0행, 지정 이력·감사로그 메타, 수동 전환 전 되돌리기 거부 및 전환 후 되돌리기 성공 확인. 테스트 임시 스키마 잔여 0개 |
 | 2026-11-29 | 관리자 웹 빌드 | `npm run build -w @member/gathering-admin` | PASS | 종료 코드 0. Vite 500 kB 초과 청크 경고 |
 | 2026-11-29 | Prisma 스키마 | `npx prisma validate` | PASS | 종료 코드 0. Prisma 설정 사용 중단 예정 경고 |
+| 2026-11-29 | P1-08 후보 이름 검색·페이지 | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build -w @member/gathering-admin` | PASS | 종료 코드 모두 0. 도메인 73개 + API 431개 = 504개. 51번째 후보 지정, 로컬 범위, 전화·이메일 비노출 및 엄격한 쿼리 검증 통과. 테스트 임시 스키마 제거 확인. Vite 500 kB 초과 청크 경고 |

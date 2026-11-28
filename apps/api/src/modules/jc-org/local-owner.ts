@@ -1,13 +1,19 @@
-import type {
-  LocalMemberClass,
-  LocalOwnerAssignmentAction,
-  MembershipRole,
+import {
   Prisma,
+  type LocalMemberClass,
+  type LocalOwnerAssignmentAction,
+  type MembershipRole,
 } from '@prisma/client';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { jcOrgTransaction, missingOrg } from './write.js';
+
+const candidatePageSize = 50;
+export const ownerCandidatesQuery = z.object({
+  q: z.string().trim().min(1).max(40).optional(),
+  offset: z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().safe()).optional(),
+}).strict();
 
 const membershipId = z.string().cuid();
 const memo = z.string().trim().min(1).max(300);
@@ -48,7 +54,10 @@ type Candidate = {
   requestedAt: Date;
 };
 
-export async function localOwnerCandidates(localId: string) {
+export async function localOwnerCandidates(
+  localId: string,
+  { q, offset = 0 }: z.infer<typeof ownerCandidatesQuery>,
+) {
   await readLocal(localId);
   // The request audit also records re-submissions. Membership timestamps change during approval.
   const candidates = await prisma.$queryRaw<Candidate[]>`
@@ -66,11 +75,15 @@ export async function localOwnerCandidates(localId: string) {
       LIMIT 1
     ) request ON true
     WHERE m."localId" = ${localId} AND m."status" IN ('PENDING', 'ACTIVE')
+    ${q ? Prisma.sql`AND strpos(lower(p."displayName"), lower(${q})) > 0` : Prisma.empty}
     ORDER BY request."createdAt" ASC, m."id" ASC
-    LIMIT 50
+    LIMIT ${candidatePageSize + 1} OFFSET ${offset}
   `;
+  const hasMore = candidates.length > candidatePageSize;
   return {
-    items: candidates.map(({ phone, ...candidate }) => ({
+    hasMore,
+    nextCursor: hasMore ? offset + candidatePageSize : null,
+    items: candidates.slice(0, candidatePageSize).map(({ phone, ...candidate }) => ({
       ...candidate,
       phoneMasked: maskPhone(phone),
     })),

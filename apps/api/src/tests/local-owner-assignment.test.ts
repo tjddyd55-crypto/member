@@ -18,6 +18,7 @@ let districtId: string | undefined;
 let local: string;
 let otherLocal: string;
 let raceLocal: string;
+let pagedLocal: string;
 let root: Awaited<ReturnType<typeof admin>>;
 let ordinary: Awaited<ReturnType<typeof admin>>;
 
@@ -120,7 +121,7 @@ beforeAll(async () => {
   districtId = (
     await prisma.district.create({ data: { code: fixture, name: '가상 관리자 지정 지구' } })
   ).id;
-  for (const suffix of ['primary', 'other', 'race']) {
+  for (const suffix of ['primary', 'other', 'race', 'paged']) {
     const code = `${fixture}-${suffix}`;
     const row = await prisma.local.create({
       data: {
@@ -134,7 +135,7 @@ beforeAll(async () => {
     });
     localIds.push(row.id);
   }
-  [local, otherLocal, raceLocal] = localIds;
+  [local, otherLocal, raceLocal, pagedLocal] = localIds;
 });
 
 afterAll(async () => {
@@ -273,6 +274,79 @@ describe('최초 로컬 관리자 지정', () => {
         where: { id: local },
         data: { isActive: true, serviceEnabled: true },
       });
+    }
+  });
+
+  it('51번째 이후 가입 요청을 다음 페이지와 이름 검색에서 찾아 지정한다', async () => {
+    const users = await prisma.user.createManyAndReturn({
+      data: Array.from({ length: 50 }, () => ({ passwordHash: 'unused fixture' })),
+      select: { id: true },
+    });
+    userIds.push(...users.map(({ id }) => id));
+    const earlier = await prisma.localMembership.createManyAndReturn({
+      data: users.map(({ id }) => ({ userId: id, localId: pagedLocal })),
+    });
+    await prisma.auditLog.createMany({
+      data: earlier.map(({ id, userId }) => ({
+        localId: pagedLocal,
+        actorUserId: userId,
+        targetId: id,
+        targetType: 'LocalMembership',
+        action: 'LOCAL_JOIN_REQUESTED',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      })),
+    });
+
+    const later = await apply(pagedLocal);
+    const foreign = await apply(otherLocal);
+    await prisma.gatheringProfile.updateMany({
+      where: { userId: { in: [later.account.id, foreign.account.id] } },
+      data: { displayName: '가상 Review%Name 후보' },
+    });
+    const list = (query = '') => call(`owner-candidates${query}`, undefined, pagedLocal);
+    const first = await list();
+    expect(first.statusCode, first.body).toBe(200);
+    expect(first.json()).toMatchObject({ hasMore: true, nextCursor: 50 });
+    expect(first.json().items.map((item: { membershipId: string }) => item.membershipId))
+      .toEqual(earlier.map(({ id }) => id).sort());
+
+    const next = await list(`?offset=${first.json().nextCursor}`);
+    const search = await list(`?q=${encodeURIComponent('  rEvIeW%Na  ')}`);
+    for (const response of [next, search]) {
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.json()).toEqual({
+        hasMore: false,
+        nextCursor: null,
+        items: [expect.objectContaining({
+          membershipId: later.membershipId,
+          phoneMasked: `****${later.account.phone.slice(-4)}`,
+        })],
+      });
+      expect(response.body).not.toContain(foreign.membershipId);
+      expect(response.body).not.toContain(later.account.phone);
+      expect(response.body).not.toContain(later.account.email);
+      expect(response.json().items[0]).not.toHaveProperty('phone');
+      expect(response.json().items[0]).not.toHaveProperty('email');
+
+      const { membershipId } = response.json().items[0];
+      const assigned = await call('owner', appointment(membershipId), pagedLocal);
+      expect(assigned.statusCode, assigned.body).toBe(200);
+      expect(await readMembership(membershipId)).toMatchObject({ role: 'LOCAL_OWNER' });
+      const revoked = await call('owner/revoke', { membershipId, reason: '지정 정정' }, pagedLocal);
+      expect(revoked.statusCode, revoked.body).toBe(200);
+    }
+    expect((await list(`?q=${later.account.phone}`)).json()).toEqual({
+      items: [], hasMore: false, nextCursor: null,
+    });
+    expect((await list('?q=review_name')).json().items).toEqual([]);
+  });
+
+  it('후보 조회 쿼리의 이름 길이, 오프셋 및 알 수 없는 키를 검증한다', async () => {
+    for (const query of [
+      'q=', 'q=%20', `q=${'a'.repeat(41)}`, 'q=a&q=b', 'phone=010',
+      'offset=', 'offset=-1', 'offset=1.5', 'offset=9007199254740992', 'offset=1&offset=2',
+    ]) {
+      expectError(await call(`owner-candidates?${query}`), 400, 'VALIDATION_ERROR');
     }
   });
 

@@ -21,7 +21,7 @@ import {
 import { assertAdminCsrf, requireAdminSession } from '../gathering/admin/service.js';
 
 import {
-  appointLocalOwner, appointOwnerBody, localOwner, localOwnerCandidates, revokeLocalOwner,
+  appointLocalOwner, appointOwnerBody, localOwner, localOwnerCandidates, ownerCandidatesQuery, revokeLocalOwner,
   revokeOwnerBody,
 } from './local-owner.js';
 
@@ -79,7 +79,7 @@ export function registerJcOrgAdminRoutes(
   });
   app.get(`${prefix}/locals/:id/owner-candidates`, async (request) => {
     await authorize(request);
-    return localOwnerCandidates(id.parse(request.params).id);
+    return localOwnerCandidates(id.parse(request.params).id, ownerCandidatesQuery.parse(request.query));
   });
   app.get(`${prefix}/locals/:id/owner`, async (request) => {
     await authorize(request);

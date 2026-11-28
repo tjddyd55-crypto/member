@@ -644,6 +644,11 @@ type OwnerCandidate = {
   memberClass: 'YB' | 'OB' | null;
 };
 
+type OwnerCandidatePage = {
+  items: OwnerCandidate[];
+  nextCursor: number | null;
+};
+
 type OwnerDetails = {
   owner: (Pick<OwnerCandidate, 'membershipId' | 'displayName' | 'phoneMasked'> & {
     appointedAt: string | null;
@@ -680,7 +685,13 @@ function LocalOwnerDialog({
   const [error, setError] = useState('');
   const owner = details?.owner;
   const canAppoint = details?.owner === null && org.isActive && org.serviceEnabled;
-  const candidates = useOrgList<OwnerCandidate>(canAppoint ? `${path}/owner-candidates` : '');
+  const [name, setName] = useState('');
+  const query = name.trim();
+  const [offset, setOffset] = useState(0);
+  const [candidates, setCandidates] = useState<OwnerCandidatePage>({ items: [], nextCursor: null });
+  const [candidateLoading, setCandidateLoading] = useState(true);
+  const [candidateError, setCandidateError] = useState('');
+  const [candidateAttempt, setCandidateAttempt] = useState(0);
   const candidate = candidates.items.find((item) => item.membershipId === selection);
   const needsClass = candidate && (candidate.status === 'PENDING' || !candidate.memberClass);
 
@@ -698,6 +709,47 @@ function LocalOwnerDialog({
     );
     return () => controller.abort();
   }, [path, attempt]);
+
+  useEffect(() => {
+    if (!canAppoint) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({ offset: String(offset) });
+    if (query) params.set('q', query);
+    const timer = window.setTimeout(() => {
+      api<OwnerCandidatePage>(`${path}/owner-candidates?${params}`, { signal: controller.signal }).then(
+        (page) => {
+          if (controller.signal.aborted) return;
+          setCandidates((previous) => {
+            if (offset === 0) return page;
+            const ids = new Set(previous.items.map((item) => item.membershipId));
+            return {
+              ...page,
+              items: [...previous.items, ...page.items.filter((item) => !ids.has(item.membershipId))],
+            };
+          });
+          setCandidateLoading(false);
+        },
+        (cause) => {
+          if (controller.signal.aborted) return;
+          setCandidateError(errorMessage(cause));
+          setCandidateLoading(false);
+        },
+      );
+    }, offset === 0 && query ? 250 : 0);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [canAppoint, path, query, offset, candidateAttempt]);
+
+  function resetCandidates() {
+    setOffset(0);
+    setCandidates({ items: [], nextCursor: null });
+    setCandidateLoading(true);
+    setCandidateError('');
+    setSelection('');
+    setVerified(false);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -717,8 +769,7 @@ function LocalOwnerDialog({
       setError(errorMessage(cause));
       if (cause instanceof ApiError && cause.status === 409) {
         setDetails(undefined);
-        setSelection('');
-        setVerified(false);
+        resetCandidates();
         setMemo('');
         setAttempt((count) => count + 1);
       }
@@ -761,11 +812,34 @@ function LocalOwnerDialog({
             </>
           ) : (
             <>
-              <ListFeedback {...candidates} empty={!candidates.items.length} />
+              <label>
+                이름 검색
+                <input
+                  type="search"
+                  value={name}
+                  maxLength={40}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setName(value);
+                    if (value.trim() !== query) resetCandidates();
+                  }}
+                />
+              </label>
+              <ListFeedback
+                loading={candidateLoading}
+                error={candidateError}
+                empty={!candidates.items.length}
+                retry={() => {
+                  setCandidateError('');
+                  setCandidateLoading(true);
+                  setCandidateAttempt((count) => count + 1);
+                }}
+              />
               <label>
                 가입 요청
                 <select
-                  required value={selection} disabled={busy || candidates.loading || !candidates.items.length}
+                  required value={selection} disabled={busy || !candidates.items.length}
                   onChange={(event) => {
                     setSelection(event.target.value);
                     setVerified(false);
@@ -779,6 +853,19 @@ function LocalOwnerDialog({
                   ))}
                 </select>
               </label>
+              {candidates.nextCursor !== null ? (
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={busy || candidateLoading || Boolean(candidateError)}
+                  onClick={() => {
+                    setCandidateLoading(true);
+                    setOffset(candidates.nextCursor ?? 0);
+                  }}
+                >
+                  더 보기
+                </button>
+              ) : null}
               {needsClass ? (
                 <label>
                   회원 분류

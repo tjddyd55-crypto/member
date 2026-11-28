@@ -1,12 +1,6 @@
 -- CreateEnum
 CREATE TYPE "LocalOwnerAssignmentAction" AS ENUM ('APPOINTED', 'REVOKED');
 
--- Allow a headquarters admin to record classification without inventing a user actor.
-ALTER TABLE "local_member_class_changes" ADD COLUMN "changedByAdminId" TEXT,
-ALTER COLUMN "changedByUserId" DROP NOT NULL,
-ADD CONSTRAINT "local_member_class_changes_actor_check"
-CHECK (("changedByUserId" IS NOT NULL) <> ("changedByAdminId" IS NOT NULL));
-
 -- CreateTable
 CREATE TABLE "local_owner_assignments" (
     "id" TEXT NOT NULL,
@@ -16,6 +10,8 @@ CREATE TABLE "local_owner_assignments" (
     "actorAdminId" TEXT NOT NULL,
     "actorLabel" TEXT NOT NULL,
     "note" TEXT NOT NULL,
+    "memberClassSet" "LocalMemberClass",
+    "approvedMembership" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "local_owner_assignments_pkey" PRIMARY KEY ("id")

@@ -345,17 +345,19 @@ describe('최초 로컬 관리자 지정', () => {
       memberProfileId: profile.id,
     });
     expect(approved.joinedAt).toEqual(approved.approvedAt);
-    expect(await prisma.localMemberClassChange.findMany({ where: { membershipId } })).toMatchObject(
-      [
-        {
-          fromClass: null,
-          toClass: 'YB',
-          reason: '최초 관리자 지정',
-          changedByAdminId: root.id,
-          changedByUserId: null,
-        },
-      ],
-    );
+    expect(await prisma.localMemberClassChange.count({ where: { membershipId } })).toBe(0);
+    expect(await prisma.localOwnerAssignment.findFirstOrThrow({
+      where: { membershipId, action: 'APPOINTED' },
+    })).toMatchObject({ memberClassSet: 'YB', approvedMembership: true });
+    const classUrl = `/api/local/${local}/admin/members/${membershipId}/class`;
+    const classChange = { memberClass: 'OB', reason: '가상 수동 전환' };
+    const revertClass = () => app.inject({
+      method: 'POST',
+      url: `${classUrl}/revert`,
+      headers: account.headers,
+      payload: { reason: '가상 되돌리기' },
+    });
+    expectError(await revertClass(), 409, 'LOCAL_CLASS_NOT_REVERTIBLE');
     expect((await localAdmin(account)).statusCode).toBe(200);
     expectError(await localAdmin(account, otherLocal), 403, 'LOCAL_NOT_MEMBER');
     expectError(
@@ -414,6 +416,11 @@ describe('최초 로컬 관리자 지정', () => {
       expect(JSON.parse(audit.metaJson!)).toEqual({
         actorAdminId: root.id,
         actorLabel: root.loginId,
+        membershipId,
+        ...(audit.action === 'LOCAL_OWNER_APPOINTED' && {
+          memberClass: 'YB',
+          approvedMembership: true,
+        }),
       });
     }
 
@@ -423,7 +430,32 @@ describe('최초 로컬 관리자 지정', () => {
       ...approved,
       updatedAt: expect.any(Date),
     });
-    expect(await prisma.localMemberClassChange.count({ where: { membershipId } })).toBe(1);
+    expect(await prisma.localMemberClassChange.count({ where: { membershipId } })).toBe(0);
+    expect(await prisma.localOwnerAssignment.findMany({
+      where: { membershipId, approvedMembership: false },
+    })).toMatchObject([
+      { memberClassSet: null },
+      { memberClassSet: null },
+    ]);
+
+    const changed = await app.inject({
+      method: 'PATCH',
+      url: classUrl,
+      headers: account.headers,
+      payload: classChange,
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect((await readMembership(membershipId)).memberClass).toBe('OB');
+    expect(await prisma.localMemberClassChange.findMany({ where: { membershipId } }))
+      .toMatchObject([{
+        fromClass: 'YB',
+        toClass: 'OB',
+        changedByUserId: account.id,
+        reason: classChange.reason,
+      }]);
+    const reverted = await revertClass();
+    expect(reverted.statusCode, reverted.body).toBe(200);
+    expect((await readMembership(membershipId)).memberClass).toBe('YB');
   });
 
   it('분류가 없는 승인 회원은 지정 시 분류를 받아야 한다', async () => {
@@ -449,6 +481,20 @@ describe('최초 로컬 관리자 지정', () => {
       role: 'LOCAL_OWNER',
       memberClass: 'OB',
       updatedAt: expect.any(Date),
+    });
+    expect(await prisma.localMemberClassChange.count({ where: { membershipId } })).toBe(0);
+    expect(await prisma.localOwnerAssignment.findFirstOrThrow({
+      where: { membershipId, action: 'APPOINTED' },
+    })).toMatchObject({ memberClassSet: 'OB', approvedMembership: false });
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { localId: otherLocal, targetId: membershipId, action: 'LOCAL_OWNER_APPOINTED' },
+    });
+    expect(JSON.parse(audit.metaJson!)).toEqual({
+      actorAdminId: root.id,
+      actorLabel: root.loginId,
+      membershipId,
+      memberClass: 'OB',
+      approvedMembership: false,
     });
   });
 });

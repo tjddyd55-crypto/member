@@ -139,11 +139,12 @@ async function recordAssignment(
   membershipId: string,
   action: LocalOwnerAssignmentAction,
   note: string,
+  classification?: { memberClassSet: LocalMemberClass | null; approvedMembership: boolean },
 ) {
   const attribution = { actorAdminId: actor.id, actorLabel: actor.loginId };
   const createdAt = new Date();
   await tx.localOwnerAssignment.create({
-    data: { localId, membershipId, action, note, createdAt, ...attribution },
+    data: { localId, membershipId, action, note, createdAt, ...attribution, ...classification },
   });
   await tx.auditLog.create({
     data: {
@@ -152,7 +153,14 @@ async function recordAssignment(
       targetType: 'LocalMembership',
       targetId: membershipId,
       createdAt,
-      metaJson: JSON.stringify(attribution),
+      metaJson: JSON.stringify({
+        ...attribution,
+        membershipId,
+        ...(classification && {
+          memberClass: classification.memberClassSet,
+          approvedMembership: classification.approvedMembership,
+        }),
+      }),
     },
   });
 }
@@ -223,19 +231,10 @@ export function appointLocalOwner(
       },
     });
     if (!updated.count) throw ineligibleMembership();
-    if (initialClass) {
-      await tx.localMemberClassChange.create({
-        data: {
-          membershipId: input.membershipId,
-          localId,
-          fromClass: null,
-          toClass: initialClass,
-          changedByAdminId: actor.id,
-          reason: '최초 관리자 지정',
-        },
-      });
-    }
-    await recordAssignment(tx, actor, localId, input.membershipId, 'APPOINTED', input.note);
+    await recordAssignment(tx, actor, localId, input.membershipId, 'APPOINTED', input.note, {
+      memberClassSet: initialClass ?? null,
+      approvedMembership: status === 'PENDING',
+    });
     return { membershipId: input.membershipId, role: 'LOCAL_OWNER' };
   });
 }

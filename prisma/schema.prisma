@@ -273,14 +273,16 @@ enum LocalOwnerAssignmentAction {
 }
 
 model LocalOwnerAssignment {
-  id           String                     @id @default(cuid())
-  localId      String
-  membershipId String
-  action       LocalOwnerAssignmentAction
-  actorAdminId String
-  actorLabel   String
-  note         String
-  createdAt    DateTime                   @default(now())
+  id                 String                     @id @default(cuid())
+  localId            String
+  membershipId       String
+  action             LocalOwnerAssignmentAction
+  actorAdminId       String
+  actorLabel         String
+  note               String
+  memberClassSet     LocalMemberClass?
+  approvedMembership Boolean                    @default(false)
+  createdAt          DateTime                   @default(now())
 
   local      Local           @relation(fields: [localId], references: [id], onDelete: Restrict)
   membership LocalMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
@@ -295,19 +297,18 @@ enum LocalMemberClass {
 }
 
 model LocalMemberClassChange {
-  id               String            @id @default(cuid())
-  membershipId     String
-  localId          String
-  fromClass        LocalMemberClass?
-  toClass          LocalMemberClass
-  changedByUserId  String?
-  changedByAdminId String?
-  reason           String
-  revertsChangeId  String?
-  createdAt        DateTime          @default(now())
+  id              String            @id @default(cuid())
+  membershipId    String
+  localId         String
+  fromClass       LocalMemberClass?
+  toClass         LocalMemberClass
+  changedByUserId String
+  reason          String
+  revertsChangeId String?
+  createdAt       DateTime          @default(now())
 
   membership    LocalMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
-  changedByUser User?           @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
+  changedByUser User            @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
 
   @@index([membershipId, createdAt])
   @@map("local_member_class_changes")

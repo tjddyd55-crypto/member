@@ -26,5 +26,12 @@
 - 그다음 P1-10(PHASE 1 권한 통합 테스트 + 모임 회귀). 반드시 포함: 본사 서비스 활성화 → 최초 관리자 지정 → 로컬 관리자 가입 승인/거절 → YB/OB 전환까지 HTTP 단일 흐름 테스트(Dev에서 관리자 성공 경로를 못 본 부분의 대체 검증).
 - PHASE 1 끝에서 멈춘다. PHASE 2 시작 금지.
 
+## 별도 워크스트림 JCI-6 — 모임 홈·회계 개편 (2026-11-30 추가)
+- 지시: 사용자 지시문(2026-11-30). 설계 `docs/gathering/19-home-accounting-plan.md`, 작업 `TASK_QUEUE.md` 「홈·회계 개편 (JCI-6)」 HA-01~HA-14, 결정 `DECISIONS.md` HA-D1~HA-D12.
+- 완료: HA-01(분석·설계 문서, docs PR `docs/home-accounting-plan`), HA-02(Figma 확정본: 회계 메인 node `5:2`, 내역 추가 찬조·협찬 node `5:74`). 코드 변경 없음.
+- **재개 순서(Codex 한도 해제 2026-12-03 13:48 KST 이후)**: ① JCI-5 P1-09b → ② P1-09 → ③ P1-10(위 「다음 작업」 그대로, PHASE 1 끝에서 멈춤) → ④ JCI-6 HA-03~HA-07(`feat/home-accounting-api`, 한 PR) → ⑤ HA-08~HA-10(`feat/home-accounting-mobile-ledger`) → ⑥ HA-11~HA-12(`feat/home-accounting-home`) → ⑦ HA-13·HA-14. 사용자가 우선순위를 바꾸면 그에 따른다. 한 번에 하나만 IN_PROGRESS.
+- 병합 규칙: HA 마이그레이션은 P1-09b 병합 후 develop 최신으로 리베이스한 뒤 생성(폴더 타임스탬프가 develop 마지막 마이그레이션보다 늦게). HA 모바일 PR은 P1-09 병합 후. `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
+- 핵심 불변식: 현재 잔액 = 기존 `balanceWon`(인계 이월을 수입 줄로 보여도 숫자 동일), 찬조·협찬은 어떤 합계에도 안 들어감, 인계 로직·스냅샷 해시 무변경, 기존 `openingBalanceWon` 삭제·수정 금지.
+
 ## Dev 스모크 메모
 - Dev 관리자 성공 경로(본사 지정, 로컬 관리자 승인/거절, YB/OB)는 **BLOCKED**: Dev SUPER_ADMIN 자격증명이 박스에 없고 Dev DB는 외부 접근 불가(`railway ssh` 연결 종료). 필요 시 사용자에게 Dev 전용 SUPER_ADMIN 테스트 계정 제공 여부 확인.

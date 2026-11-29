@@ -105,3 +105,26 @@
 | ID | 작업 | 상태 |
 |---|---|---|
 | JCI-4 | 12/1 09:00 KST 루틴: 최신 main으로 vc17 AAB 빌드 → Play Console 업로드(최종 제출 전 확인) | TODO (예약됨) |
+| JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | WAITING_QUOTA (HA-01·HA-02 DONE, 코드는 Codex 한도 해제 후) |
+
+## 홈·회계 개편 (JCI-6, 별도 워크스트림)
+기준: 사용자 지시문(2026-11-30) · 설계 `docs/gathering/19-home-accounting-plan.md` · 결정 `DECISIONS.md` HA-D1~HA-D12 · Figma `ZoATym2M1Kn3NwQjCFqj0n`(확정본 node `5:2`, `5:74`).
+브랜치 `feat/home-accounting-<단계>` → PR → `develop`(로컬 회원수첩 브랜치와 분리). 병합 순서는 설계 문서 §3.1. 마이그레이션은 추가형만, 운영 DB·Production은 사용자 승인 후.
+Codex 사용량은 JCI-5와 공유: 기본 순서는 JCI-5 P1-09b → P1-09 → P1-10 완료 후 HA-03부터.
+
+| ID | 작업 | 상태 | 브랜치/PR | 비고 |
+|---|---|---|---|---|
+| HA-01 | STEP 1 기존 홈·회계 코드 분석(연도·인계·합계·기초잔액·회비·영수증·행사별 회계), 중복 계산 위험 7개, JCI-5 충돌 지점, 설계 문서 | DONE | `docs/home-accounting-plan` | 설계 문서 §1~4. 코드 변경 없음 |
+| HA-02 | STEP 2 Figma 보정: 회계 메인 확정본(기초잔액 카드 삭제, 총수입/총지출 + 전체 폭 현재 잔액, 찬조·협찬 필터, 4개 탭) + 내역 추가(찬조·협찬) 화면 | DONE | Figma `5:2`, `5:74` | 원본 01~04 보존, 가상 이름만. 스크린샷 대조 완료 |
+| HA-03 | 도메인: 표시용 합계 `presentYearTotals`(인계 이월 → 수입/결손 → 지출, 잔액 불변), 찬조 비합산, 단위 테스트 | WAITING_QUOTA | `feat/home-accounting-api` | `packages/gathering-domain/src/ledger.ts` |
+| HA-04 | 추가형 마이그레이션: `gathering_sponsorships`, `gathering_sponsorship_attachments`, 거래 `kind`/`carryOverSourceYear`/`carryOverHandoverId`/`relatedMembershipId`/`counterpartyName`, 수동 이월 부분 유니크 인덱스, 영수증 `transactionId`(SET NULL) | TODO | `feat/home-accounting-api` | P1-09b 병합 후 develop 리베이스 뒤 생성(타임스탬프 순서) |
+| HA-05 | API 찬조·협찬 CRUD(소프트 삭제)·첨부 업로드/다운로드·회원별/행사별 조회·권한(FINANCE_WRITE/RECEIPT_WRITE)·마감 연도 409·감사로그 + 테스트 | TODO | `feat/home-accounting-api` | 설계 §4.3, §4.5 |
+| HA-06 | API 이월 수입 검증(첫 해 1회, 인계 기초잔액 있으면 409, 이전 연도 존재 시 409), 통합 장부 조회(`ledger?type=`), 행사별 장부 확장(날짜·찬조·영수증 수), 지난 기록 목록, 기존 요약 응답 추가형 확장 + 테스트 | TODO | `feat/home-accounting-api` | 인계 로직·스냅샷 형식 무변경 |
+| HA-07 | API 홈 요약 `GET /home`(운영 연도·상태·회장단·회원/행사/사진 수·잔액·다음/최근 행사) + 테스트 | TODO | `feat/home-accounting-api` | 설계 §4.7 |
+| HA-08 | 모바일 회계 메인 개편: 연도 칩 제거, 3개 요약, 4개 탭, 필터 칩(찬조·협찬 포함), 통합 목록, 추가 버튼 2개, 회비 중복 안내 | TODO | `feat/home-accounting-mobile-ledger` | P1-09 병합 후 시작 |
+| HA-09 | 모바일 내역 추가 화면(수입/지출/찬조·협찬 세그먼트, 찬조 금액·수량 선택, 회원 선택/직접 입력, 사진·증빙) | TODO | `feat/home-accounting-mobile-ledger` | 기존 입력 코드 재사용 |
+| HA-10 | 모바일 행사별 장부·회원 회비(미납 금액)·영수증 탭·회원별 찬조 이력 | TODO | `feat/home-accounting-mobile-ledger` | 기존 영수증 저장·연결 유지 |
+| HA-11 | 모바일 홈 개편(올해 중심 대시보드, "회장단", 권한별 빠른 실행) | TODO | `feat/home-accounting-home` | |
+| HA-12 | 지난 기록 화면(홈·회계에서 진입, 연도 목록·인계 완료 배지, 읽기 전용 장부) | TODO | `feat/home-accounting-home` | 기록 없는 연도 미생성 |
+| HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | TODO | 각 PR | |
+| HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | TODO | — | D-13 |

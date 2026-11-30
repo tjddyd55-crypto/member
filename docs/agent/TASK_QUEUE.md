@@ -105,19 +105,19 @@
 | ID | 작업 | 상태 |
 |---|---|---|
 | JCI-4 | vc17 AAB 빌드 → Play 업로드: **연기(D-16)** — HA 출시 단계(REL)에서 `release/gathering-ha` 승격 후 main 기준으로 빌드 | POSTPONED |
-| JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | WAITING_QUOTA — 최우선(D-16) (HA-01·HA-02 DONE, 코드는 Codex 한도 해제 후) |
+| JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | IN_PROGRESS — 최우선(D-16, D-19) (HA-01·HA-02 DONE, `release/gathering-ha`=`1a63143`+#58 `48925ef`, 코드는 Composer) |
 
 ## 홈·회계 개편 (JCI-6, 별도 워크스트림)
 기준: 사용자 지시문(2026-11-30) · 설계 `docs/gathering/19-home-accounting-plan.md` · 결정 `DECISIONS.md` HA-D1~HA-D12 · Figma `ZoATym2M1Kn3NwQjCFqj0n`(확정본 node `5:2` 회계 메인, `5:74` 내역 추가, `14:75` 홈, `14:145` 행사별 장부 상세, `14:211` 지난 기록 목록, `14:271` 지난 연도 장부 읽기 전용).
 브랜치 `feat/home-accounting-<단계>` → PR → **`release/gathering-ha`**(main `1a63143` 기준, D-18) → 병합마다 `develop` 동기화. 병합 순서는 설계 문서 §3.1. 마이그레이션은 추가형만, 운영 DB·Production은 사용자 승인 후.
-**순서 변경(2026-11-30, D-16)**: HA-03부터 바로 시작(JCI-5 P1-09b/P1-09/P1-10 은 출시 후로 보류). 운영 데이터 변경 금지(D-17).
-각 단계 Codex 프롬프트는 작업 박스 `/workspace/jci-codex/prompts/{p1-09b,p1-09,p1-10,ha-03…ha-14}.md`에 준비됨(2026-11-30, 저장소 미포함). 회계 테스트 합성 픽스처 S1~S8·속성 테스트 P 포함.
+**순서 변경(2026-11-30, D-16)**: HA-03부터 바로 시작(JCI-5 P1-09b/P1-09/P1-10 은 출시 후로 보류). 운영 데이터 변경 금지(D-17). **#58 OTA 포함(D-18, t133u).** 코드 작성은 Cursor 기본 Composer(D-19, t134u).
+각 단계 프롬프트는 작업 박스 `/workspace/jci-codex/prompts/{p1-09b,p1-09,p1-10,ha-03…ha-14}.md`에 준비됨(저장소 미포함). Cursor CLI `cursor-agent`에 입력한다. 회계 테스트 합성 픽스처 S1~S8·속성 테스트 P 포함.
 
 | ID | 작업 | 상태 | 브랜치/PR | 비고 |
 |---|---|---|---|---|
 | HA-01 | STEP 1 기존 홈·회계 코드 분석(연도·인계·합계·기초잔액·회비·영수증·행사별 회계), 중복 계산 위험 7개, JCI-5 충돌 지점, 설계 문서 | DONE | `docs/home-accounting-plan` | 설계 문서 §1~4. 코드 변경 없음 |
 | HA-02 | STEP 2 Figma 보정: 회계 메인 확정본(기초잔액 카드 삭제, 총수입/총지출 + 전체 폭 현재 잔액, 찬조·협찬 필터, 4개 탭) + 내역 추가(찬조·협찬) 화면 | DONE | Figma `5:2`, `5:74` | 원본 01~04 보존, 가상 이름만. 스크린샷 대조 완료 |
-| HA-03 | 도메인: 표시용 합계 `presentYearTotals`(인계 이월 → 수입/결손 → 지출, 잔액 불변), 찬조 비합산, 단위 테스트 | WAITING_QUOTA | `feat/home-accounting-api` | `packages/gathering-domain/src/ledger.ts` |
+| HA-03 | 도메인: 표시용 합계 `presentYearTotals`(인계 이월 → 수입/결손 → 지출, 잔액 불변), 찬조 비합산, 단위 테스트 | TODO (다음, Composer; 박스 `cursor-agent` 인증 대기 B-009) | `feat/home-accounting-api` | `packages/gathering-domain/src/ledger.ts` |
 | HA-04 | 추가형 마이그레이션: `gathering_sponsorships`, `gathering_sponsorship_attachments`, 거래 `kind`/`carryOverSourceYear`/`carryOverHandoverId`/`relatedMembershipId`/`counterpartyName`, 수동 이월 부분 유니크 인덱스, 영수증 `transactionId`(SET NULL) | TODO | `feat/home-accounting-api` | `release/gathering-ha` 리베이스 후 생성, 타임스탬프는 develop 로컬 마이그레이션보다 늦게, 데이터 변경문 금지 |
 | HA-05 | API 찬조·협찬 CRUD(소프트 삭제)·첨부 업로드/다운로드·회원별/행사별 조회·권한(FINANCE_WRITE/RECEIPT_WRITE)·마감 연도 409·감사로그 + 테스트 | TODO | `feat/home-accounting-api` | 설계 §4.3, §4.5 |
 | HA-06 | API 이월 수입 검증(첫 해 1회, 인계 기초잔액 있으면 409, 이전 연도 존재 시 409), 통합 장부 조회(`ledger?type=`), 행사별 장부 확장(날짜·찬조·영수증 수), 지난 기록 목록, 기존 요약 응답 추가형 확장 + 테스트 | TODO | `feat/home-accounting-api` | 인계 로직·스냅샷 형식 무변경 |
@@ -129,4 +129,4 @@
 | HA-12 | 지난 기록 화면(홈·회계에서 진입, 연도 목록·인계 완료 배지, 읽기 전용 장부) | TODO | `feat/home-accounting-home` | 기록 없는 연도 미생성 |
 | HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | TODO | 각 PR | |
 | HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | TODO | — | D-13 |
-| REL | 출시: `release/gathering-ha` → `main` 승격 PR(merge commit) · Production 배포/HA 추가형 마이그레이션 운영 DB 적용 · vc17 AAB · Play 업로드 — **각 단계 사용자 승인**, 운영 데이터 무변경, EAS Update(#58) 제외 권장 | TODO | `release/gathering-ha` | 박스 `/workspace/jci-codex/prompts/release.md` |
+| REL | 출시: `release/gathering-ha` → `main` 승격 PR(merge commit) · Production 배포/HA 추가형 마이그레이션 운영 DB 적용 · vc17 AAB · Play 업로드 — **각 단계 사용자 승인**, 운영 데이터 무변경, EAS Update(#58) **포함**, 출시 전 실기기 OTA 검증 | TODO | `release/gathering-ha` | 박스 `/workspace/jci-codex/prompts/release.md` |

@@ -3,22 +3,22 @@
 ## 재개 지시문 (매 실행 시작 시 그대로 수행)
 "JCI KOREA 프로젝트의 최신 저장소 상태와 docs/agent 문서를 확인하라. 마지막 완료 작업과 미완료 작업을 대조하고, Codex 사용량이 이용 가능한 상태라면 중단된 개발 작업부터 재개하라. 이미 완료한 기능을 다시 만들지 말고 테스트 및 PR 상태를 검증한 후 다음 작업을 진행하라. Production은 변경하지 말라."
 
-재개 절차: `git fetch` → develop/main 최신 커밋·열린 PR 확인 → 이 파일 → `TASK_QUEUE.md` → `BLOCKERS.md` → Codex 사용량 확인(`codex exec --json` 짧은 호출, "usage limit" 메시지 여부) → IN_PROGRESS/WAITING_QUOTA 작업부터.
+재개 절차: `git fetch` → develop/main·`release/gathering-ha` 최신 커밋·열린 PR 확인 → 이 파일 → `TASK_QUEUE.md` → `BLOCKERS.md` → Cursor CLI(`cursor-agent status`) 인증·Composer 사용 가능 여부 확인 → IN_PROGRESS/WAITING_QUOTA 작업부터. 고급·프리미엄 모델로 우회하지 말 것(D-19).
 
-## ⚠ 우선순위 변경 (2026-11-30 13시 KST, D-16·D-17·D-18) — 아래 내용보다 우선
+## ⚠ 우선순위 변경 (2026-11-30, D-16·D-17·D-18·D-19) — 아래 내용보다 우선
 - **모임 기능(JCI-6 홈·회계 개편) 먼저 → main → vc17 빌드 → Play 출시. 로컬·회원수첩(JCI-5 P1-09b/P1-09/P1-10 이후)은 출시 뒤 업데이트로.** 12/1 빌드는 연기.
 - 운영 데이터(운영 DB 행·R2 사진/영상·파일) 변경 절대 금지. Production·main·운영 DB 는 단계별 사용자 승인.
-- 기준 브랜치 `release/gathering-ha`(main `1a63143` + develop `docs/` 만). 첫 HA 작업 전 상위 에이전트가 생성(코드 변경 없음). HA PR → `release/gathering-ha` → 병합마다 `develop` 동기화 PR.
-- 순서(Codex 한도 해제 2026-12-03 13:48 KST 이후): HA-03~07 → HA-08~10 → HA-11~12 → HA-13 → HA-14(Dev 확인) → REL(승격 PR·vc17 AAB·Play 업로드, 각 단계 사용자 go) → JCI-5 재개(사용자 지시 시).
-- 사용자 확인 대기: ① EAS Update(#58) 이번 출시 포함 여부(권장: 제외) ② HA-04 추가형 마이그레이션의 운영 DB 적용 승인(출시 시점, SQL 첨부 보고).
-- 박스 프롬프트: `/workspace/jci-codex/prompts/{ha-03…ha-14,release}.md` 갱신 완료, `p1-*` 는 보류 표시.
+- 기준 브랜치 `release/gathering-ha`(main `1a63143` + EAS Update #58 cherry-pick `48925ef` + develop `docs/` 만). 로컬 서버·관리자 코드와 로컬 마이그레이션 `20261129*` 는 포함하지 않음. HA PR → `release/gathering-ha` → 병합마다 `develop` 동기화 PR.
+- **즉시 재개(2026-11-30 20:53 KST, t134u)**: 12/3 Codex 한도 대기를 기다리지 않는다. 코드 작성은 Cursor 기본 Composer(D-19, 박스 `cursor-agent`). 순서: HA-03~07 → HA-08~10 → HA-11~12 → HA-13 → HA-14(Dev 확인) → REL(승격 PR·vc17 AAB·Play 업로드, 각 단계 사용자 go) → JCI-5 재개(사용자 지시 시).
+- 확정: EAS Update(#58) 이번 출시 포함(t133u). 출시 전 실기기 OTA 검증. 남은 사용자 승인: HA-04 추가형 마이그레이션의 운영 DB 적용(출시 시점, SQL 첨부 보고), main 승격·Production·vc17 빌드·Play 업로드(각 단계 go).
+- 박스 프롬프트: `/workspace/jci-codex/prompts/{ha-03…ha-14,release}.md`. 코드는 `cursor-agent`(Composer). 고급·프리미엄 모델 기본 사용 금지. `p1-*` 는 보류 표시.
 
 ## 현재 상태 (2026-11-29 KST)
 - PHASE 1. P1-01~P1-04 DONE(develop에 병합, PR #62~#64). P1-05~P1-06은 develop에 병합됨(PR #66, `60a497b`). P1-07 DONE(PR #67, `4835bb8`, CI PASS, Codex 자동리뷰 지적 0). P1-08 DONE(PR #69, `c12d4ae`, CI PASS, ADD-ONLY 마이그레이션 `20261129045855_local_owner_assignment`, Codex 자동리뷰 P2 1건(후보 50건 제한) 반영). Dev 배포 SUCCESS·마이그레이션 적용 확인. **P1-09는 WAITING_QUOTA**(Codex 한도, 코드 변경 없음).
 - 내 로컬 상태는 모임 로그인과 가장 최근의 현재 소속을 기준으로 조회한다. 가입 요청은 사용자가 직접 제출할 때만 생성되며 대기 중에는 로컬 데이터 접근이 차단된다.
 - 가입 요청과 취소는 기존 프로세스 메모리 레이트리미터를 공유하며 계정당 분당 30회로 제한한다.
 - 취소한 요청은 다시 제출할 수 있다. 거절 후 재요청은 **허용으로 확정**(D-14, P1-09b에서 코드 변경 예정, 현재 서버는 아직 `409 LOCAL_REQUEST_REJECTED`). 검증 결과는 `TEST_RESULTS.md` 참고.
-- 사용량: Codex 2026-11-29 07:55 KST 회복 확인 → P1-08 완료에 사용. 08:2x KST P1-09 착수 직후 다시 한도: "try again at Dec 3rd, 2026 1:48 PM" → **2026-12-03 13:48 KST 이후 재개**.
+- 사용량: Codex는 2026-12-03 13:48 KST까지 한도. JCI-6는 2026-11-30 20:53 KST(t134u)부터 Cursor 기본 Composer로 재개(D-19). 고급 모델 우회 금지.
 - P8-05 휴대폰 본인 확인은 유료 연동 승인 대기. 별도 트랙 JCI-4(12/1 09:00 KST) 유지.
 - 로컬 관리자의 명시적 본인 확인과 메모를 받아 기존 프로필을 앱 계정에 연결한다. 후보는 이름·회원번호로 찾을 수 있으며 연결과 해제는 감사로그와 이력에 기록한다(D-8).
 
@@ -39,7 +39,7 @@
 - 완료: HA-01(분석·설계 문서, docs PR `docs/home-accounting-plan`), HA-02(Figma 확정본: 회계 메인 node `5:2`, 내역 추가 찬조·협찬 node `5:74`). 코드 변경 없음.
 - **재개 순서(2026-11-30 변경, D-16)**: ① HA-03~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10(`feat/home-accounting-mobile-ledger`) → ③ HA-11~HA-12(`feat/home-accounting-home`) → ④ HA-13·HA-14 → ⑤ REL 출시 → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
 - 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
-- **Codex 프롬프트 준비 완료(2026-11-30)**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `p1-09b`, `p1-09`(내비게이션 정정·거절 후 "다시 가입 요청" 반영), `p1-10`(본사 서비스 활성화 → 최초 관리자 지정 → 승인/거절 → YB/OB HTTP 통합 테스트), `ha-03`~`ha-14`(범위·파일·추가형 마이그레이션·수용 테스트·합성 픽스처 S1~S8과 속성 테스트·Figma node) 파일이 있다. 저장소에는 커밋하지 않는다(박스 전용). 한도 해제 후 순서대로 하나씩 실행.
+- **프롬프트 준비 완료**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `ha-03`~`ha-14`·`release` 및 보류된 `p1-*` 가 있다(저장소 미포함). JCI-6는 `cursor-agent`(Composer, D-19)에 이 프롬프트를 입력해 순서대로 실행한다. 기준 브랜치 `release/gathering-ha`에는 #58이 이미 포함되어 있으며, 로컬 코드는 가져오지 않는다.
 - **Figma 확정 화면 2차(2026-11-30)**: 홈(올해 중심) `14:75`, 행사별 장부 상세 `14:145`, 지난 기록 목록 `14:211`, 지난 연도 장부 읽기 전용 `14:271`, 빠른 실행 컴포넌트 `15:153`. 원본 01~04와 1차 확정본 `5:2`·`5:74`는 보존. 예시 이름·금액은 가상.
 - 핵심 불변식: 현재 잔액 = 기존 `balanceWon`(인계 이월을 수입 줄로 보여도 숫자 동일), 찬조·협찬은 어떤 합계에도 안 들어감, 인계 로직·스냅샷 해시 무변경, 기존 `openingBalanceWon` 삭제·수정 금지.
 

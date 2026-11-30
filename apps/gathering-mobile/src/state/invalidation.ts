@@ -36,6 +36,8 @@ export function invalidateMutation(path: string, method: string) {
     invalidate(groupId, 'media');
   if (
     /^(transactions\/|finance\/(?:dues|general-transactions)$)/.test(resource) ||
+    /^finance\/years\/[^/]+\/sponsorships$/.test(resource) ||
+    /^sponsorships\//.test(resource) ||
     /^events\/[^/]+\/transactions$/.test(resource) ||
     /receipts\/[^/]+\/complete$/.test(resource)
   )

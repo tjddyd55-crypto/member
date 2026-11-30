@@ -277,10 +277,8 @@ function AllLedgerTab({
   hasMore: boolean;
   onChanged: () => void;
 }) {
-  const [adding, setAdding] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<GatheringTransactionView | null>(null);
   const closeEditor = () => {
-    setAdding(false);
     setSelectedTransaction(null);
   };
   return (
@@ -330,7 +328,7 @@ function AllLedgerTab({
           <Button
             label="+ 수입·지출 추가"
             variant="primary"
-            onPress={() => setAdding(true)}
+            onPress={() => router.push(`/(app)/groups/${groupId}/finance/add?type=expense`)}
           />
           <Button
             label="+ 찬조·협찬 추가"
@@ -339,7 +337,7 @@ function AllLedgerTab({
           />
         </View>
       ) : null}
-      {adding || selectedTransaction ? (
+      {selectedTransaction ? (
         <TransactionEditorModal
           groupId={groupId}
           summaryYear={year}

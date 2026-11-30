@@ -5,6 +5,14 @@
 
 재개 절차: `git fetch` → develop/main 최신 커밋·열린 PR 확인 → 이 파일 → `TASK_QUEUE.md` → `BLOCKERS.md` → Codex 사용량 확인(`codex exec --json` 짧은 호출, "usage limit" 메시지 여부) → IN_PROGRESS/WAITING_QUOTA 작업부터.
 
+## ⚠ 우선순위 변경 (2026-11-30 13시 KST, D-16·D-17·D-18) — 아래 내용보다 우선
+- **모임 기능(JCI-6 홈·회계 개편) 먼저 → main → vc17 빌드 → Play 출시. 로컬·회원수첩(JCI-5 P1-09b/P1-09/P1-10 이후)은 출시 뒤 업데이트로.** 12/1 빌드는 연기.
+- 운영 데이터(운영 DB 행·R2 사진/영상·파일) 변경 절대 금지. Production·main·운영 DB 는 단계별 사용자 승인.
+- 기준 브랜치 `release/gathering-ha`(main `1a63143` + develop `docs/` 만). 첫 HA 작업 전 상위 에이전트가 생성(코드 변경 없음). HA PR → `release/gathering-ha` → 병합마다 `develop` 동기화 PR.
+- 순서(Codex 한도 해제 2026-12-03 13:48 KST 이후): HA-03~07 → HA-08~10 → HA-11~12 → HA-13 → HA-14(Dev 확인) → REL(승격 PR·vc17 AAB·Play 업로드, 각 단계 사용자 go) → JCI-5 재개(사용자 지시 시).
+- 사용자 확인 대기: ① EAS Update(#58) 이번 출시 포함 여부(권장: 제외) ② HA-04 추가형 마이그레이션의 운영 DB 적용 승인(출시 시점, SQL 첨부 보고).
+- 박스 프롬프트: `/workspace/jci-codex/prompts/{ha-03…ha-14,release}.md` 갱신 완료, `p1-*` 는 보류 표시.
+
 ## 현재 상태 (2026-11-29 KST)
 - PHASE 1. P1-01~P1-04 DONE(develop에 병합, PR #62~#64). P1-05~P1-06은 develop에 병합됨(PR #66, `60a497b`). P1-07 DONE(PR #67, `4835bb8`, CI PASS, Codex 자동리뷰 지적 0). P1-08 DONE(PR #69, `c12d4ae`, CI PASS, ADD-ONLY 마이그레이션 `20261129045855_local_owner_assignment`, Codex 자동리뷰 P2 1건(후보 50건 제한) 반영). Dev 배포 SUCCESS·마이그레이션 적용 확인. **P1-09는 WAITING_QUOTA**(Codex 한도, 코드 변경 없음).
 - 내 로컬 상태는 모임 로그인과 가장 최근의 현재 소속을 기준으로 조회한다. 가입 요청은 사용자가 직접 제출할 때만 생성되며 대기 중에는 로컬 데이터 접근이 차단된다.
@@ -14,7 +22,7 @@
 - P8-05 휴대폰 본인 확인은 유료 연동 승인 대기. 별도 트랙 JCI-4(12/1 09:00 KST) 유지.
 - 로컬 관리자의 명시적 본인 확인과 메모를 받아 기존 프로필을 앱 계정에 연결한다. 후보는 이름·회원번호로 찾을 수 있으며 연결과 해제는 감사로그와 이력에 기록한다(D-8).
 
-## 다음 작업 (P1-09b → P1-09 — WAITING_QUOTA, 2026-12-03 13:48 KST 이후)
+## ⏸ 보류: JCI-5 다음 작업 (P1-09b → P1-09 → P1-10 — 모임 기능 출시 후 사용자 재개 지시 시, develop 기준)
 
 - **먼저 P1-09b(재가입 허용, D-14)**: 서버 변경 — 거절된 요청이 있어도 새 PENDING 요청 생성 허용(거절 이력·감사 로그 유지, 중복 PENDING은 새 행을 만들지 않음 — 현재 서버는 200 `{created:false}` 멱등 응답이므로 응답 형태 유지, 테스트 포함). 브랜치 `feat/local-p1-09b`, develop PR, CI 통과 후 병합. 상세는 TASK_QUEUE P1-09b. 모바일 P1-09 화면은 그 뒤.
 - 확정: 수첩 둘째 날짜(결혼기념일)는 앱에서 수집하지 않는다(D-15). 필드 추가 없음, 질문 종결.
@@ -29,8 +37,8 @@
 ## 별도 워크스트림 JCI-6 — 모임 홈·회계 개편 (2026-11-30 추가)
 - 지시: 사용자 지시문(2026-11-30). 설계 `docs/gathering/19-home-accounting-plan.md`, 작업 `TASK_QUEUE.md` 「홈·회계 개편 (JCI-6)」 HA-01~HA-14, 결정 `DECISIONS.md` HA-D1~HA-D12.
 - 완료: HA-01(분석·설계 문서, docs PR `docs/home-accounting-plan`), HA-02(Figma 확정본: 회계 메인 node `5:2`, 내역 추가 찬조·협찬 node `5:74`). 코드 변경 없음.
-- **재개 순서(Codex 한도 해제 2026-12-03 13:48 KST 이후)**: ① JCI-5 P1-09b → ② P1-09 → ③ P1-10(위 「다음 작업」 그대로, PHASE 1 끝에서 멈춤) → ④ JCI-6 HA-03~HA-07(`feat/home-accounting-api`, 한 PR) → ⑤ HA-08~HA-10(`feat/home-accounting-mobile-ledger`) → ⑥ HA-11~HA-12(`feat/home-accounting-home`) → ⑦ HA-13·HA-14. 사용자가 우선순위를 바꾸면 그에 따른다. 한 번에 하나만 IN_PROGRESS.
-- 병합 규칙: HA 마이그레이션은 P1-09b 병합 후 develop 최신으로 리베이스한 뒤 생성(폴더 타임스탬프가 develop 마지막 마이그레이션보다 늦게). HA 모바일 PR은 P1-09 병합 후. `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
+- **재개 순서(2026-11-30 변경, D-16)**: ① HA-03~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10(`feat/home-accounting-mobile-ledger`) → ③ HA-11~HA-12(`feat/home-accounting-home`) → ④ HA-13·HA-14 → ⑤ REL 출시 → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
+- 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
 - **Codex 프롬프트 준비 완료(2026-11-30)**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `p1-09b`, `p1-09`(내비게이션 정정·거절 후 "다시 가입 요청" 반영), `p1-10`(본사 서비스 활성화 → 최초 관리자 지정 → 승인/거절 → YB/OB HTTP 통합 테스트), `ha-03`~`ha-14`(범위·파일·추가형 마이그레이션·수용 테스트·합성 픽스처 S1~S8과 속성 테스트·Figma node) 파일이 있다. 저장소에는 커밋하지 않는다(박스 전용). 한도 해제 후 순서대로 하나씩 실행.
 - **Figma 확정 화면 2차(2026-11-30)**: 홈(올해 중심) `14:75`, 행사별 장부 상세 `14:145`, 지난 기록 목록 `14:211`, 지난 연도 장부 읽기 전용 `14:271`, 빠른 실행 컴포넌트 `15:153`. 원본 01~04와 1차 확정본 `5:2`·`5:74`는 보존. 예시 이름·금액은 가상.
 - 핵심 불변식: 현재 잔액 = 기존 `balanceWon`(인계 이월을 수입 줄로 보여도 숫자 동일), 찬조·협찬은 어떤 합계에도 안 들어감, 인계 로직·스냅샷 해시 무변경, 기존 `openingBalanceWon` 삭제·수정 금지.

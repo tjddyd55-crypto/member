@@ -371,3 +371,12 @@
 ### 앱/스키마 변경
 
 없음. 프로덕션 코드 변경 없음. 테스트 헬퍼 추출만.
+
+## PR #92 검토 후속 (executor, 2026-12-01)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 02:12 KST | 전체 테스트 | `npm test` (로컬 Postgres 127.0.0.1:55432) | PASS | 63 files / 505 tests. 커버리지 31 + 기존 474. 기대값 약화 없음(헬퍼 `statusCode===200`만 공용 모듈로 이동, `it()` 단언 동일) |
+| 2026-12-01 02:13 KST | DB 핵심 묶음 | `gathering-ledger-present`·`gathering-sponsorships`·`gathering-home-summary`·`gathering-finance`·`gathering-handover`·`member-book-regression`·`isolation` 등 | PASS | 11 files / 101 tests (필터 포함 finance UI·isolation-races) |
+| 2026-12-01 02:14 KST | 타입·린트·빌드 | contracts 빌드 후 gathering-mobile typecheck / `npm run lint` / `npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | Cursor Bugbot (PR #92) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 테스트·문서만, 앱/스키마 변경 없음. `bugbot run` 미게시 |

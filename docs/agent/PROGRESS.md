@@ -69,6 +69,8 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-01 02:14 KST | HA-13 검토: 픽스처 리팩터는 기대값 동일(단언 약화 없음). 로컬 전체 505 PASS(DB 포함). Bugbot SKIPPED(테스트만) |
 | 2026-12-01 02:18 KST | PR #92 merge commit으로 `release/gathering-ha`에 병합(`7450862`, head `afdd1b8`). 로컬 전체 505 PASS(DB 포함). CI verify PASS(run 46471186530). Bugbot SKIPPED/NOT_RUN(테스트만) | https://github.com/tjddyd55-crypto/member/pull/92 |
 
+| 2026-12-01 02:24–02:29 KST | HA-14 DONE(읽기 전용): development `api` `b2b06a10`·`gathering-admin` `80386a69`가 develop `7545061` 자동 배포 SUCCESS. 마이그레이션 `20261204090000_gathering_sponsorship_carry_over`는 2026-11-30 22:27 KST(#78 배포)에 적용, 현재 배포는 pending 없음(29 migrations). `/health` 200. 비로그인 finance/home GET 401. 인증 GET 스모크 BLOCKED(Dev 테스트 계정 없음). 수동 migrate/배포 없음. production `gathering-api` preDeploy는 `npm run db:migrate:deploy`(읽기 확인만) | Railway development 배포/로그, Dev `/health`, `TEST_RESULTS.md` |
+
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |
 |---|---|---|

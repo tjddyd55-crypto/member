@@ -421,3 +421,20 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 02:14 KST | 타입·린트·빌드 | contracts 빌드 후 gathering-mobile typecheck / `npm run lint` / `npm run build` | PASS | 종료 코드 0 |
 | 2026-12-01 | Cursor Bugbot (PR #92) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 테스트·문서만, 앱/스키마 변경 없음. `bugbot run` 미게시 |
 | 2026-12-01 02:18 KST | 원격 CI (PR #92, head `afdd1b8`) | GitHub Actions `verify` | PASS | run 46471186530. merge commit `7450862` |
+
+
+## HA-14 — Dev 읽기 전용 확인 (2026-12-01)
+
+수동 배포·수동 `prisma migrate deploy` 없음. Development만 확인. Production `gathering-api`·`gathering-admin-prod`·`gathering-postgres`, old `api`/`Postgres`, main, ONE FC는 변경하지 않음.
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 02:23–02:24 KST | Railway jci-korea development `api` | 읽기 전용 list-deployments / describe-environment | PASS | 최신 배포 `b2b06a10` SUCCESS, branch `develop`, commit `7545061` (PR #93 merge). 자동 배포. 도메인 https://api-development-46a6.up.railway.app. preDeploy `npm run db:migrate:deploy`, start `npm run start -w @member/api`, healthcheck `/health` |
+| 2026-12-01 02:23 KST | development `gathering-admin` | 동일 | PASS | 최신 배포 `80386a69` SUCCESS, 같은 tip `7545061`. 도메인 https://gathering-admin-development.up.railway.app |
+| 2026-11-30 22:27 KST | Dev DB 마이그레이션 `20261204090000_gathering_sponsorship_carry_over` | 배포 `5727988b`(commit `3861b27`, PR #78, 이후 REMOVED) 로그 | PASS | 로그: Applying migration `20261204090000_gathering_sponsorship_carry_over` 후 All migrations have been successfully applied. |
+| 2026-12-01 02:24 KST | 현재 api 배포 마이그레이션 | `b2b06a10` preDeploy 로그 | PASS (이미 적용) | `prisma migrate deploy --schema prisma/schema.prisma`, `29 migrations found in prisma/migrations`, `No pending migrations to apply.` 수동 migrate 실행 안 함 |
+| 2026-12-01 02:29 KST | Dev API `/health` | `GET https://api-development-46a6.up.railway.app/health` | PASS | HTTP 200, `{"ok":true}` |
+| 2026-12-01 02:29 KST | Dev gathering-admin `/health` | `GET https://gathering-admin-development.up.railway.app/health` | PASS | HTTP 200, `ok` |
+| 2026-12-01 02:29 KST | 비로그인 GET 스모크 | `/api/gathering/groups`, `/home`, `/finance`, `/finance/archive`, `/finance/years/2026/ledger`, `ledger?type=sponsorship`, `/sponsorships` | PASS | 모두 401 `UNAUTHORIZED` (`인증이 필요합니다.`). 쓰기 요청 없음 |
+| 2026-12-01 | 인증 GET 스모크(`/home`, finance 요약, ledger, archive) | 기존 Dev 테스트 계정 | BLOCKED | 박스에 기존 Dev 모임 테스트 계정 자격증명 없음. 신규 계정 미생성(쓰기 금지). Prod 심사용 계정 미사용 |
+| 2026-12-01 | production `gathering-api` 배포 설정(REL용, 읽기 전용) | describe-service (production env, 설정만) | 확인 | preDeployCommand `npm run db:migrate:deploy`(스크립트는 `prisma migrate deploy --schema prisma/schema.prisma`), startCommand `npm run start -w @member/api`, branch `main`, healthcheck `/health`. 설정·배포·DB 변경 없음. 최근 production 배포는 2026-11-28 17:37 KST SUCCESS(이번 작업에서 미접촉) |

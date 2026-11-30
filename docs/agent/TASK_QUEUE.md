@@ -105,7 +105,7 @@
 | ID | 작업 | 상태 |
 |---|---|---|
 | JCI-4 | vc17 AAB 빌드 → Play 업로드: **연기(D-16)** — HA 출시 단계(REL)에서 `release/gathering-ha` 승격 후 main 기준으로 빌드 | POSTPONED |
-| JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | IN_PROGRESS — 최우선(D-16, D-19) (HA-01~08 DONE, PR #80 → `release/gathering-ha` `6b74379`, 다음 HA-09, Composer) |
+| JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | IN_PROGRESS — 최우선(D-16, D-19) (HA-01~13 DONE, HA-14 Dev 확인 완료·인증 GET 스모크 잔여, 다음 REL은 사용자 go) |
 | JCI-7 | GLOBAL INVITATION 연동 — 아래 「초대장 연동 (JCI-7)」 INV-A~INV-F, INV-GI | TODO (문서 INV-A·INV-B는 PR #76에서 DONE). 기능 코드는 HA/REL 이후. 모임 먼저, 로컬 화면은 JCI-5와 순서 플래그(INV-OPEN-4) |
 
 ## 홈·회계 개편 (JCI-6, 별도 워크스트림)
@@ -129,7 +129,7 @@
 | HA-11 | 모바일 홈 개편(올해 중심 대시보드, "회장단", 권한별 빠른 실행) | DONE | `feat/home-accounting-home` → PR #88 `f90c262` | `HomePane`, `home-view`, UI·view 테스트. 잔액 null은 연도 있을 때만 권한 없음. Composer 2.5 + executor 검토 |
 | HA-12 | 지난 기록 화면(홈·회계에서 진입, 연도 목록·인계 완료 배지, 읽기 전용 장부) | DONE | `feat/home-accounting-archive` → PR #90 `8393007` | 기록 없는 연도 미생성. readOnly·yearOverride. Composer 2.5 + executor 검토 |
 | HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | DONE | `test/home-accounting-suite` → PR #92 `7450862` | 공용 픽스처·커버리지 31. preview/실기기 NOT_RUN/BLOCKED. Composer 2.5 + executor 검토 |
-| HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | TODO | — | D-13 |
+| HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | DONE | develop `7545061` 자동 배포(수동 배포 없음) | 2026-12-01. api·gathering-admin SUCCESS. `20261204090000_gathering_sponsorship_carry_over` 이미 적용(최초 #78 배포 2026-11-30 22:27 KST). `/health` 200. 인증 GET 스모크는 Dev 테스트 계정 자격증명 부재로 BLOCKED. D-13 |
 | REL | 출시: `release/gathering-ha` → `main` 승격 PR(merge commit) · Production 배포/HA 추가형 마이그레이션 운영 DB 적용 · vc17 AAB · Play 업로드 — **각 단계 사용자 승인**, 운영 데이터 무변경, EAS Update(#58) **포함**, 출시 전 실기기 OTA 검증 | TODO | `release/gathering-ha` | 박스 `/workspace/jci-codex/prompts/release.md` |
 
 ## 초대장 연동 (JCI-7, 별도 워크스트림)

@@ -1,0 +1,848 @@
+import { useInvalidatedRefresh, useRefreshLoad } from '../../state/useInvalidatedRefresh';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
+import { canOpenMediaPicker } from '../media/picker-access';
+import { File } from 'expo-file-system';
+import type {
+  GatheringFinanceSummary,
+  GatheringLedgerItem,
+  GatheringMemberView,
+  GatheringReceiptView,
+  GatheringTransactionView,
+} from '@member/contracts';
+import { api } from '../../api/client';
+import { DateTimeField } from '../../design/pickers';
+import {
+  Body,
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Notice,
+  Screen,
+  TextField,
+} from '../../design/ui';
+import { calendarDateFromPaidAt, paidAtFromCalendarDate } from '../forms/values';
+import { theme } from '../../theme';
+import { MediaViewer } from '../media/MediaViewer';
+import { prepareAsset, putPreparedFile } from '../media/prepare';
+import { useAppAlert } from '../../design/dialog';
+import { useToast } from '../../design/toast';
+import { formatAmountInput, formatWon, parseAmountInput } from './amount';
+import { fiscalRange } from './fiscal-year';
+import { AccountingLedgerRow } from './AccountingLedgerRow';
+import {
+  duesEntryNotice,
+  financeYearStatusLabel,
+  LEDGER_FILTER_CHIPS,
+  type LedgerFilterType,
+} from './ledger-view';
+import { ProgressBar } from '../../design/ProgressBar';
+import { fileName, receiptMime } from './receipt-mime';
+const WON = new Intl.NumberFormat('ko-KR');
+
+type MainTab = 'all' | 'events' | 'dues' | 'receipts';
+
+export function GroupFinancePane({
+  groupId,
+  canWrite,
+  canAttach = canWrite,
+}: {
+  groupId: string;
+  canWrite: boolean;
+  canAttach?: boolean;
+}) {
+  const [summary, setSummary] = useState<GatheringFinanceSummary | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [message, setMessage] = useState('');
+  const [mainTab, setMainTab] = useState<MainTab>('all');
+  const [ledgerFilter, setLedgerFilter] = useState<LedgerFilterType>('all');
+  const [ledgerItems, setLedgerItems] = useState<GatheringLedgerItem[]>([]);
+  const [ledgerCursor, setLedgerCursor] = useState<string | null>(null);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [summaryEpoch, setSummaryEpoch] = useState(0);
+  const ledgerRequestSeq = useRef(0);
+  const summaryLoadedOnce = useRef(false);
+
+  const readSummary = useCallback(async () => {
+    setMessage('');
+    setStatus('loading');
+    try {
+      const result = await api.finance(groupId);
+      setSummary(result);
+      setStatus('ready');
+      if (summaryLoadedOnce.current) {
+        setSummaryEpoch((epoch) => epoch + 1);
+      } else {
+        summaryLoadedOnce.current = true;
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '장부를 불러오지 못했습니다.');
+      setStatus('error');
+    }
+  }, [groupId]);
+  const loadSummary = useRefreshLoad(readSummary);
+  useInvalidatedRefresh(groupId, 'finance', loadSummary);
+
+  const financeYear = summary?.year;
+
+  const loadLedger = useCallback(
+    async (filter: LedgerFilterType, cursor?: string | null, append = false) => {
+      if (financeYear === undefined) return;
+      if (!append) {
+        ledgerRequestSeq.current += 1;
+      }
+      const requestId = ledgerRequestSeq.current;
+      setLedgerLoading(true);
+      try {
+        const page = await api.financeLedger(groupId, financeYear, {
+          type: filter,
+          cursor: cursor ?? undefined,
+        });
+        if (requestId !== ledgerRequestSeq.current) return;
+        setLedgerCursor(page.nextCursor);
+        setLedgerItems((prev) => (append ? [...prev, ...page.items] : page.items));
+      } catch (error) {
+        if (requestId !== ledgerRequestSeq.current) return;
+        setMessage(error instanceof Error ? error.message : '장부 목록을 불러오지 못했습니다.');
+      } finally {
+        if (requestId === ledgerRequestSeq.current) {
+          setLedgerLoading(false);
+        }
+      }
+    },
+    [groupId, financeYear],
+  );
+
+  useEffect(() => {
+    if (financeYear === undefined || mainTab !== 'all') return;
+    setLedgerCursor(null);
+    void loadLedger(ledgerFilter);
+  }, [financeYear, ledgerFilter, loadLedger, mainTab, summaryEpoch]);
+
+  const closed = summary?.status === 'CLOSED';
+  const writable = canWrite && !closed;
+  const totals = summary?.presentTotals ?? null;
+  const eventTitles = useMemo(() => {
+    if (!summary) return {};
+    return Object.fromEntries(summary.events.map((event) => [event.eventId, event.title]));
+  }, [summary]);
+
+  if (!summary) {
+    return status === 'error' ? (
+      <ErrorState message={message} onRetry={() => void loadSummary()} />
+    ) : (
+      <LoadingState />
+    );
+  }
+
+  return (
+    <View style={styles.stack}>
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          <Text style={styles.screenTitle}>회계</Text>
+          <Text style={styles.yearLine}>
+            {summary.year}년도 · {financeYearStatusLabel(summary.status)}
+          </Text>
+          <Text style={styles.period}>회계기간 {fiscalRange(summary.startsAt, summary.endsAt)}</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="지난 기록"
+          style={styles.archiveBtn}
+          onPress={() => router.push(`/(app)/groups/${groupId}/finance/archive`)}
+        >
+          <Text style={styles.archiveBtnText}>지난 기록</Text>
+        </Pressable>
+      </View>
+
+      {totals ? (
+        <View style={styles.summaryBlock}>
+          <View style={styles.summaryRow}>
+            <SummaryHalf
+              label="총수입"
+              hint="올해 누적 수입 · 이월금 포함"
+              value={formatWon(totals.totalIncomeWon)}
+            />
+            <SummaryHalf
+              label="총지출"
+              hint="올해 누적 지출"
+              value={formatWon(totals.totalExpenseWon)}
+            />
+          </View>
+          <View style={styles.balanceCard}>
+            <Text style={styles.balanceLabel}>현재 잔액</Text>
+            <Text
+              style={[
+                styles.balanceValue,
+                totals.balanceWon < 0 && styles.balanceNegative,
+              ]}
+            >
+              {formatWon(totals.balanceWon)}
+            </Text>
+            <Text style={styles.balanceHint}>총수입 − 총지출 · 찬조·협찬은 반영되지 않음</Text>
+          </View>
+        </View>
+      ) : null}
+
+      <View style={styles.mainTabs}>
+        {(
+          [
+            ['all', '전체'],
+            ['events', '행사별 장부'],
+            ['dues', '회원 회비'],
+            ['receipts', '영수증'],
+          ] as const
+        ).map(([id, label]) => {
+          const selected = mainTab === id;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => setMainTab(id)}
+              style={[styles.mainTab, selected && styles.mainTabOn]}
+            >
+              <Text style={[styles.mainTabLabel, selected && styles.mainTabLabelOn]} numberOfLines={1}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {closed ? <Notice>마감된 회계연도는 읽기 전용입니다.</Notice> : null}
+      {message ? <Notice>{message}</Notice> : null}
+
+      {mainTab === 'all' ? (
+        <AllLedgerTab
+          groupId={groupId}
+          year={summary.year}
+          writable={writable}
+          filter={ledgerFilter}
+          onFilterChange={setLedgerFilter}
+          items={ledgerItems}
+          loading={ledgerLoading}
+          eventTitles={eventTitles}
+          onLoadMore={() => ledgerCursor && void loadLedger(ledgerFilter, ledgerCursor, true)}
+          hasMore={Boolean(ledgerCursor)}
+          onChanged={() => void loadSummary()}
+        />
+      ) : null}
+      {mainTab === 'events' ? <EventsTab summary={summary} groupId={groupId} /> : null}
+      {mainTab === 'dues' ? (
+        <DuesTab groupId={groupId} summary={summary} writable={writable} onChanged={() => void loadSummary()} />
+      ) : null}
+      {mainTab === 'receipts' ? (
+        <ReceiptsTab groupId={groupId} year={summary.year} canAttach={canAttach && !closed} />
+      ) : null}
+    </View>
+  );
+}
+
+function SummaryHalf({ label, hint, value }: { label: string; hint: string; value: string }) {
+  return (
+    <View style={styles.summaryHalf}>
+      <Text style={styles.summaryLabel}>{label}</Text>
+      <Text style={styles.summaryHint}>{hint}</Text>
+      <Text style={styles.summaryValue}>{value}</Text>
+    </View>
+  );
+}
+
+function AllLedgerTab({
+  groupId,
+  year,
+  writable,
+  filter,
+  onFilterChange,
+  items,
+  loading,
+  eventTitles,
+  onLoadMore,
+  hasMore,
+  onChanged,
+}: {
+  groupId: string;
+  year: number;
+  writable: boolean;
+  filter: LedgerFilterType;
+  onFilterChange: (next: LedgerFilterType) => void;
+  items: GatheringLedgerItem[];
+  loading: boolean;
+  eventTitles: Readonly<Record<string, string>>;
+  onLoadMore: () => void;
+  hasMore: boolean;
+  onChanged: () => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [selectedTransaction, setSelectedTransaction] = useState<GatheringTransactionView | null>(null);
+  const closeEditor = () => {
+    setAdding(false);
+    setSelectedTransaction(null);
+  };
+  return (
+    <View style={styles.stack}>
+      <View style={styles.filterRow}>
+        {LEDGER_FILTER_CHIPS.map((chip) => {
+          const selected = filter === chip.type;
+          return (
+            <Pressable
+              key={chip.type}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onFilterChange(chip.type)}
+              style={[styles.filterChip, selected && styles.filterChipOn]}
+            >
+              <Text style={[styles.filterChipText, selected && styles.filterChipTextOn]}>{chip.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {loading && items.length === 0 ? <LoadingState /> : null}
+      {!loading && items.length === 0 ? <EmptyState title="표시할 내역이 없습니다" /> : null}
+      {items.map((item) => {
+        const canEditTransaction =
+          writable &&
+          item.entryType === 'TRANSACTION' &&
+          item.transaction &&
+          !item.transaction.locked;
+        if (!canEditTransaction) {
+          return <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />;
+        }
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="button"
+            onPress={() => setSelectedTransaction(item.transaction!)}
+          >
+            <AccountingLedgerRow item={item} eventTitles={eventTitles} />
+          </Pressable>
+        );
+      })}
+      {hasMore ? (
+        <Button label="더 보기" variant="text" loading={loading} onPress={onLoadMore} />
+      ) : null}
+      {writable ? (
+        <View style={styles.actionRow}>
+          <Button
+            label="+ 수입·지출 추가"
+            variant="primary"
+            onPress={() => setAdding(true)}
+          />
+          <Button
+            label="+ 찬조·협찬 추가"
+            variant="secondary"
+            onPress={() => router.push(`/(app)/groups/${groupId}/finance/add?sponsorship=1`)}
+          />
+        </View>
+      ) : null}
+      {adding || selectedTransaction ? (
+        <TransactionEditorModal
+          groupId={groupId}
+          summaryYear={year}
+          selected={selectedTransaction}
+          onClose={closeEditor}
+          onSaved={() => {
+            closeEditor();
+            onChanged();
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function EventsTab({ summary, groupId }: { summary: GatheringFinanceSummary; groupId: string }) {
+  if (summary.events.length === 0) {
+    return <EmptyState title="기록된 행사가 없습니다" />;
+  }
+  return (
+    <View style={styles.stack}>
+      {summary.events.map((event) => (
+        <Pressable
+          key={event.eventId}
+          style={styles.eventCard}
+          onPress={() => router.push(`/(app)/groups/${groupId}/events/${event.eventId}`)}
+        >
+          <Text style={styles.eventTitle}>{event.title}</Text>
+          <Text style={styles.line}>
+            수입 {WON.format(event.incomeWon)}원 · 지출 {WON.format(event.expenseWon)}원 · 잔액{' '}
+            {WON.format(event.netWon)}원
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function DuesTab({
+  groupId,
+  summary,
+  writable,
+  onChanged,
+}: {
+  groupId: string;
+  summary: GatheringFinanceSummary;
+  writable: boolean;
+  onChanged: () => void;
+}) {
+  const [memberName, setMemberName] = useState('');
+  const [matches, setMatches] = useState<GatheringMemberView[]>([]);
+  const [picked, setPicked] = useState<GatheringMemberView | null>(null);
+  const [amount, setAmount] = useState('');
+  const [paid, setPaid] = useState('0');
+  const [paidOn, setPaidOn] = useState<Date | null>(null);
+  const [message, setMessage] = useState('');
+
+  const search = async () => {
+    const found = await api.members(groupId, 'ACTIVE', memberName.trim());
+    setMatches(found.items);
+    setPicked(found.items.length === 1 ? found.items[0] : null);
+    setPaidOn(null);
+  };
+
+  return (
+    <View style={styles.stack}>
+      {summary.dues.length === 0 ? <EmptyState title="회비가 없습니다" /> : null}
+      {summary.dues.map((due) => (
+        <Text key={due.id} style={styles.line}>
+          {due.displayName} · {dueLabel(due.status)} · {WON.format(due.paidAmountWon)}/{WON.format(due.amountWon)}원
+        </Text>
+      ))}
+      {writable ? (
+        <>
+          <TextField label="회원 이름" value={memberName} onChangeText={setMemberName} />
+          <Button label="이름으로 찾기" variant="secondary" onPress={() => void search()} />
+          {matches.map((member) => (
+            <Button
+              key={member.membershipId}
+              label={picked?.membershipId === member.membershipId ? `${member.displayName} 선택됨` : member.displayName}
+              variant={picked?.membershipId === member.membershipId ? 'primary' : 'secondary'}
+              onPress={() => {
+                setPicked(member);
+                setPaidOn(null);
+              }}
+            />
+          ))}
+          <TextField label="청구액(원)" value={amount} onChangeText={setAmount} keyboardType="number-pad" />
+          <TextField label="납부액(원)" value={paid} onChangeText={setPaid} keyboardType="number-pad" />
+          {paidOn ? (
+            <>
+              <DateTimeField label="납부일" mode="date" value={paidOn} onChange={setPaidOn} />
+              <Button label="납부일 지우기" variant="text" onPress={() => setPaidOn(null)} />
+            </>
+          ) : (
+            <Button label="납부일 고르기" variant="secondary" onPress={() => setPaidOn(new Date())} />
+          )}
+          <Button
+            label="회비 저장"
+            onPress={() => {
+              if (!picked) {
+                setMessage('회원 이름을 찾아 선택하세요.');
+                return;
+              }
+              void api
+                .saveDue(groupId, {
+                  membershipId: picked.membershipId,
+                  userId: picked.userId ?? undefined,
+                  year: summary.year,
+                  amountWon: Number(amount),
+                  paidAmountWon: Number(paid),
+                  paidAt: paidOn ? paidAtFromCalendarDate(paidOn) : null,
+                })
+                .then(onChanged)
+                .catch((error: unknown) =>
+                  setMessage(error instanceof Error ? error.message : '회비를 저장하지 못했습니다.'),
+                );
+            }}
+          />
+        </>
+      ) : null}
+      {message ? <Notice>{message}</Notice> : null}
+    </View>
+  );
+}
+
+function ReceiptsTab({
+  groupId,
+  year,
+  canAttach,
+}: {
+  groupId: string;
+  year: number;
+  canAttach: boolean;
+}) {
+  const [receipts, setReceipts] = useState<GatheringReceiptView[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [message, setMessage] = useState('');
+  const [viewer, setViewer] = useState<{ uri: string; receipt: GatheringReceiptView } | null>(null);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [attaching, setAttaching] = useState(false);
+  const [progress, setProgress] = useState<{ index: number; count: number; percent: number } | null>(null);
+  const uploadPending = useRef(false);
+
+  const load = useCallback(async () => {
+    setStatus('loading');
+    try {
+      const files = await api.receipts(groupId, year);
+      setReceipts(files.items);
+      const urls = await Promise.all(
+        files.items
+          .filter((item) => item.mimeType.startsWith('image/'))
+          .map(async (item) => {
+            try {
+              return [item.id, (await api.downloadReceipt(groupId, item.id)).url] as const;
+            } catch {
+              return null;
+            }
+          }),
+      );
+      setThumbs(Object.fromEntries(urls.filter((entry) => entry !== null)));
+      setMessage('');
+      setStatus('ready');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '영수증을 불러오지 못했습니다.');
+      setStatus('error');
+    }
+  }, [groupId, year]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const attach = async (photos: boolean) => {
+    if (uploadPending.current) return;
+    uploadPending.current = true;
+    setMessage('');
+    setAttaching(true);
+    try {
+      let files: Array<{ uri: string; mimeType: string; sizeBytes: number; originalName?: string }>;
+      if (photos) {
+        const canOpen = await canOpenMediaPicker(Platform.OS, ImagePicker.requestMediaLibraryPermissionsAsync);
+        if (!canOpen) throw new Error('사진 접근을 허용해 주세요.');
+        const picked = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsMultipleSelection: true,
+          quality: 1,
+        });
+        if (picked.canceled) return;
+        files = [];
+        for (const asset of picked.assets) {
+          files.push(await prepareAsset(asset));
+        }
+      } else {
+        const picked = await File.pickFileAsync().catch(() => null);
+        if (!picked) return;
+        files = (Array.isArray(picked) ? picked : [picked]).map((pickedFile) => {
+          const file = new File(pickedFile.uri);
+          return {
+            uri: file.uri,
+            mimeType: receiptMime(file),
+            sizeBytes: file.size,
+            originalName: file.name || fileName(file.uri),
+          };
+        });
+      }
+      let completed = 0;
+      for (const [index, file] of files.entries()) {
+        setProgress({ index: index + 1, count: files.length, percent: 0 });
+        const created = await api.createReceiptUploads(groupId, year, [
+          { mimeType: file.mimeType, sizeBytes: file.sizeBytes, originalName: file.originalName },
+        ]);
+        const target = created.items[0];
+        if (!target) throw new Error('업로드 주소를 받지 못했습니다.');
+        await putPreparedFile(file.uri, target.uploadUrl, target.headers, (loaded, total) =>
+          setProgress({
+            index: index + 1,
+            count: files.length,
+            percent: total > 0 ? Math.max(0, Math.min(99, Math.round((loaded / total) * 100))) : 0,
+          }),
+        );
+        await api.completeReceipt(groupId, year, target.id, file.sizeBytes);
+        completed += 1;
+      }
+      if (completed) await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '영수증을 첨부하지 못했습니다.');
+    } finally {
+      setProgress(null);
+      setAttaching(false);
+      uploadPending.current = false;
+    }
+  };
+
+  if (status === 'loading') return <LoadingState />;
+  if (status === 'error') return <ErrorState message={message} onRetry={() => void load()} />;
+
+  return (
+    <View style={styles.stack}>
+      {receipts.length === 0 ? <Body>등록된 영수증이 없습니다</Body> : null}
+      <View style={styles.row}>
+        {receipts.map((receipt) => (
+          <Pressable
+            key={receipt.id}
+            onPress={async () => {
+              setMessage('');
+              try {
+                const file = thumbs[receipt.id]
+                  ? { url: thumbs[receipt.id] }
+                  : await api.downloadReceipt(groupId, receipt.id);
+                if (receipt.mimeType.startsWith('image/')) {
+                  setViewer({ uri: file.url, receipt });
+                } else {
+                  await Linking.openURL(file.url);
+                }
+              } catch (error) {
+                setMessage(error instanceof Error ? error.message : '영수증을 열지 못했습니다.');
+              }
+            }}
+          >
+            {thumbs[receipt.id] ? (
+              <Image source={{ uri: thumbs[receipt.id] }} style={styles.thumb} />
+            ) : (
+              <Text style={styles.line}>{receipt.originalName ?? '영수증'}</Text>
+            )}
+          </Pressable>
+        ))}
+      </View>
+      {canAttach ? (
+        <>
+          <Button label="영수증 여러 장 첨부" loading={attaching} variant="secondary" onPress={() => void attach(true)} />
+          <Button label="파일 첨부(PDF 등)" disabled={attaching} variant="text" onPress={() => void attach(false)} />
+        </>
+      ) : null}
+      {progress ? (
+        <View style={{ gap: 8 }}>
+          <Body>
+            영수증 {progress.index}/{progress.count}장 · {progress.percent}%
+          </Body>
+          <ProgressBar percent={progress.percent} />
+        </View>
+      ) : null}
+      {message ? <Notice>{message}</Notice> : null}
+      {viewer ? (
+        <MediaViewer
+          kind="PHOTO"
+          uri={viewer.uri}
+          fileName={viewer.receipt.originalName ?? undefined}
+          onClose={() => setViewer(null)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export function TransactionEditorModal({
+  groupId,
+  summaryYear,
+  selected,
+  onClose,
+  onSaved,
+}: {
+  groupId: string;
+  summaryYear?: number;
+  selected?: GatheringTransactionView | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const toast = useToast();
+  const { alert } = useAppAlert();
+  const [label, setLabel] = useState(selected?.label ?? '');
+  const [amount, setAmount] = useState(selected ? formatAmountInput(String(selected.amountWon)) : '');
+  const [paidOn, setPaidOn] = useState(() =>
+    selected ? calendarDateFromPaidAt(selected.paidAt) : new Date(),
+  );
+  const [note, setNote] = useState(selected?.note ?? '');
+  const [direction, setDirection] = useState<'INCOME' | 'EXPENSE'>(selected?.direction ?? 'EXPENSE');
+  const [formError, setFormError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const duesHint = direction === 'INCOME' ? duesEntryNotice(label.trim()) : null;
+
+  const save = async () => {
+    if (saving) return;
+    setFormError('');
+    if (!label.trim() || label.trim().length > 80) {
+      setFormError('항목명은 1~80자로 입력해 주세요.');
+      return;
+    }
+    const parsed = parseAmountInput(amount);
+    if (!parsed || !Number.isSafeInteger(parsed) || parsed <= 0) {
+      setFormError('금액은 1원 이상의 정수로 입력해 주세요.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const body = {
+        direction,
+        label: label.trim(),
+        amountWon: parsed,
+        paidAt: paidAtFromCalendarDate(paidOn),
+        note: note.trim() || null,
+        adjustment: selected?.adjustment,
+        year: summaryYear,
+      };
+      if (selected) await api.updateTransaction(groupId, selected.id, body);
+      else await api.createGeneralTransaction(groupId, body);
+      toast('저장되었습니다.');
+      onSaved();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : '거래를 저장하지 못했습니다.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal visible animationType="slide" onRequestClose={() => !saving && onClose()}>
+      <Screen modal>
+        <Text style={styles.line}>{selected ? '수입·지출 수정' : '수입·지출 추가'}</Text>
+        <View style={styles.row}>
+          <Button
+            label="지출"
+            variant={direction === 'EXPENSE' ? 'primary' : 'secondary'}
+            onPress={() => setDirection('EXPENSE')}
+          />
+          <Button
+            label="수입"
+            variant={direction === 'INCOME' ? 'primary' : 'secondary'}
+            onPress={() => setDirection('INCOME')}
+          />
+        </View>
+        <DateTimeField label="거래 날짜" mode="date" value={paidOn} onChange={setPaidOn} />
+        <TextField label="항목명" value={label} onChangeText={setLabel} maxLength={80} />
+        <TextField
+          label="금액(원)"
+          value={formatAmountInput(amount)}
+          onChangeText={(raw) => setAmount(formatAmountInput(raw))}
+          keyboardType="number-pad"
+        />
+        <TextField label="비고" value={note} onChangeText={setNote} multiline maxLength={500} />
+        {duesHint ? <Notice>{duesHint}</Notice> : null}
+        {formError ? <Notice>{formError}</Notice> : null}
+        <Button
+          label="저장"
+          loading={saving}
+          disabled={selected?.locked}
+          onPress={() => void save()}
+        />
+        {selected ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="삭제"
+            disabled={saving || selected.locked}
+            style={{
+              padding: 12,
+              alignItems: 'center',
+              opacity: saving || selected.locked ? 0.4 : 1,
+            }}
+            onPress={() =>
+              alert('이 거래를 삭제할까요?', undefined, [
+                { text: '취소', style: 'cancel' },
+                {
+                  text: '삭제',
+                  style: 'destructive',
+                  onPress: () => {
+                    setSaving(true);
+                    void api
+                      .deleteTransaction(groupId, selected.id)
+                      .then(() => {
+                        toast('삭제되었습니다.');
+                        onSaved();
+                      })
+                      .catch((error: unknown) =>
+                        setFormError(error instanceof Error ? error.message : '삭제하지 못했습니다.'),
+                      )
+                      .finally(() => setSaving(false));
+                  },
+                },
+              ])
+            }
+          >
+            <Text style={{ color: '#B42318', fontWeight: '600' }}>삭제</Text>
+          </Pressable>
+        ) : null}
+        <Button label="닫기" disabled={saving} variant="text" onPress={onClose} />
+      </Screen>
+    </Modal>
+  );
+}
+
+function dueLabel(status: string) {
+  if (status === 'PAID') return '완납';
+  if (status === 'PARTIAL') return '일부';
+  if (status === 'WAIVED') return '면제';
+  return '미납';
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: theme.space[12] },
+  row: { gap: theme.space[8], flexDirection: 'row', flexWrap: 'wrap' },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  headerText: { flex: 1, gap: 4 },
+  screenTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: theme.colors.text.primary },
+  yearLine: { ...theme.typography.body, fontWeight: '600', color: theme.colors.text.primary },
+  period: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
+  archiveBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: theme.radius[12],
+    borderWidth: 1,
+    borderColor: theme.colors.border.default,
+  },
+  archiveBtnText: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.primary },
+  summaryBlock: { gap: theme.space[8] },
+  summaryRow: { flexDirection: 'row', gap: theme.space[8] },
+  summaryHalf: {
+    flex: 1,
+    backgroundColor: theme.colors.bg.subtle,
+    borderRadius: theme.radius[12],
+    padding: theme.space[12],
+    gap: 4,
+  },
+  summaryLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.primary },
+  summaryHint: { fontSize: 11, color: theme.colors.text.secondary },
+  summaryValue: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
+  balanceCard: {
+    backgroundColor: '#1B3A6B',
+    borderRadius: theme.radius[12],
+    padding: theme.space[12],
+    gap: 6,
+  },
+  balanceLabel: { color: '#E8EEF7', fontSize: 13, fontWeight: '600' },
+  balanceValue: { color: '#FFFFFF', fontSize: 26, fontWeight: '700' },
+  balanceNegative: { color: '#FFB4AB' },
+  balanceHint: { color: '#C5D4EB', fontSize: 11 },
+  mainTabs: {
+    flexDirection: 'row',
+    borderRadius: theme.radius[12],
+    overflow: 'hidden',
+    backgroundColor: theme.colors.bg.subtle,
+  },
+  mainTab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  mainTabOn: { backgroundColor: '#1B3A6B' },
+  mainTabLabel: { fontSize: 12, fontWeight: '600', color: '#1B3A6B' },
+  mainTabLabelOn: { color: '#FFFFFF' },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: theme.colors.bg.subtle,
+  },
+  filterChipOn: { backgroundColor: '#1B3A6B' },
+  filterChipText: { fontSize: 13, fontWeight: '600', color: '#1B3A6B' },
+  filterChipTextOn: { color: '#FFFFFF' },
+  actionRow: { gap: theme.space[8] },
+  eventCard: {
+    backgroundColor: theme.colors.bg.subtle,
+    borderRadius: theme.radius[12],
+    padding: theme.space[12],
+    gap: 4,
+  },
+  eventTitle: { ...theme.typography.body, fontWeight: '600', color: theme.colors.text.primary },
+  line: { ...theme.typography.body, color: theme.colors.text.primary },
+  thumb: { width: 96, height: 96, borderRadius: theme.radius[12] },
+});

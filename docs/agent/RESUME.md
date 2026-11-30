@@ -37,10 +37,10 @@
 ## 별도 워크스트림 JCI-6 — 모임 홈·회계 개편 (2026-11-30 추가)
 - 지시: 사용자 지시문(2026-11-30). 설계 `docs/gathering/19-home-accounting-plan.md`, 작업 `TASK_QUEUE.md` 「홈·회계 개편 (JCI-6)」 HA-01~HA-14, 결정 `DECISIONS.md` HA-D1~HA-D12.
 - 완료: HA-01(분석·설계 문서, docs PR `docs/home-accounting-plan`), HA-02(Figma 확정본: 회계 메인 node `5:2`, 내역 추가 찬조·협찬 node `5:74`). 코드 변경 없음.
-- **HA-03~07 DONE(2026-11-30, Composer 2.5)**: 표시용 합계·장부 줄, 찬조 스키마/API, 이월·통합 장부·지난 기록, 홈 요약 API. PR #77 Bugbot 3건 수정 후 CI verify PASS, merge commit `1f845e3`로 `release/gathering-ha`에 병합(head `c2bb249`).
-- **PR #79 DONE(2026-11-30, Composer 2.5)**: 이월 `kind`/`carryOverSourceYear` PATCH 유지, 영수증 행사 일치, 링크 writable 검사. CI verify PASS, merge commit `aea0932`(head `4b9c35d`)로 `release/gathering-ha`에 병합.
-- **다음 작업: HA-08** — 모바일 회계 메인. `feat/home-accounting-mobile-ledger` (`release/gathering-ha` `aea0932` 기준, API 병합 완료).
-- **재개 순서(2026-11-30 변경, D-16)**: ① HA-03~HA-07 DONE(`feat/home-accounting-api` → PR #77, 후속 PR #79) → ② HA-08~HA-10(`feat/home-accounting-mobile-ledger`) → ③ HA-11~HA-12 → ④ HA-13·HA-14 → ⑤ REL → ⑥ JCI-7 모임 초대장 기능 코드 및 JCI-5 재개(사용자 지시 시). 한 번에 하나만 IN_PROGRESS.
+- **HA-03~07 DONE(2026-11-30, Composer 2.5)**: 표시용 합계·장부 줄, 찬조 스키마/API, 이월·통합 장부·지난 기록, 홈 요약 API. PR #77+#79가 `release/gathering-ha`에 병합됨(`aea0932`).
+- **HA-08 DONE(2026-11-30, Composer 2.5)**: 모바일 회계 메인(Figma `5:2`, `presentTotals` 요약·4탭·필터·통합 장부·지난 기록 라우트). PR #80 merge `6b74379`, 후속 PR #82(목록 깜빡임·영수증 Notice·summaryEpoch) merge `ac2f8c2`(head `c23e2ac`). preview 캡처는 NOT_RUN(expo web 미연결).
+- **다음 작업: HA-09** — 모바일 내역 추가(찬조·협찬). `feat/home-accounting-mobile-ledger` (`release/gathering-ha` `ac2f8c2` 기준).
+- **재개 순서(2026-11-30 변경, D-16)**: ① HA-03~HA-07 DONE → ② HA-08 DONE, HA-09~HA-10(`feat/home-accounting-mobile-ledger`) → ③ HA-11~HA-12 → ④ HA-13·HA-14 → ⑤ REL → ⑥ JCI-7 모임 초대장 기능 코드 및 JCI-5 재개(사용자 지시 시). 한 번에 하나만 IN_PROGRESS.
 - 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
 - **프롬프트 준비 완료**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `ha-03`~`ha-14`·`release` 및 보류된 `p1-*` 가 있다(저장소 미포함). JCI-6는 `cursor-agent`(Composer, D-19)에 이 프롬프트를 입력해 순서대로 실행한다. 기준 브랜치 `release/gathering-ha`에는 #58이 이미 포함되어 있으며, 로컬 코드는 가져오지 않는다.
 - **Figma 확정 화면 2차(2026-11-30)**: 홈(올해 중심) `14:75`, 행사별 장부 상세 `14:145`, 지난 기록 목록 `14:211`, 지난 연도 장부 읽기 전용 `14:271`, 빠른 실행 컴포넌트 `15:153`. 원본 01~04와 1차 확정본 `5:2`·`5:74`는 보존. 예시 이름·금액은 가상.

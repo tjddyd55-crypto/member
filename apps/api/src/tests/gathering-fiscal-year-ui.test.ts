@@ -30,25 +30,21 @@ describe('회계연도 상대 표시', () => {
 
 describe('그룹 회계 화면 구조', () => {
   const source = readFileSync(
-    new URL('../../../gathering-mobile/src/features/finance/FinancePanes.tsx', import.meta.url),
+    new URL('../../../gathering-mobile/src/features/finance/AccountingMainPane.tsx', import.meta.url),
     'utf8',
   );
   const pane = source.slice(
     source.indexOf('export function GroupFinancePane'),
-    source.indexOf('function MoneyCard'),
+    source.indexOf('function SummaryHalf'),
   );
-  it('기초잔액 앞에 회계연도 탭을 렌더링한다', () => {
-    expect(pane.indexOf('<FiscalYearTabs')).toBeGreaterThan(-1);
-    expect(pane.indexOf('<FiscalYearTabs')).toBeLessThan(
-      pane.indexOf('<MoneyCard label="기초잔액"'),
-    );
+  it('운영 연도 회계 메인에서 FiscalYearTabs를 쓰지 않는다', () => {
+    expect(pane).not.toContain('FiscalYearTabs');
   });
-  it('합계와 행사 장부 탭 사이에 일반 장부를 표시한다', () => {
-    expect(pane).toContain('행사 수입');
-    expect(pane).toContain('일반 수입');
-    expect(pane).toContain('회비');
-    expect(pane.indexOf('일반 수입·지출')).toBeGreaterThan(pane.indexOf('summary.generalIncomeWon'));
-    expect(pane.indexOf('일반 수입·지출')).toBeLessThan(pane.indexOf('행사별 장부'));
+  it('4개 메인 탭과 presentTotals 요약을 사용한다', () => {
+    expect(pane).toContain('행사별 장부');
+    expect(pane).toContain('회원 회비');
+    expect(pane).toContain('영수증');
+    expect(pane).toContain('presentTotals');
   });
   it('기존 회계연도 카드 목록을 제거한다', () => {
     expect(pane).not.toContain('{item.year} 회계연도');

@@ -2,6 +2,8 @@
 
 증빙(PR·커밋·테스트)이 있는 완료 항목만 기록한다.
 
+PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` / `SKIPPED(사유)` / `NOT_RUN`으로 남긴다(D-21).
+
 ## 통합 프로젝트 이전 (모임 앱, 참고)
 - 모임 앱·관리자 웹·JC 조직 데이터(16지구/312로컬) 운영 반영 완료 — `docs/gathering/*`, PR #1–#59 이력 참고.
 - develop `8ad67a7` (PR #58 EAS Update), main `1a63143` (PR #59).

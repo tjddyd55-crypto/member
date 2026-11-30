@@ -1,0 +1,20 @@
+# Read from the PR base branch only. A PR cannot change how Bugbot reviews itself.
+# This file cannot switch Bugbot to mention-only; that is a Cursor dashboard /
+# personal setting ("Run only when mentioned").
+# autofix.mode can only lower the dashboard Autofix setting, never raise it.
+version: 1
+
+triggers:
+  drafts: false
+  frequency: oncePerPr # everyPush | oncePerPr
+
+review:
+  effort: default # low | default | high | smart
+  incremental: true
+
+prSummary:
+  mode: comment # disabled | description | comment
+  riskScore: true
+
+autofix:
+  mode: disabled # disabled | newBranch | existingBranch

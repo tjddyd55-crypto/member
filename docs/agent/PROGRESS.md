@@ -65,6 +65,9 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-01 01:45 KST | HA-12 REVIEW: 지난 기록 목록(Figma `14:211`)·읽기 전용 장부(`14:271`, `GroupFinancePane` 재사용)·행사 장부 `?year=`. `archive-view`·UI·view 테스트 10 PASS. 서버·Prisma 무변경. lint·typecheck·build PASS | `archive.tsx`, `years/[year].tsx`, `AccountingMainPane.tsx`, `gathering-archive-*.test.ts`, `TEST_RESULTS.md` |
 | 2026-12-01 01:53 KST | HA-12 검토: 읽기 전용은 마감 연도 쓰기 UI를 차단(영수증·회비·추가·편집). 지난 연도 행사 장부에 year 전달. Bugbot SKIPPED(t141u/D-21) |
 | 2026-12-01 01:56 KST | PR #90 merge commit으로 `release/gathering-ha`에 병합(`8393007`, head `e204feb`). 로컬 전체 474 PASS(DB 포함). CI verify PASS(run 46467103015). Bugbot SKIPPED/NOT_RUN(t141u/D-21) | https://github.com/tjddyd55-crypto/member/pull/90 |
+| 2026-12-01 02:10 KST | HA-13 REVIEW: §4.9·S1~S8·P 커버리지 검사·공용 픽스처 모듈·HA-05/06/07 테스트 헬퍼 공유. 앱/스키마 동작 변경 없음. DB·preview·실기기는 NOT_RUN/BLOCKED | `fixtures/accounting.ts`, `gathering-accounting-fixtures-coverage.test.ts`, `TEST_RESULTS.md`, 브랜치 `test/home-accounting-suite` |
+| 2026-12-01 02:14 KST | HA-13 검토: 픽스처 리팩터는 기대값 동일(단언 약화 없음). 로컬 전체 505 PASS(DB 포함). Bugbot SKIPPED(테스트만) |
+| 2026-12-01 02:18 KST | PR #92 merge commit으로 `release/gathering-ha`에 병합(`7450862`, head `afdd1b8`). 로컬 전체 505 PASS(DB 포함). CI verify PASS(run 46471186530). Bugbot SKIPPED/NOT_RUN(테스트만) | https://github.com/tjddyd55-crypto/member/pull/92 |
 
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |

@@ -341,3 +341,83 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 | 읽기 전용·연도 전달 | `years/[year]`는 CLOSED만, `canWrite={false}`·`readOnly`·`yearOverride`. 장부/회비/영수증(첨부·연결)은 `writable`/`!closed`. 행사 장부는 `?year=` + `yearClosed`로 쓰기 차단. `finance/add`는 현재 연도만 쓰며 마감이면 등록 UI를 막음 | OK | 서버 409(마감)도 유지. 올해 행사 장부(year 없음)는 기존 동작 |
 | 2026-12-01 | Cursor Bugbot (PR #90) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 서버·스키마·권한·결제 변경 없음. 읽기 전용·연도 전달은 실행기 코드 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
 | 2026-12-01 01:56 KST | 원격 CI (PR #90, head `e204feb`) | GitHub Actions `verify` | PASS | run 46467103015. merge commit `8393007` |
+
+## HA-13 테스트 묶음·회귀·시각 대조
+
+브랜치: `test/home-accounting-suite` · 기준: `release/gathering-ha` (`8393007`~) · 모델: Composer 2.5 · 앱/스키마/마이그레이션/합산 로직 변경: **없음**(테스트·문서·공용 픽스처만).
+
+### 명령별 결과 (2026-12-01 02:10 KST, 클라우드 VM)
+
+| 대상 | 명령 | 결과 | 개수/비고 |
+|---|---|---|---|
+| contracts 빌드 | `npm run build -w @member/contracts` | PASS | 종료 코드 0 |
+| 도메인 회귀 | `npm run test -w @member/gathering-domain` | PASS | 279 |
+| 픽스처 커버리지 | `npm run test -w @member/api -- gathering-accounting-fixtures-coverage` | PASS | 31 (§4.9 1~13·S1~S8·P·§2 위험 파일 존재) |
+| 홈·회계 UI·순수 함수 | `npm run test -w @member/api -- gathering-accounting-fixtures-coverage gathering-accounting-main-ui … gathering-pr32-regression` (20 files) | PASS | 192 |
+| 전체 gathering-* (API) | `npm run test -w @member/api -- gathering-` | PARTIAL | DB 없음: **355 passed**, 22 files는 `DATABASE_URL` 미설정으로 beforeAll 실패 |
+| DB 통합 (ledger·sponsorship·home·finance·handover·member-book-regression 등) | 동일 | NOT_RUN | 사유: 클라우드 VM에 테스트 DB 없음 (`DATABASE_URL` 미설정) |
+| typecheck | `npm run typecheck -w @member/contracts` · `@member/gathering-mobile` | PASS | `npm run build`로 shared·gathering-domain 선행 |
+| lint·build | `npm run lint && npm run build` | PASS | 종료 코드 0 |
+| preview 360/390/430 (6화면) | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
+| Android S25 · iOS 실기기 | — | BLOCKED | 기기 미연결(B-005). 추측 PASS 없음 |
+| Bugbot | 수동 판단 | NOT_RUN | t141u/D-21: Bugbot 수동 전용, 상위 에이전트가 최종 커밋에 1회만 판단 |
+
+### 설계 §4.9 항목 1~13 대조
+
+| # | 내용 | 픽스처/근거 | 주요 테스트 |
+|---|---|---|---|
+| 1 | 합산·잔액·음수·0 | S1, P | `ledger.test.ts`, `gathering-ledger-present.test.ts` |
+| 2 | 인계 이월 표시 | S2 | 위 + handover 회귀 |
+| 3 | 수동 이월 409 | S4 | `gathering-ledger-present.test.ts` |
+| 4 | 찬조 생성·검증 | S5 | `gathering-sponsorships.test.ts` |
+| 5 | 찬조 합계·지문 불변 | S5 | sponsorships + `ledger.test.ts` |
+| 6 | 행사별·회원별 찬조 | S5, S8 | `gathering-sponsorships.test.ts` |
+| 7 | 마감 409·권한 403 | S8 | sponsorships |
+| 8 | 첨부·용량 | S8 | sponsorships |
+| 9 | 영수증 거래 연결 | — | `gathering-ledger-present.test.ts` (receiptCount·PATCH), `gathering-event-ledger-view` |
+| 10 | 과거 연도 격리 | S6 | ledger-present + `gathering-home-summary.test.ts` |
+| 11 | 회비 1회·DUES_TOTAL | S7 | ledger-present + `ledger.test.ts` + `gathering-finance.test.ts` |
+| 12 | 홈 API | S1, S6 | `gathering-home-summary.test.ts` |
+| 13 | 모임 회귀 | — | `gathering-*.test.ts` 전체(CI/로컬 DB에서 실행) |
+
+### 합성 픽스처 S1~S8·P 실행 위치 (고정)
+
+| ID | 도메인 | API 통합 |
+|---|---|---|
+| S1 | `packages/gathering-domain/src/ledger.test.ts` | `gathering-ledger-present`, `gathering-home-summary` |
+| S2 | `ledger.test.ts` | `gathering-ledger-present` |
+| S3 | `ledger.test.ts` | `gathering-ledger-present` |
+| S4 | — | `gathering-ledger-present` |
+| S5 | `ledger.test.ts`, `gathering-event-ledger-view` | `gathering-ledger-present`, `gathering-sponsorships` |
+| S6 | — | `gathering-ledger-present`, `gathering-home-summary` |
+| S7 | `ledger.test.ts` | `gathering-ledger-present` |
+| S8 | — | `gathering-ledger-present`, `gathering-sponsorships` |
+| P (200) | `ledger.test.ts` | `gathering-ledger-present` |
+
+고정 검사: `apps/api/src/tests/gathering-accounting-fixtures-coverage.test.ts` · 기대값 상수: `apps/api/src/tests/fixtures/accounting.ts`.
+
+### §2 이중 합산 위험 7개 → 테스트 매핑
+
+| # | 위험 | 대표 테스트 |
+|---|---|---|
+| 1 | 행사·일반 이중 합산 | S1 API/도메인, `gathering-event-ledger-view` |
+| 2 | 회비 이중 수입 | S7, `gathering-finance.test.ts` 회비 합산 |
+| 3 | 이월·기초잔액 이중 | S2, S4, 도메인 S2 |
+| 4 | 찬조 수입 합산 | S5 sponsorships + 도메인 |
+| 5 | 찬조 지출 합산 | S5 (잔액 불변) |
+| 6 | 과거 연도 혼입 | S6 ledger + home |
+| 7 | 인계 후 잔액 이중 | S2/S4 + `gathering-handover.test.ts` |
+
+### 앱/스키마 변경
+
+없음. 프로덕션 코드 변경 없음. 테스트 헬퍼 추출만.
+
+## PR #92 검토 후속 (executor, 2026-12-01)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 02:12 KST | 전체 테스트 | `npm test` (로컬 Postgres 127.0.0.1:55432) | PASS | 63 files / 505 tests. 커버리지 31 + 기존 474. 기대값 약화 없음(헬퍼 `statusCode===200`만 공용 모듈로 이동, `it()` 단언 동일) |
+| 2026-12-01 02:13 KST | DB 핵심 묶음 | `gathering-ledger-present`·`gathering-sponsorships`·`gathering-home-summary`·`gathering-finance`·`gathering-handover`·`member-book-regression`·`isolation` 등 | PASS | 11 files / 101 tests (필터 포함 finance UI·isolation-races) |
+| 2026-12-01 02:14 KST | 타입·린트·빌드 | contracts 빌드 후 gathering-mobile typecheck / `npm run lint` / `npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | Cursor Bugbot (PR #92) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 테스트·문서만, 앱/스키마 변경 없음. `bugbot run` 미게시 |
+| 2026-12-01 02:18 KST | 원격 CI (PR #92, head `afdd1b8`) | GitHub Actions `verify` | PASS | run 46471186530. merge commit `7450862` |

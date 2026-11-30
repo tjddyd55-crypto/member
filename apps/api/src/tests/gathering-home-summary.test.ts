@@ -4,6 +4,15 @@ import { fiscalYearRange } from '@member/gathering-domain';
 import { buildApp } from '../app.js';
 import { prisma } from '../lib/prisma.js';
 import { gatheringAuthLimiter } from '../modules/gathering/rate-limit.js';
+import {
+  assignGatheringOfficer,
+  authHeader,
+  cleanupAccountingTestData,
+  createGatheringGroup,
+  joinGatheringGroup,
+  registerGatheringUser,
+  type AccountingTestScope,
+} from './fixtures/accounting.js';
 
 let app: FastifyInstance;
 const userIds: string[] = [];
@@ -20,61 +29,29 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
-  await cleanup();
+  await cleanupAccountingTestData(userIds, groupIds);
   await app.close();
   await prisma.$disconnect();
 });
 
+function testScope(): AccountingTestScope {
+  return { app, userIds, groupIds };
+}
+
 function auth(token: string) {
-  return { authorization: `Bearer ${token}` };
+  return authHeader(token);
 }
 
 async function register(name: string) {
-  const phone = `010${Math.floor(10000000 + Math.random() * 89999999)}`;
-  const res = await app.inject({
-    method: 'POST',
-    url: '/api/gathering/auth/register',
-    payload: {
-      name,
-      phone,
-      password: 'Passw0rd!',
-      localJcName: '서울테스트',
-      directoryConsent: true,
-      birthDate: '1990-01-15',
-      sex: 'MALE',
-    },
-  });
-  expect(res.statusCode).toBe(200);
-  userIds.push(res.json().user.id);
-  return res.json() as { tokens: { accessToken: string }; user: { id: string } };
+  return registerGatheringUser(testScope(), name);
 }
 
 async function createGroup(token: string, name: string) {
-  const res = await app.inject({
-    method: 'POST',
-    url: '/api/gathering/groups',
-    headers: auth(token),
-    payload: { name },
-  });
-  expect(res.statusCode).toBe(200);
-  groupIds.push(res.json().id);
-  return res.json() as { id: string; financeYear: { year: number } };
+  return createGatheringGroup(testScope(), token, name);
 }
 
 async function join(ownerToken: string, memberToken: string, groupId: string) {
-  const invite = await app.inject({
-    method: 'POST',
-    url: `/api/gathering/groups/${groupId}/invites`,
-    headers: auth(ownerToken),
-    payload: { requiresApproval: false },
-  });
-  const accepted = await app.inject({
-    method: 'POST',
-    url: `/api/gathering/invites/${invite.json().token}/accept`,
-    headers: auth(memberToken),
-    payload: { directoryConsent: true },
-  });
-  expect(accepted.statusCode).toBe(200);
+  await joinGatheringGroup(testScope(), ownerToken, memberToken, groupId);
 }
 
 async function assignOfficer(
@@ -83,13 +60,7 @@ async function assignOfficer(
   groupId: string,
   role: 'TREASURER' | 'SECRETARY' | 'EXECUTIVE',
 ) {
-  const res = await app.inject({
-    method: 'POST',
-    url: `/api/gathering/groups/${groupId}/officers`,
-    headers: auth(ownerToken),
-    payload: { userId, role },
-  });
-  expect(res.statusCode).toBe(200);
+  await assignGatheringOfficer(testScope(), ownerToken, groupId, userId, role);
 }
 
 describe('홈 요약 GET /home (HA-07)', () => {
@@ -388,34 +359,3 @@ describe('홈 요약 GET /home (HA-07)', () => {
     expect(wrongGroup.statusCode).toBe(404);
   });
 });
-
-async function cleanup() {
-  if (groupIds.length === 0) return;
-  await prisma.gatheringSponsorshipAttachment.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringSponsorship.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringReceiptAsset.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringFinanceTransaction.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringMemberDue.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringMediaReport.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringMediaAsset.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringSubscriptionAudit.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringSubscription.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringNotification.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringEventAttendance.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringFinanceCloseSnapshot.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringHandover.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringFinanceYear.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringEvent.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringAuditLog.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringRoleAssignment.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringExecutiveTerm.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringInvite.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringMembership.deleteMany({ where: { groupId: { in: groupIds } } });
-  await prisma.gatheringGroup.deleteMany({ where: { id: { in: groupIds } } });
-  await prisma.gatheringAuditLog.deleteMany({ where: { actorUserId: { in: userIds } } });
-  await prisma.gatheringSession.deleteMany({ where: { userId: { in: userIds } } });
-  await prisma.gatheringRecoveryCode.deleteMany({ where: { userId: { in: userIds } } });
-  await prisma.gatheringLocalAffiliation.deleteMany({ where: { userId: { in: userIds } } });
-  await prisma.gatheringProfile.deleteMany({ where: { userId: { in: userIds } } });
-  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
-}

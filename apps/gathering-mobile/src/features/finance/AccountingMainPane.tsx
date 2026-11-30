@@ -62,7 +62,9 @@ export function GroupFinancePane({
   const [ledgerItems, setLedgerItems] = useState<GatheringLedgerItem[]>([]);
   const [ledgerCursor, setLedgerCursor] = useState<string | null>(null);
   const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [summaryEpoch, setSummaryEpoch] = useState(0);
   const ledgerRequestSeq = useRef(0);
+  const summaryLoadedOnce = useRef(false);
 
   const readSummary = useCallback(async () => {
     setMessage('');
@@ -71,6 +73,11 @@ export function GroupFinancePane({
       const result = await api.finance(groupId);
       setSummary(result);
       setStatus('ready');
+      if (summaryLoadedOnce.current) {
+        setSummaryEpoch((epoch) => epoch + 1);
+      } else {
+        summaryLoadedOnce.current = true;
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '장부를 불러오지 못했습니다.');
       setStatus('error');
@@ -79,16 +86,18 @@ export function GroupFinancePane({
   const loadSummary = useRefreshLoad(readSummary);
   useInvalidatedRefresh(groupId, 'finance', loadSummary);
 
+  const financeYear = summary?.year;
+
   const loadLedger = useCallback(
     async (filter: LedgerFilterType, cursor?: string | null, append = false) => {
-      if (!summary) return;
+      if (financeYear === undefined) return;
       if (!append) {
         ledgerRequestSeq.current += 1;
       }
       const requestId = ledgerRequestSeq.current;
       setLedgerLoading(true);
       try {
-        const page = await api.financeLedger(groupId, summary.year, {
+        const page = await api.financeLedger(groupId, financeYear, {
           type: filter,
           cursor: cursor ?? undefined,
         });
@@ -104,22 +113,14 @@ export function GroupFinancePane({
         }
       }
     },
-    [groupId, summary],
+    [groupId, financeYear],
   );
 
-  const reloadLedger = useCallback(() => {
-    if (!summary || mainTab !== 'all') return;
-    setLedgerItems([]);
-    setLedgerCursor(null);
-    void loadLedger(ledgerFilter);
-  }, [ledgerFilter, loadLedger, mainTab, summary]);
-
   useEffect(() => {
-    if (!summary || mainTab !== 'all') return;
-    setLedgerItems([]);
+    if (financeYear === undefined || mainTab !== 'all') return;
     setLedgerCursor(null);
     void loadLedger(ledgerFilter);
-  }, [summary?.year, mainTab, ledgerFilter, loadLedger, summary]);
+  }, [financeYear, ledgerFilter, loadLedger, mainTab, summaryEpoch]);
 
   const closed = summary?.status === 'CLOSED';
   const writable = canWrite && !closed;
@@ -227,10 +228,7 @@ export function GroupFinancePane({
           eventTitles={eventTitles}
           onLoadMore={() => ledgerCursor && void loadLedger(ledgerFilter, ledgerCursor, true)}
           hasMore={Boolean(ledgerCursor)}
-          onChanged={() => {
-            void loadSummary();
-            reloadLedger();
-          }}
+          onChanged={() => void loadSummary()}
         />
       ) : null}
       {mainTab === 'events' ? <EventsTab summary={summary} groupId={groupId} /> : null}
@@ -503,6 +501,7 @@ function ReceiptsTab({
           }),
       );
       setThumbs(Object.fromEntries(urls.filter((entry) => entry !== null)));
+      setMessage('');
       setStatus('ready');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '영수증을 불러오지 못했습니다.');
@@ -517,6 +516,7 @@ function ReceiptsTab({
   const attach = async (photos: boolean) => {
     if (uploadPending.current) return;
     uploadPending.current = true;
+    setMessage('');
     setAttaching(true);
     try {
       let files: Array<{ uri: string; mimeType: string; sizeBytes: number; originalName?: string }>;
@@ -585,6 +585,7 @@ function ReceiptsTab({
           <Pressable
             key={receipt.id}
             onPress={async () => {
+              setMessage('');
               try {
                 const file = thumbs[receipt.id]
                   ? { url: thumbs[receipt.id] }

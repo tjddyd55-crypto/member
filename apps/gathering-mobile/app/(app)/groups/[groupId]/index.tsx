@@ -142,6 +142,7 @@ export default function GroupDetailScreen() {
             <MembersPane
               groupId={group.id}
               canManage={group.permissions.includes('MEMBER_MANAGE')}
+              canFinanceRead={group.permissions.includes('FINANCE_READ')}
               onGroupChange={setGroup}
             />
           ) : null}
@@ -213,10 +214,12 @@ function HomePane({ group }: { group: GatheringGroupDetail }) {
 function MembersPane({
   groupId,
   canManage,
+  canFinanceRead,
   onGroupChange,
 }: {
   groupId: string;
   canManage: boolean;
+  canFinanceRead: boolean;
   onGroupChange: (group: GatheringGroupDetail) => void;
 }) {
   const { alert, dialog } = useAppAlert();
@@ -357,7 +360,8 @@ function MembersPane({
                   </Pressable>
                 ))
               : null}
-            {canAssign ||
+            {canFinanceRead ||
+            canAssign ||
             (!member.isAppRegistered && canManage) ||
             (member.isAppRegistered && member.userId !== selfId) ? (
               <Pressable
@@ -438,6 +442,17 @@ function MembersPane({
             onPress={() => setMemberMenu(null)}
           >
             <View style={styles.memberActions}>
+              {canFinanceRead ? (
+                <Button
+                  label="찬조·협찬 이력"
+                  variant="text"
+                  onPress={() => {
+                    const membershipId = memberMenu.membershipId;
+                    setMemberMenu(null);
+                    router.push(`/(app)/groups/${groupId}/members/${membershipId}/sponsorships`);
+                  }}
+                />
+              ) : null}
               {canAssign ? (
                 <Button
                   label="직책 지정"

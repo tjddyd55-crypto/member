@@ -9,8 +9,14 @@ function resolveSegment(sponsorship?: string, type?: string): EntrySegment {
 }
 
 export default function FinanceAddScreen() {
-  const params = useLocalSearchParams<{ groupId: string; sponsorship?: string; type?: string }>();
+  const params = useLocalSearchParams<{
+    groupId: string;
+    sponsorship?: string;
+    type?: string;
+    eventId?: string;
+  }>();
   const groupId = typeof params.groupId === 'string' ? params.groupId : '';
+  const initialEventId = typeof params.eventId === 'string' ? params.eventId : undefined;
 
   if (!groupId) {
     return (
@@ -25,5 +31,11 @@ export default function FinanceAddScreen() {
     typeof params.type === 'string' ? params.type : undefined,
   );
 
-  return <EntryFormScreen groupId={groupId} initialSegment={initialSegment} />;
+  return (
+    <EntryFormScreen
+      groupId={groupId}
+      initialSegment={initialSegment}
+      initialEventId={initialEventId}
+    />
+  );
 }

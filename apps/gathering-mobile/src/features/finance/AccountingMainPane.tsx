@@ -31,7 +31,9 @@ import { prepareAsset, putPreparedFile } from '../media/prepare';
 import { useAppAlert } from '../../design/dialog';
 import { useToast } from '../../design/toast';
 import { formatAmountInput, formatWon, parseAmountInput } from './amount';
+import { dueOutstandingWon, formatEventCardMeta, receiptLinkCandidates, sumDueOutstanding } from './event-ledger-view';
 import { fiscalRange } from './fiscal-year';
+import { formatLedgerDate } from './ledger-view';
 import { AccountingLedgerRow } from './AccountingLedgerRow';
 import {
   duesEntryNotice,
@@ -236,7 +238,12 @@ export function GroupFinancePane({
         <DuesTab groupId={groupId} summary={summary} writable={writable} onChanged={() => void loadSummary()} />
       ) : null}
       {mainTab === 'receipts' ? (
-        <ReceiptsTab groupId={groupId} year={summary.year} canAttach={canAttach && !closed} />
+        <ReceiptsTab
+          groupId={groupId}
+          year={summary.year}
+          canAttach={canAttach && !closed}
+          canLinkReceipt={canAttach && !closed}
+        />
       ) : null}
     </View>
   );
@@ -359,19 +366,27 @@ function EventsTab({ summary, groupId }: { summary: GatheringFinanceSummary; gro
   }
   return (
     <View style={styles.stack}>
-      {summary.events.map((event) => (
-        <Pressable
-          key={event.eventId}
-          style={styles.eventCard}
-          onPress={() => router.push(`/(app)/groups/${groupId}/events/${event.eventId}`)}
-        >
-          <Text style={styles.eventTitle}>{event.title}</Text>
-          <Text style={styles.line}>
-            수입 {WON.format(event.incomeWon)}원 · 지출 {WON.format(event.expenseWon)}원 · 잔액{' '}
-            {WON.format(event.netWon)}원
-          </Text>
-        </Pressable>
-      ))}
+      {summary.events.map((event) => {
+        const meta = formatEventCardMeta(event);
+        const dateLabel = event.startsAt ? formatLedgerDate(event.startsAt) : null;
+        return (
+          <Pressable
+            key={event.eventId}
+            style={styles.eventCard}
+            onPress={() =>
+              router.push(`/(app)/groups/${groupId}/finance/events/${event.eventId}`)
+            }
+          >
+            <Text style={styles.eventTitle}>{event.title}</Text>
+            {dateLabel ? <Text style={styles.eventMeta}>{dateLabel}</Text> : null}
+            <Text style={styles.line}>
+              수입 {WON.format(event.incomeWon)}원 · 지출 {WON.format(event.expenseWon)}원 · 잔액{' '}
+              {WON.format(event.netWon)}원
+            </Text>
+            {meta ? <Text style={styles.eventMeta}>{meta}</Text> : null}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -402,14 +417,24 @@ function DuesTab({
     setPaidOn(null);
   };
 
+  const outstandingTotal = sumDueOutstanding(summary.dues);
+
   return (
     <View style={styles.stack}>
       {summary.dues.length === 0 ? <EmptyState title="회비가 없습니다" /> : null}
-      {summary.dues.map((due) => (
-        <Text key={due.id} style={styles.line}>
-          {due.displayName} · {dueLabel(due.status)} · {WON.format(due.paidAmountWon)}/{WON.format(due.amountWon)}원
-        </Text>
-      ))}
+      {outstandingTotal > 0 ? (
+        <Text style={styles.duesTotal}>미납 합계 {formatWon(outstandingTotal)}</Text>
+      ) : null}
+      {summary.dues.map((due) => {
+        const outstanding = dueOutstandingWon(due.amountWon, due.paidAmountWon);
+        return (
+          <Text key={due.id} style={styles.line}>
+            {due.displayName} · {dueLabel(due.status)} · {WON.format(due.paidAmountWon)}/
+            {WON.format(due.amountWon)}원
+            {outstanding > 0 ? ` · 미납 ${formatWon(outstanding)}` : ''}
+          </Text>
+        );
+      })}
       {writable ? (
         <>
           <TextField label="회원 이름" value={memberName} onChangeText={setMemberName} />
@@ -425,8 +450,18 @@ function DuesTab({
               }}
             />
           ))}
-          <TextField label="청구액(원)" value={amount} onChangeText={setAmount} keyboardType="number-pad" />
-          <TextField label="납부액(원)" value={paid} onChangeText={setPaid} keyboardType="number-pad" />
+          <TextField
+            label="청구액(원)"
+            value={formatAmountInput(amount)}
+            onChangeText={(raw) => setAmount(formatAmountInput(raw))}
+            keyboardType="number-pad"
+          />
+          <TextField
+            label="납부액(원)"
+            value={formatAmountInput(paid)}
+            onChangeText={(raw) => setPaid(formatAmountInput(raw))}
+            keyboardType="number-pad"
+          />
           {paidOn ? (
             <>
               <DateTimeField label="납부일" mode="date" value={paidOn} onChange={setPaidOn} />
@@ -447,8 +482,8 @@ function DuesTab({
                   membershipId: picked.membershipId,
                   userId: picked.userId ?? undefined,
                   year: summary.year,
-                  amountWon: Number(amount),
-                  paidAmountWon: Number(paid),
+                  amountWon: parseAmountInput(amount) ?? 0,
+                  paidAmountWon: parseAmountInput(paid) ?? 0,
                   paidAt: paidOn ? paidAtFromCalendarDate(paidOn) : null,
                 })
                 .then(onChanged)
@@ -468,10 +503,12 @@ function ReceiptsTab({
   groupId,
   year,
   canAttach,
+  canLinkReceipt,
 }: {
   groupId: string;
   year: number;
   canAttach: boolean;
+  canLinkReceipt: boolean;
 }) {
   const [receipts, setReceipts] = useState<GatheringReceiptView[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -480,7 +517,11 @@ function ReceiptsTab({
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [attaching, setAttaching] = useState(false);
   const [progress, setProgress] = useState<{ index: number; count: number; percent: number } | null>(null);
+  const [linkTarget, setLinkTarget] = useState<GatheringReceiptView | null>(null);
+  const [linkCandidates, setLinkCandidates] = useState<GatheringTransactionView[]>([]);
+  const [linkLoading, setLinkLoading] = useState(false);
   const uploadPending = useRef(false);
+  const linkPending = useRef(false);
 
   const load = useCallback(async () => {
     setStatus('loading');
@@ -499,17 +540,92 @@ function ReceiptsTab({
           }),
       );
       setThumbs(Object.fromEntries(urls.filter((entry) => entry !== null)));
+      if (files.items.some((row) => row.transactionId) || canLinkReceipt) {
+        const collected: GatheringTransactionView[] = [];
+        let cursor: string | undefined;
+        for (let page = 0; page < 20; page += 1) {
+          const ledger = await api.financeLedger(groupId, year, {
+            type: 'all',
+            cursor,
+            limit: 50,
+          });
+          collected.push(...receiptLinkCandidates(ledger.items));
+          if (!ledger.nextCursor) break;
+          cursor = ledger.nextCursor;
+        }
+        setLinkCandidates(collected);
+      }
       setMessage('');
       setStatus('ready');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '영수증을 불러오지 못했습니다.');
       setStatus('error');
     }
-  }, [groupId, year]);
+  }, [canLinkReceipt, groupId, year]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const transactionLabels = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const candidate of linkCandidates) {
+      map[candidate.id] = candidate.label;
+    }
+    return map;
+  }, [linkCandidates]);
+
+  const ensureLinkCandidates = useCallback(async () => {
+    if (linkCandidates.length > 0) return linkCandidates;
+    setLinkLoading(true);
+    try {
+      const collected: GatheringTransactionView[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 20; page += 1) {
+        const ledger = await api.financeLedger(groupId, year, {
+          type: 'all',
+          cursor,
+          limit: 50,
+        });
+          collected.push(...receiptLinkCandidates(ledger.items));
+        if (!ledger.nextCursor) break;
+        cursor = ledger.nextCursor;
+      }
+      setLinkCandidates(collected);
+      return collected;
+    } finally {
+      setLinkLoading(false);
+    }
+  }, [groupId, linkCandidates.length, year]);
+
+  const openLinkSheet = async (receipt: GatheringReceiptView) => {
+    if (linkPending.current) return;
+    linkPending.current = true;
+    setMessage('');
+    try {
+      await ensureLinkCandidates();
+      setLinkTarget(receipt);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '거래 목록을 불러오지 못했습니다.');
+    } finally {
+      linkPending.current = false;
+    }
+  };
+
+  const applyReceiptLink = async (receiptId: string, transactionId: string | null) => {
+    if (linkPending.current) return;
+    linkPending.current = true;
+    setMessage('');
+    try {
+      await api.linkReceiptTransaction(groupId, receiptId, transactionId);
+      setLinkTarget(null);
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '영수증 연결을 바꾸지 못했습니다.');
+    } finally {
+      linkPending.current = false;
+    }
+  };
 
   const attach = async (photos: boolean) => {
     if (uploadPending.current) return;
@@ -578,33 +694,57 @@ function ReceiptsTab({
   return (
     <View style={styles.stack}>
       {receipts.length === 0 ? <Body>등록된 영수증이 없습니다</Body> : null}
-      <View style={styles.row}>
-        {receipts.map((receipt) => (
-          <Pressable
-            key={receipt.id}
-            onPress={async () => {
-              setMessage('');
-              try {
-                const file = thumbs[receipt.id]
-                  ? { url: thumbs[receipt.id] }
-                  : await api.downloadReceipt(groupId, receipt.id);
-                if (receipt.mimeType.startsWith('image/')) {
-                  setViewer({ uri: file.url, receipt });
-                } else {
-                  await Linking.openURL(file.url);
-                }
-              } catch (error) {
-                setMessage(error instanceof Error ? error.message : '영수증을 열지 못했습니다.');
-              }
-            }}
-          >
-            {thumbs[receipt.id] ? (
-              <Image source={{ uri: thumbs[receipt.id] }} style={styles.thumb} />
-            ) : (
-              <Text style={styles.line}>{receipt.originalName ?? '영수증'}</Text>
-            )}
-          </Pressable>
-        ))}
+      <View style={styles.receiptList}>
+        {receipts.map((receipt) => {
+          const linkedLabel =
+            receipt.transactionId != null ? transactionLabels[receipt.transactionId] : null;
+          return (
+            <View key={receipt.id} style={styles.receiptRow}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={async () => {
+                  setMessage('');
+                  try {
+                    const file = thumbs[receipt.id]
+                      ? { url: thumbs[receipt.id] }
+                      : await api.downloadReceipt(groupId, receipt.id);
+                    if (receipt.mimeType.startsWith('image/')) {
+                      setViewer({ uri: file.url, receipt });
+                    } else {
+                      await Linking.openURL(file.url);
+                    }
+                  } catch (error) {
+                    setMessage(error instanceof Error ? error.message : '영수증을 열지 못했습니다.');
+                  }
+                }}
+              >
+                {thumbs[receipt.id] ? (
+                  <Image source={{ uri: thumbs[receipt.id] }} style={styles.thumb} />
+                ) : (
+                  <Text style={styles.line}>{receipt.originalName ?? '영수증'}</Text>
+                )}
+              </Pressable>
+              {linkedLabel ? <Text style={styles.receiptLinked}>연결: {linkedLabel}</Text> : null}
+              {canLinkReceipt ? (
+                <View style={styles.receiptActions}>
+                  <Button
+                    label="거래 연결"
+                    variant="text"
+                    loading={linkLoading}
+                    onPress={() => void openLinkSheet(receipt)}
+                  />
+                  {receipt.transactionId ? (
+                    <Button
+                      label="연결 해제"
+                      variant="text"
+                      onPress={() => void applyReceiptLink(receipt.id, null)}
+                    />
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
       </View>
       {canAttach ? (
         <>
@@ -628,6 +768,23 @@ function ReceiptsTab({
           fileName={viewer.receipt.originalName ?? undefined}
           onClose={() => setViewer(null)}
         />
+      ) : null}
+      {linkTarget ? (
+        <Modal visible animationType="slide" onRequestClose={() => setLinkTarget(null)}>
+          <Screen modal>
+            <Text style={styles.line}>거래 연결</Text>
+            {linkCandidates.length === 0 ? <Body>연결할 수 있는 거래가 없습니다</Body> : null}
+            {linkCandidates.map((txn) => (
+              <Button
+                key={txn.id}
+                label={`${txn.label} · ${formatWon(txn.amountWon)}`}
+                variant="text"
+                onPress={() => void applyReceiptLink(linkTarget.id, txn.id)}
+              />
+            ))}
+            <Button label="닫기" variant="text" onPress={() => setLinkTarget(null)} />
+          </Screen>
+        </Modal>
       ) : null}
     </View>
   );
@@ -841,6 +998,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   eventTitle: { ...theme.typography.body, fontWeight: '600', color: theme.colors.text.primary },
+  eventMeta: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
+  duesTotal: { ...theme.typography.body, fontWeight: '700', color: '#B42318' },
   line: { ...theme.typography.body, color: theme.colors.text.primary },
   thumb: { width: 96, height: 96, borderRadius: theme.radius[12] },
+  receiptList: { gap: theme.space[12] },
+  receiptRow: { gap: theme.space[8] },
+  receiptLinked: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
+  receiptActions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[4] },
 });

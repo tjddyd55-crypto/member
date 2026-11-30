@@ -55,6 +55,9 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-01 00:40 KST | HA-09 REVIEW: 모바일 내역 추가(`finance/add`, `EntryFormScreen`). 수입·지출·찬조 세그먼트, 찬조 증빙 업로드, API 클라이언트. 클라우드: 폼 11·UI 6·메인 15·typecheck/lint/build PASS, `gathering-sponsorships` NOT_RUN(VM DB 없음) | `EntryFormScreen.tsx`, `sponsorship-form.ts`, `gathering-entry-form-ui.test.ts` |
 | 2026-12-01 00:43 KST | PR #83 로컬 재확인: 폼/UI/메인 + DB `gathering-sponsorships`(3) 포함 관련 81 PASS, typecheck/lint PASS. CI verify PASS. Bugbot SKIPPED/NOT_RUN(t140u: 수동, 회계 UI 입력 화면이며 서버/스키마 변경 없음) | https://github.com/tjddyd55-crypto/member/pull/83 |
 | 2026-12-01 00:43 KST | PR #83 merge commit으로 `release/gathering-ha`에 병합(`552083a`, head `b7f4877`) | https://github.com/tjddyd55-crypto/member/pull/83 |
+| 2026-12-01 01:00 KST | HA-10 REVIEW: 행사별 장부 상세·회비 미납·영수증 거래 연결·회원 찬조 이력. API 클라이언트 3종·계약 타입 export. 서버·Prisma 무변경 | `EventLedgerDetailPane.tsx`, `event-ledger-view.ts`, `AccountingMainPane.tsx` |
+| 2026-12-01 01:04 KST | HA-10 검토 수정(c756beb): 영수증 연결 후보에 행사 거래 포함, `receipts/:id` PATCH/DELETE finance 무효화. 회비 미납 가장자리 테스트 추가. PR #83은 t141u 이전 실행기 리뷰만. Bugbot SKIPPED(t141u/D-21) | `event-ledger-view.ts`, `invalidation.ts` |
+| 2026-12-01 01:08 KST | PR #86 merge commit으로 `release/gathering-ha`에 병합(`a0ef9b7`, head `c756beb`). 로컬 관련 112 PASS(DB 포함). CI verify PASS(run 46457844374, 2m36s) | https://github.com/tjddyd55-crypto/member/pull/86 |
 
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |

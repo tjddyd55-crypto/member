@@ -650,6 +650,39 @@ export type GatheringDueView = {
   status: string;
 };
 
+export type GatheringHomeEventRef = {
+  id: string;
+  title: string;
+  startsAt: string;
+  place: string | null;
+};
+
+export type GatheringHomeSummary = {
+  group: { id: string; name: string };
+  year: {
+    id: number;
+    label: string;
+    status: string;
+    startsOn: string;
+    endsOn: string;
+  } | null;
+  hasArchive: boolean;
+  officers: {
+    presidentName: string | null;
+    title: string | null;
+    count: number;
+  };
+  counts: {
+    activeMembers: number;
+    eventsThisYear: number;
+    photosThisYear: number;
+  };
+  balanceWon: number | null;
+  nextEvent: GatheringHomeEventRef | null;
+  recentEvent: GatheringHomeEventRef | null;
+  quickActions: string[];
+};
+
 export type GatheringFinanceSummary = {
   year: number;
   status: string;

@@ -87,6 +87,8 @@ export type {
   GatheringDueView,
   GatheringEventView,
   GatheringFinanceSummary,
+  GatheringHomeEventRef,
+  GatheringHomeSummary,
   GatheringInvitePreview,
   GatheringOfficerTermView,
   GatheringOfficerView,

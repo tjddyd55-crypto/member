@@ -41,7 +41,8 @@
 - **HA-04 REVIEW(2026-11-30, Composer)**: 찬조·협찬 테이블, 거래·영수증 추가 컬럼, 부분 유니크 이월 인덱스, `gathering-migration-additive.test.ts`. 마이그레이션 `20261204090000_gathering_sponsorship_carry_over`.
 - **HA-05 REVIEW(2026-11-30, Composer)**: 찬조·협찬 CRUD·첨부·회원별 조회·권한·마감 409·감사로그. `gathering-sponsorships.test.ts`(S5·S8). 전체 393 API 테스트 PASS.
 - **HA-06 REVIEW(2026-11-30, Composer)**: 이월(CARRY_OVER) 검증·통합 장부·행사별 장부·지난 기록(`GET /finance/archive`)·요약 `presentTotals`·`sponsorshipSummary`·영수증-거래 PATCH. `gathering-ledger-present.test.ts`(S1~S8·P). 전체 403 API 테스트 PASS.
-- **다음 작업: HA-07** — 홈 요약 API. `feat/home-accounting-api` 유지.
+- **HA-07 REVIEW(2026-11-30, Composer 2.5)**: `GET /api/gathering/groups/:groupId/home`(연도·회장단·집계·잔액·행사·권한별 quickActions). `gathering-home-summary.test.ts`(S1·S6·권한·접근). 전체 407 API 테스트 PASS.
+- **다음 작업: HA-08** — 모바일 회계 메인. `feat/home-accounting-mobile-ledger` (API `release/gathering-ha` 병합 후).
 - **재개 순서(2026-11-30 변경, D-16)**: ① HA-04~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10 → ③ HA-11~HA-12 → ④ HA-13·HA-14 → ⑤ REL → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
 - 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
 - **프롬프트 준비 완료**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `ha-03`~`ha-14`·`release` 및 보류된 `p1-*` 가 있다(저장소 미포함). JCI-6는 `cursor-agent`(Composer, D-19)에 이 프롬프트를 입력해 순서대로 실행한다. 기준 브랜치 `release/gathering-ha`에는 #58이 이미 포함되어 있으며, 로컬 코드는 가져오지 않는다.

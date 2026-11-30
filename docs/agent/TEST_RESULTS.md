@@ -155,3 +155,16 @@
 | 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
 | 2026-11-30 | db:migrate:deploy | — | NOT_RUN | HA-06 신규 마이그레이션 없음 |
 | 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## JCI-6 — HA-07 홈 요약 API
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | 홈 요약 API | `npm run test -w @member/api -- gathering-home-summary` | PASS | 4개(S1·S6·quickActions·접근) |
+| 2026-11-30 | lint | `npm run lint` | PASS | 종료 코드 0 |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 279 + API 407 |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | db:migrate:deploy | — | NOT_RUN | HA-07 신규 마이그레이션 없음 |
+| 2026-11-30 | migrate status | `npx prisma migrate status` | PASS | 로컬 55432, up to date |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |

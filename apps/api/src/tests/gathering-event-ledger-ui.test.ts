@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const mainSource = readFileSync(
+  new URL('../../../gathering-mobile/src/features/finance/AccountingMainPane.tsx', import.meta.url),
+  'utf8',
+);
+const eventDetailSource = readFileSync(
+  new URL('../../../gathering-mobile/src/features/finance/EventLedgerDetailPane.tsx', import.meta.url),
+  'utf8',
+);
+const addSource = readFileSync(
+  new URL('../../../gathering-mobile/app/(app)/groups/[groupId]/finance/add.tsx', import.meta.url),
+  'utf8',
+);
+const eventRouteSource = readFileSync(
+  new URL(
+    '../../../gathering-mobile/app/(app)/groups/[groupId]/finance/events/[eventId].tsx',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const memberSponsorRoute = readFileSync(
+  new URL(
+    '../../../gathering-mobile/app/(app)/groups/[groupId]/members/[membershipId]/sponsorships.tsx',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const membersTabSource = readFileSync(
+  new URL('../../../gathering-mobile/app/(app)/groups/[groupId]/index.tsx', import.meta.url),
+  'utf8',
+);
+
+describe('HA-10 모바일 회계 UI', () => {
+  it('행사별 장부 상세 라우트가 있다', () => {
+    expect(eventRouteSource).toContain('EventLedgerDetailPane');
+    expect(mainSource).toContain('finance/events/${event.eventId}');
+  });
+
+  it('행사 상세 안내·버튼·eventId 쿼리', () => {
+    expect(eventDetailSource).toContain('EVENT_SPONSORSHIP_NOTICE');
+    expect(eventDetailSource).toContain('찬조·협찬 기록');
+    expect(eventDetailSource).toContain('+ 거래 추가');
+    expect(eventDetailSource).toContain('eventId=${encodeURIComponent(eventId)}');
+    expect(addSource).toContain('initialEventId');
+    expect(addSource).toContain('eventId');
+  });
+
+  it('영수증 거래 연결·해제 UI', () => {
+    expect(mainSource).toContain('거래 연결');
+    expect(mainSource).toContain('연결 해제');
+    expect(mainSource).toContain('linkReceiptTransaction');
+  });
+
+  it('회원 찬조 이력과 미납 표기', () => {
+    expect(membersTabSource).toContain('찬조·협찬 이력');
+    expect(memberSponsorRoute).toContain('memberSponsorships');
+    expect(mainSource).toContain('미납 합계');
+    expect(mainSource).toContain('미납 ${formatWon(outstanding)}');
+  });
+});

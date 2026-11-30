@@ -7,9 +7,11 @@ import type {
   GatheringAlbumItem,
   GatheringAlbumYear,
   GatheringEventView,
+  GatheringEventYearLedger,
   GatheringFinanceArchiveItem,
   GatheringFinanceSummary,
   GatheringLedgerPage,
+  GatheringMemberSponsorshipPage,
   GatheringReceiptView,
   GatheringSponsorshipView,
   GatheringTransactionView,
@@ -558,6 +560,23 @@ export const api = {
     return request<{ items: GatheringFinanceArchiveItem[] }>(
       `/api/gathering/groups/${groupId}/finance/archive`,
     );
+  },
+  eventYearLedger(groupId: string, year: number, eventId: string) {
+    return request<GatheringEventYearLedger>(
+      `/api/gathering/groups/${groupId}/finance/years/${year}/events/${eventId}/ledger`,
+    );
+  },
+  memberSponsorships(groupId: string, membershipId: string, year?: number) {
+    const query = year != null ? `?year=${year}` : '';
+    return request<GatheringMemberSponsorshipPage>(
+      `/api/gathering/groups/${groupId}/members/${membershipId}/sponsorships${query}`,
+    );
+  },
+  linkReceiptTransaction(groupId: string, receiptId: string, transactionId: string | null) {
+    return request<GatheringReceiptView>(`/api/gathering/groups/${groupId}/receipts/${receiptId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ transactionId }),
+    });
   },
   financeLedger(
     groupId: string,

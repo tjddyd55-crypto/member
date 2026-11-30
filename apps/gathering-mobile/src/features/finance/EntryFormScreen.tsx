@@ -46,9 +46,11 @@ type PendingAttachment = {
 export function EntryFormScreen({
   groupId,
   initialSegment,
+  initialEventId,
 }: {
   groupId: string;
   initialSegment: EntrySegment;
+  initialEventId?: string | null;
 }) {
   const toast = useToast();
   const [segment, setSegment] = useState<EntrySegment>(initialSegment);
@@ -104,6 +106,12 @@ export function EntryFormScreen({
   useEffect(() => {
     void loadSummary();
   }, [loadSummary]);
+
+  useEffect(() => {
+    if (!initialEventId) return;
+    setTxnEventId(initialEventId);
+    setSponsorDraft((prev) => ({ ...prev, eventId: initialEventId }));
+  }, [initialEventId]);
 
   useEffect(() => {
     void api.members(groupId).then((res) => setMembers(res.items));

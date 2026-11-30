@@ -683,6 +683,79 @@ export type GatheringHomeSummary = {
   quickActions: string[];
 };
 
+export type GatheringPresentYearTotals = {
+  carryOverIncomeWon: number;
+  deficitCarryOverWon: number;
+  incomeWon: number;
+  expenseWon: number;
+  duesWon: number;
+  totalIncomeWon: number;
+  totalExpenseWon: number;
+  balanceWon: number;
+};
+
+export type GatheringSponsorshipSummary = {
+  count: number;
+  valuedCount: number;
+  valuedSumWon: number;
+};
+
+export type GatheringLedgerEntryType =
+  | 'TRANSACTION'
+  | 'SPONSORSHIP'
+  | 'CARRY_OVER_HANDOVER'
+  | 'DEFICIT_CARRY_OVER'
+  | 'DUES_TOTAL';
+
+export type GatheringSponsorshipView = {
+  id: string;
+  kind: 'CHANJO' | 'HYEOPCHAN';
+  title: string;
+  description: string | null;
+  valueWon: number | null;
+  quantity: string | null;
+  note: string | null;
+  occurredAt: string;
+  eventId: string | null;
+  providerMembershipId: string | null;
+  providerUserId: string | null;
+  providerName: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GatheringLedgerItem = {
+  id: string;
+  entryType: GatheringLedgerEntryType;
+  affectsBalance: boolean;
+  direction: 'INCOME' | 'EXPENSE';
+  amountWon: number;
+  occurredAt: string;
+  label: string;
+  eventId?: string | null;
+  kind?: 'GENERAL' | 'CARRY_OVER';
+  transactionId?: string;
+  sponsorshipId?: string;
+  transaction?: GatheringTransactionView;
+  sponsorship?: GatheringSponsorshipView;
+};
+
+export type GatheringLedgerPage = {
+  year: number;
+  presentTotals: GatheringPresentYearTotals;
+  items: GatheringLedgerItem[];
+  nextCursor: string | null;
+};
+
+export type GatheringFinanceArchiveItem = {
+  yearId: number;
+  label: string;
+  startsOn: string;
+  endsOn: string;
+  closedAt: string | null;
+  finalBalanceWon: number;
+};
+
 export type GatheringFinanceSummary = {
   year: number;
   status: string;
@@ -697,6 +770,8 @@ export type GatheringFinanceSummary = {
   generalExpenseWon: number;
   general: { incomeWon: number; expenseWon: number; netWon: number; items: GatheringTransactionView[] };
   duesWon: number;
+  presentTotals: GatheringPresentYearTotals;
+  sponsorshipSummary: GatheringSponsorshipSummary;
   years: Array<{ year: number; status: string; startsAt: string; endsAt: string }>;
   dues: GatheringDueView[];
   events: Array<{

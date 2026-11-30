@@ -192,3 +192,20 @@
 | 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
 |---|---|---|---|---|
 | 2026-11-30 | Bugbot 1건 회귀 | `npm run test -w @member/api -- gathering-ledger-present` | PASS | 11개(S4 이월 라벨 PATCH 시 `carryOverSourceYear` 유지) |
+
+## HA-08 모바일 회계 메인
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | lint·typecheck | `npm run lint && npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | API 419개(신규 `gathering-accounting-main-ui` 9개, `gathering-fiscal-year-ui` 갱신) |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | shared·contracts·gathering-domain·api |
+| 2026-11-30 | preview 360/390/430 | `node /workspace/jci-codex/preview/run-ha08-preview.mjs` | NOT_RUN | expo web 캡처 미연결. DB 임시 스키마 migrate·DROP만 확인 |
+| 2026-11-30 | Figma PNG 대조 | — | NOT_RUN | preview 캡처 없음 |
+
+## PR #80 Bugbot 수정 (HA-08 모바일 장부)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 4건 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-fiscal-year-ui gathering-finance-amount-ui` | PASS | 38개 |
+| 2026-11-30 | 모바일 타입 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0 |

@@ -25,8 +25,8 @@
 | P1-06 | YB/OB 고정 분류(enum) — 로컬 소속정보(LocalMembership) 연결 + 관리자 수동 YB→OB 전환·되돌리기 + 전환 이력(변경자·일시·사유) | REVIEW | D-9 |
 | P1-07 | 앱 미사용 회원 ↔ 앱 계정 연결: **관리자가 본인 여부 확인 후에만** link, 전화번호 일치만으로 자동 연결 금지, 과거 이력·사진 재생성 금지 | DONE | P1-05, D-8 |
 | P1-08 | 본사 최고관리자 웹에서 최초 로컬 관리자(회장 등) 지정(LOCAL_OWNER, 감사로그). 이후 로컬 회장이 사무국장 지정·권한 부여는 PHASE 5 | DONE | P1-02, D-10 |
-| P1-09 | gathering-mobile "내 로컬" 탭 진입 + A/B/C/D 상태 화면 (Figma 01 헤더·탭 토큰) | WAITING_QUOTA | P1-03 |
-| P1-09b | **재가입 허용(D-14)**: 거절(REJECTED)된 요청이 있어도 사용자가 다시 요청하면 새 PENDING 요청 생성(거절 이력·감사 로그는 삭제·덮어쓰기 없이 유지, 거절 사유 이력 보존), 중복 PENDING은 계속 409로 방지, 취소(WITHDRAWN) 재요청 유지, 레이트리미터 유지. `LOCAL_REQUEST_REJECTED` 거절 제거. 현재 `LocalMembership`은 (userId, localId) 유니크 한 행이므로 거절 이력은 감사 로그/`AuditLog`에 남기고 필요하면 추가형 이력 테이블로 보강(추가만). 테스트: 거절→재요청 성공, 거절 감사 로그 보존, 중복 PENDING 409, 다른 로컬 영향 없음, 재요청 후 승인/재거절, 접근은 PENDING 동안 차단. P1-09 모바일 화면보다 먼저 서버 변경 | TODO | P1-04, P1-05, D-14 |
+| P1-09 | gathering-mobile "내 로컬" 진입(드로어 전역 메뉴 맨 앞 추가 — 전역 하단 탭 바 없음) + A/B/C/D 상태 화면, 거절 시 "다시 가입 요청" (Figma 01 본문·토큰) | WAITING_QUOTA | P1-03 |
+| P1-09b | **재가입 허용(D-14)**: 거절(REJECTED)된 요청이 있어도 사용자가 다시 요청하면 새 PENDING 요청 생성(거절 이력·감사 로그는 삭제·덮어쓰기 없이 유지, 거절 사유 이력 보존), 중복 PENDING은 계속 방지(현재 200 `{created:false}` 멱등 응답 유지), 취소(WITHDRAWN) 재요청 유지, 레이트리미터 유지. `LOCAL_REQUEST_REJECTED` 거절 제거. 현재 `LocalMembership`은 (userId, localId) 유니크 한 행이므로 거절 이력은 감사 로그/`AuditLog`에 남기고 필요하면 추가형 이력 테이블로 보강(추가만). 테스트: 거절→재요청 성공, 거절 감사 로그 보존, 중복 PENDING 409, 다른 로컬 영향 없음, 재요청 후 승인/재거절, 접근은 PENDING 동안 차단. P1-09 모바일 화면보다 먼저 서버 변경 | TODO | P1-04, P1-05, D-14 |
 | P1-10 | PHASE 1 권한 통합 테스트 묶음 + 모임 회귀 | TODO | P1-01..09 |
 
 ## PHASE 2 — 회원수첩·내 정보
@@ -108,9 +108,10 @@
 | JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | WAITING_QUOTA (HA-01·HA-02 DONE, 코드는 Codex 한도 해제 후) |
 
 ## 홈·회계 개편 (JCI-6, 별도 워크스트림)
-기준: 사용자 지시문(2026-11-30) · 설계 `docs/gathering/19-home-accounting-plan.md` · 결정 `DECISIONS.md` HA-D1~HA-D12 · Figma `ZoATym2M1Kn3NwQjCFqj0n`(확정본 node `5:2`, `5:74`).
+기준: 사용자 지시문(2026-11-30) · 설계 `docs/gathering/19-home-accounting-plan.md` · 결정 `DECISIONS.md` HA-D1~HA-D12 · Figma `ZoATym2M1Kn3NwQjCFqj0n`(확정본 node `5:2` 회계 메인, `5:74` 내역 추가, `14:75` 홈, `14:145` 행사별 장부 상세, `14:211` 지난 기록 목록, `14:271` 지난 연도 장부 읽기 전용).
 브랜치 `feat/home-accounting-<단계>` → PR → `develop`(로컬 회원수첩 브랜치와 분리). 병합 순서는 설계 문서 §3.1. 마이그레이션은 추가형만, 운영 DB·Production은 사용자 승인 후.
 Codex 사용량은 JCI-5와 공유: 기본 순서는 JCI-5 P1-09b → P1-09 → P1-10 완료 후 HA-03부터.
+각 단계 Codex 프롬프트는 작업 박스 `/workspace/jci-codex/prompts/{p1-09b,p1-09,p1-10,ha-03…ha-14}.md`에 준비됨(2026-11-30, 저장소 미포함). 회계 테스트 합성 픽스처 S1~S8·속성 테스트 P 포함.
 
 | ID | 작업 | 상태 | 브랜치/PR | 비고 |
 |---|---|---|---|---|

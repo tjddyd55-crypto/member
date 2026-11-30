@@ -35,6 +35,10 @@ describe('HA-04 찬조·이월 추가형 마이그레이션', () => {
   if (!folder) {
     throw new Error('gathering_sponsorship_carry_over migration folder not found');
   }
+  // 출시 격리: develop 로컬 마이그레이션(20261129*)보다 늦고, 지시된 20261203 이후여야 한다.
+  if (folder.slice(0, 8) < '20261204') {
+    throw new Error(`HA-04 migration timestamp must be after 20261203, got ${folder}`);
+  }
 
   it('데이터 변경·파괴 문구 없이 추가만 한다', () => {
     const sql = sqlForMigration(folder);

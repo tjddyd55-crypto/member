@@ -38,7 +38,7 @@
 - 지시: 사용자 지시문(2026-11-30). 설계 `docs/gathering/19-home-accounting-plan.md`, 작업 `TASK_QUEUE.md` 「홈·회계 개편 (JCI-6)」 HA-01~HA-14, 결정 `DECISIONS.md` HA-D1~HA-D12.
 - 완료: HA-01(분석·설계 문서, docs PR `docs/home-accounting-plan`), HA-02(Figma 확정본: 회계 메인 node `5:2`, 내역 추가 찬조·협찬 node `5:74`). 코드 변경 없음.
 - **HA-03 REVIEW(2026-11-30, Composer 2.5)**: `presentYearTotals`·`ledgerLines`·도메인 테스트(S1·S2·S3·S5·S7·P 200). 브랜치 `feat/home-accounting-api`, push·PR은 상위 에이전트.
-- **HA-04 REVIEW(2026-11-30, Composer)**: 찬조·협찬 테이블, 거래·영수증 추가 컬럼, 부분 유니크 이월 인덱스, `gathering-migration-additive.test.ts`. 마이그레이션 `20261130121321_gathering_sponsorship_carry_over`.
+- **HA-04 REVIEW(2026-11-30, Composer)**: 찬조·협찬 테이블, 거래·영수증 추가 컬럼, 부분 유니크 이월 인덱스, `gathering-migration-additive.test.ts`. 마이그레이션 `20261204090000_gathering_sponsorship_carry_over`.
 - **다음 작업: HA-05** — API 찬조·협찬 CRUD·첨부·권한·마감 연도 409. `feat/home-accounting-api` 유지.
 - **재개 순서(2026-11-30 변경, D-16)**: ① HA-04~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10 → ③ HA-11~HA-12 → ④ HA-13·HA-14 → ⑤ REL → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
 - 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.

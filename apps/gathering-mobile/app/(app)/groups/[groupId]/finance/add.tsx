@@ -1,21 +1,16 @@
-import { Text } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { EmptyState, Screen } from '../../../../../src/design/ui';
-import { TransactionEditorModal } from '../../../../../src/features/finance/AccountingMainPane';
+import { EntryFormScreen, type EntrySegment } from '../../../../../src/features/finance/EntryFormScreen';
+
+function resolveSegment(sponsorship?: string, type?: string): EntrySegment {
+  if (sponsorship === '1') return 'sponsorship';
+  if (type === 'income') return 'income';
+  return 'expense';
+}
 
 export default function FinanceAddScreen() {
-  const params = useLocalSearchParams<{ groupId: string; sponsorship?: string }>();
+  const params = useLocalSearchParams<{ groupId: string; sponsorship?: string; type?: string }>();
   const groupId = typeof params.groupId === 'string' ? params.groupId : '';
-  const sponsorshipOnly = params.sponsorship === '1';
-
-  if (sponsorshipOnly) {
-    return (
-      <Screen scroll>
-        <Text>찬조·협찬 추가</Text>
-        <EmptyState title="찬조·협찬 입력 화면은 다음 단계(HA-09)에서 연결됩니다" />
-      </Screen>
-    );
-  }
 
   if (!groupId) {
     return (
@@ -25,11 +20,10 @@ export default function FinanceAddScreen() {
     );
   }
 
-  return (
-    <TransactionEditorModal
-      groupId={groupId}
-      onClose={() => router.back()}
-      onSaved={() => router.back()}
-    />
+  const initialSegment = resolveSegment(
+    typeof params.sponsorship === 'string' ? params.sponsorship : undefined,
+    typeof params.type === 'string' ? params.type : undefined,
   );
+
+  return <EntryFormScreen groupId={groupId} initialSegment={initialSegment} />;
 }

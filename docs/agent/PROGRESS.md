@@ -46,3 +46,4 @@
 | 2026-11-30 22:43 KST | PR #80 Bugbot 4건(Composer): 장부 빈 목록 재요청 제거·요청 세대 무시·거래 탭 수정·삭제 복구·`receiptMime` 공유. push 없음 | `AccountingMainPane.tsx`, `receipt-mime.ts`, `gathering-accounting-main-ui.test.ts`, `TEST_RESULTS.md` |
 | 2026-11-30 22:57 KST | PR #81 Bugbot 2건(Composer): 장부 summary 식별자 변경 시 깜빡임 제거·영수증 성공 후 Notice 초기화. UI 테스트 2건. push 없음 | `AccountingMainPane.tsx`, `gathering-accounting-main-ui.test.ts`, `TEST_RESULTS.md` |
 | 2026-11-30 23:59 KST | PR #82 Bugbot: `summaryEpoch`로 요약 재로드 시 장부 목록 동기화·첫 마운트 이중 fetch 방지·`reloadLedger` 제거. UI 테스트 15개 | `AccountingMainPane.tsx`, `gathering-accounting-main-ui.test.ts`, `TEST_RESULTS.md` |
+| 2026-12-01 00:40 KST | HA-09 REVIEW: 모바일 내역 추가(`finance/add`, `EntryFormScreen`). 수입·지출·찬조 세그먼트, 찬조 저장 후 증빙 업로드, 회계 메인 추가 버튼 라우팅. 수입·지출 저장 후 영수증 첨부는 회계 메인 영수증 탭 안내(범위 외). UI·폼 테스트 32 PASS, lint·typecheck·build PASS | `EntryFormScreen.tsx`, `sponsorship-form.ts`, `gathering-entry-form-ui.test.ts`, `TEST_RESULTS.md` |

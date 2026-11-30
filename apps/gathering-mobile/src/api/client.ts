@@ -11,6 +11,7 @@ import type {
   GatheringFinanceSummary,
   GatheringLedgerPage,
   GatheringReceiptView,
+  GatheringSponsorshipView,
   GatheringTransactionView,
   GatheringGroupDetail,
   GatheringGroupSummary,
@@ -611,6 +612,41 @@ export const api = {
     return request<GatheringTransactionView>(
       `/api/gathering/groups/${groupId}/finance/general-transactions`,
       { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  createSponsorship(groupId: string, year: number, body: unknown) {
+    return request<GatheringSponsorshipView>(
+      `/api/gathering/groups/${groupId}/finance/years/${year}/sponsorships`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  updateSponsorship(groupId: string, sponsorshipId: string, body: unknown) {
+    return request<GatheringSponsorshipView>(
+      `/api/gathering/groups/${groupId}/sponsorships/${sponsorshipId}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    );
+  },
+  createSponsorshipAttachmentUploads(
+    groupId: string,
+    sponsorshipId: string,
+    items: Array<{ mimeType: string; sizeBytes: number; originalName?: string }>,
+  ) {
+    return request<{
+      items: Array<{ id: string; uploadUrl: string; headers: Record<string, string> }>;
+    }>(`/api/gathering/groups/${groupId}/sponsorships/${sponsorshipId}/attachments/uploads`, {
+      method: 'POST',
+      body: JSON.stringify({ items }),
+    });
+  },
+  completeSponsorshipAttachment(
+    groupId: string,
+    sponsorshipId: string,
+    attachmentId: string,
+    sizeBytes: number,
+  ) {
+    return request<{ id: string }>(
+      `/api/gathering/groups/${groupId}/sponsorships/${sponsorshipId}/attachments/${attachmentId}/complete`,
+      { method: 'POST', body: JSON.stringify({ sizeBytes }) },
     );
   },
   saveDue(groupId: string, body: unknown) {

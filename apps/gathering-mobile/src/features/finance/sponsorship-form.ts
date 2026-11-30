@@ -1,0 +1,98 @@
+import type { z } from 'zod';
+import { gatheringSponsorshipBodySchema } from '@member/contracts';
+import { paidAtFromCalendarDate } from '../forms/values';
+import { parseAmountInput } from './amount';
+
+export type SponsorshipKind = 'CHANJO' | 'HYEOPCHAN';
+
+export type SponsorshipDraft = {
+  kind: SponsorshipKind;
+  title: string;
+  description: string;
+  note: string;
+  quantity: string;
+  valueAmount: string;
+  providerMembershipId: string | null;
+  providerName: string;
+  occurredOn: Date;
+  eventId: string | null;
+};
+
+export type SponsorshipBody = z.infer<typeof gatheringSponsorshipBodySchema>;
+
+export function parseSponsorshipValueWon(
+  raw: string,
+): { ok: true; valueWon: number | null } | { ok: false; message: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, valueWon: null };
+  if (/[^0-9,]/.test(trimmed)) {
+    return { ok: false, message: '금액은 숫자만 입력해 주세요.' };
+  }
+  const parsed = parseAmountInput(trimmed);
+  if (!Number.isFinite(parsed)) {
+    return { ok: false, message: '금액을 확인해 주세요.' };
+  }
+  if (!Number.isSafeInteger(parsed)) {
+    return { ok: false, message: '금액이 너무 큽니다.' };
+  }
+  if (parsed < 0) return { ok: false, message: '금액은 0 이상이어야 합니다.' };
+  return { ok: true, valueWon: parsed };
+}
+
+export function validateSponsorshipDraft(draft: SponsorshipDraft): string | null {
+  const title = draft.title.trim();
+  if (!title) return '항목명을 입력해 주세요.';
+  if (title.length > 80) return '항목명은 80자 이하여야 합니다.';
+
+  const memberId = draft.providerMembershipId?.trim() || null;
+  const name = draft.providerName.trim();
+  if (!memberId && !name) return '제공자는 회원 선택 또는 이름 입력 중 하나가 필요합니다.';
+  if (name.length > 60) return '제공자 이름은 60자 이하여야 합니다.';
+
+  const description = draft.description.trim();
+  if (description.length > 500) return '내용은 500자 이하여야 합니다.';
+
+  const note = draft.note.trim();
+  if (note.length > 500) return '비고는 500자 이하여야 합니다.';
+
+  const quantity = draft.quantity.trim();
+  if (quantity.length > 40) return '수량은 40자 이하여야 합니다.';
+
+  const value = parseSponsorshipValueWon(draft.valueAmount);
+  if (!value.ok) return value.message;
+
+  return null;
+}
+
+export function sponsorshipDraftToBody(
+  draft: SponsorshipDraft,
+): { ok: true; body: SponsorshipBody } | { ok: false; message: string } {
+  const error = validateSponsorshipDraft(draft);
+  if (error) return { ok: false, message: error };
+
+  const value = parseSponsorshipValueWon(draft.valueAmount);
+  if (!value.ok) return { ok: false, message: value.message };
+
+  const title = draft.title.trim();
+  const description = draft.description.trim();
+  const note = draft.note.trim();
+  const quantity = draft.quantity.trim();
+  const memberId = draft.providerMembershipId?.trim() || null;
+  const name = draft.providerName.trim();
+
+  return {
+    ok: true,
+    body: {
+      kind: draft.kind,
+      title,
+      description: description || null,
+      valueWon: value.valueWon,
+      quantity: quantity || null,
+      note: note || null,
+      occurredAt: paidAtFromCalendarDate(draft.occurredOn),
+      eventId: draft.eventId,
+      providerMembershipId: memberId,
+      providerName: memberId ? null : name || null,
+    },
+  };
+}

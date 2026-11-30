@@ -249,6 +249,19 @@
 | 2026-12-01 | preview 390 행사 장부 상세 | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
 | 2026-12-01 | Bugbot | 수동 판단 | NOT_RUN (t141u/D-21: Bugbot 수동 전용, 상위 에이전트가 회계 변경 위험도에 따라 최종 커밋에 1회만 판단) | 코드 변경만 |
 
+## HA-11 모바일 홈(올해 중심)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 | 홈 표시 로직 | `npm run test -w @member/api -- gathering-home-view` | PASS | 4개 |
+| 2026-12-01 | 홈 UI 소스 | `npm run test -w @member/api -- gathering-home-ui` | PASS | 5개 |
+| 2026-12-01 | HA-08~10 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-entry-form-ui gathering-event-ledger-ui gathering-event-ledger-view gathering-sponsorship-form` | PASS | 42개 |
+| 2026-12-01 | contracts 빌드·타입 | `npm run build -w @member/contracts && npm run typecheck -w @member/contracts && npm run typecheck -w @member/gathering-mobile` | PASS | shared·gathering-domain 빌드 선행 |
+| 2026-12-01 | lint·build | `npm run lint && npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | DB 통합 | `gathering-home-summary.test.ts` | NOT_RUN | 클라우드 VM에 테스트 DB 없음 |
+| 2026-12-01 | preview 390(관리자/일반) | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
+| 2026-12-01 | Bugbot | 수동 판단 | NOT_RUN (t141u/D-21: Bugbot 수동 전용, 상위 에이전트가 최종 커밋에 1회만 판단) | 서버·스키마 변경 없음 |
+
 ## PR #86 검토 후속 (executor, 2026-12-01)
 
 | 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
@@ -257,3 +270,12 @@
 | 2026-12-01 | 무효화 | `PATCH`/`DELETE /receipts/:id`도 finance 무효화 | FIX | `invalidation.ts`, `gathering-invalidation` 테스트 |
 | 2026-12-01 | Cursor Bugbot (PR #86) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: Bugbot 수동 전용. 서버·스키마·권한·결제 변경 없음. 회비 미납은 순수 함수(청구-납부, 0 바닥)와 단위 테스트로 검증. 실행기 코드 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
 | 2026-12-01 | PR #83 (HA-09) 리뷰 기록 | — | 실행기 리뷰만 | t141u 도입 전에 CI+로컬 테스트로 병합됨. 별도 Bugbot/`bugbot run` 없음 |
+
+## PR #88 검토 후속 (executor, 2026-12-01)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 01:17 KST | 홈·회계 UI + DB 홈 요약 | `npm run test -w @member/api -- gathering-home-view gathering-home-ui gathering-home-summary ...` | PASS | 8 files / 57 tests (포함 `gathering-home-summary` 5, DB 127.0.0.1:55432) |
+| 2026-12-01 | 잔액 카드 | 연도 있고 `balanceWon===null` → "권한 없음"(탭 불가). 연도 없으면 카드 숨김. 0·음수는 금액 표시 | FIX | `balanceCardDisplay(balance, hasYear)` |
+| 2026-12-01 | Cursor Bugbot (PR #88) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 서버·스키마·권한 로직 변경 없음. 잔액 null은 기존 GET /home(FINANCE_READ) 응답을 표시만 함. 실행기 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
+| 2026-12-01 | CI 회귀 테스트 | HomePane 이전 후 `gathering-t48-ui`·`gathering-invalidation`이 옛 `index.tsx` 홈을 검사 | FIX | `gathering-t48-ui.test.ts`, `gathering-invalidation.test.ts`가 `HomePane.tsx`/`home-view.ts`를 본다 |

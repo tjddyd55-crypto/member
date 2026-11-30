@@ -16,6 +16,7 @@ import type {
   GatheringSponsorshipView,
   GatheringTransactionView,
   GatheringGroupDetail,
+  GatheringHomeSummary,
   GatheringGroupSummary,
   GatheringInviteCreated,
   GatheringInviteView,
@@ -218,6 +219,9 @@ export const api = {
   },
   group(groupId: string) {
     return request<GatheringGroupDetail>(`/api/gathering/groups/${groupId}`);
+  },
+  home(groupId: string) {
+    return request<GatheringHomeSummary>(`/api/gathering/groups/${groupId}/home`);
   },
   updateGroup(
     groupId: string,

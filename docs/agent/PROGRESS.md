@@ -40,7 +40,9 @@
 | 2026-11-30 21:31 KST | HA-06 REVIEW: `CARRY_OVER` 검증·부분 유니크 409, `GET .../ledger`·행사별 ledger·`GET /finance/archive`, 요약 `presentTotals`·`sponsorshipSummary`, `PATCH /receipts/:id` 거래 연결. `gathering-ledger-present.test.ts` S1~S8·P. lint·typecheck·npm test(682)·build PASS | `finance/ledger.ts`, `transactions.ts`, `gathering-ledger-present.test.ts`, `TEST_RESULTS.md` |
 | 2026-11-30 21:36 KST | HA-07 REVIEW: `GET /home` 홈 요약(OPEN 연도·hasArchive·회장단·올해 회원·행사(취소 제외)·사진·`balanceWon`=회계 요약·next/recent·quickActions). `gathering-home-summary.test.ts` 4케이스. lint·typecheck·npm test(686)·build PASS | `home-summary.ts`, `routes/groups.ts`, `contracts`, `TEST_RESULTS.md` |
 | 2026-11-30 21:46 KST | PR #77 Bugbot 반영(Composer): 행사 장부 `receiptCount` OR 중복 제거, 찬조 삭제 시 첨부 소프트삭제·다운로드 404·쿼터 제외, `recentEvent`에 회계연도 `endsAt` 상한. 회귀 테스트 3건 추가 | `ledger.ts`, `sponsorships.ts`, `sponsorship-attachments.ts`, `home-summary.ts`, `TEST_RESULTS.md` |
-| 2026-11-30 21:51 KST | PR #77 merge commit으로 `release/gathering-ha`에 병합(`1f845e3`, head `c2bb249`). CI `verify` PASS(run 46421935993). 다음 단계는 develop 동기화 후 HA-08 | https://github.com/tjddyd55-crypto/member/pull/77 |
+| 2026-11-30 21:51 KST | PR #77 merge commit으로 `release/gathering-ha`에 병합(`1f845e3`, head `c2bb249`). CI `verify` PASS(run 46421935993) | https://github.com/tjddyd55-crypto/member/pull/77 |
+| 2026-11-30 22:05~22:13 KST | PR #78 Bugbot 후속(Composer, PR #79): 거래 수정 시 `kind` 불변·`carryOverSourceYear` 유지, 영수증-거래 행사 일치(`RECEIPT_EVENT_MISMATCH`), 링크 `assertGatheringWritable` | `transactions.ts`, `receipts.ts`, `gathering-ledger-present.test.ts`, `gathering-entitlement-paths.test.ts`, `TEST_RESULTS.md` |
+| 2026-11-30 22:19 KST | PR #79 merge commit으로 `release/gathering-ha`에 병합(`aea0932`, head `4b9c35d`). CI `verify` PASS(run 46426358110). 다음 단계는 develop 동기화(#78) 후 HA-08 | https://github.com/tjddyd55-crypto/member/pull/79 |
 
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |

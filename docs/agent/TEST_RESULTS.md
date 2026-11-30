@@ -178,6 +178,16 @@
 | 2026-11-30 | API lint | `npm run lint -w @member/api` | PASS | 종료 코드 0 |
 | 2026-11-30 21:49 KST | 원격 CI (PR #77, head `c2bb249`) | GitHub Actions `verify` | PASS | run 46421935993, 약 2분 30초. merge commit `1f845e3` (21:51 KST) |
 
+## PR #79 Bugbot 수정 (이월 kind·영수증 링크, develop 동기화 전)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 3건 회귀 | `npm run test -w @member/api -- gathering-ledger-present gathering-sponsorships gathering-home-summary gathering-finance gathering-entitlement-paths` | PASS | 55개(S4 kind PATCH·행사 영수증 mismatch·entitlement 링크 차단) |
+| 2026-11-30 | Bugbot 1건 회귀 | `npm run test -w @member/api -- gathering-ledger-present` | PASS | 11개(S4 이월 라벨 PATCH 시 `carryOverSourceYear` 유지) |
+| 2026-11-30 | API typecheck | `npm run typecheck -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 | API lint | `npm run lint -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 22:16 KST | 원격 CI (PR #79, head `4b9c35d`) | GitHub Actions `verify` | PASS | run 46426358110, 약 2분 36초. merge commit `aea0932` (22:19 KST) |
+
 ## JCI-7 PHASE A/B (문서, 2026-11-30)
 
 기능 코드 없음. 아래는 저장소 읽기 분석이며 앱/API 테스트를 실행하지 않았다. 14개 시나리오는 INV-F에서 자동/실기기를 구분해 기록한다.

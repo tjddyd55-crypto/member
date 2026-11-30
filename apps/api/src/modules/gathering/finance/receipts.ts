@@ -125,6 +125,7 @@ export async function linkReceiptTransaction(
   assertPermission(access, 'RECEIPT_WRITE');
   const updated = await prisma.$transaction(async (tx) => {
     await lockGroup(tx, groupId);
+    await assertGatheringWritable(tx, groupId);
     const receipt = await tx.gatheringReceiptAsset.findFirst({
       where: { id: receiptId, groupId, deletedAt: null, status: 'READY' },
     });
@@ -140,6 +141,9 @@ export async function linkReceiptTransaction(
       });
       if (!transaction) {
         throw new AppError(404, 'TRANSACTION_NOT_FOUND', '같은 연도의 장부 항목을 찾을 수 없습니다.');
+      }
+      if (receipt.eventId != null && transaction.eventId !== receipt.eventId) {
+        throw new AppError(400, 'RECEIPT_EVENT_MISMATCH', '영수증과 거래의 행사가 일치하지 않습니다.');
       }
     }
     const row = await tx.gatheringReceiptAsset.update({

@@ -309,6 +309,19 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 01:04 KST | 타입·린트·빌드 | `npm run build` 후 `typecheck`/`lint` (`@member/gathering-mobile`) | PASS | 루트 typecheck는 contracts dist 미생성 시 실패할 수 있음. build 선행 후 PASS |
 | 2026-12-01 01:08 KST | 원격 CI (PR #86, head `c756beb`) | GitHub Actions `verify` | PASS | run 46457844374, 약 2분 36초. merge commit `a0ef9b7` |
 
+## HA-12 지난 기록·읽기 전용 장부
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 | archive 표시 로직 | `npm run test -w @member/api -- gathering-archive-view` | PASS | 5개 |
+| 2026-12-01 | archive UI 소스 | `npm run test -w @member/api -- gathering-archive-ui` | PASS | 5개 |
+| 2026-12-01 | HA-08~11 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-entry-form-ui gathering-event-ledger-ui gathering-event-ledger-view gathering-home-view gathering-home-ui gathering-t48-ui` | PASS | 50개 |
+| 2026-12-01 | contracts 빌드·타입 | `npm run build -w @member/contracts && npm run typecheck -w @member/contracts && npm run typecheck -w @member/gathering-mobile` | PASS | shared·gathering-domain 빌드 선행 |
+| 2026-12-01 | lint·build | `npm run lint && npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | DB 통합 | `gathering-ledger-present` 등 | NOT_RUN | 클라우드 VM에 테스트 DB 없음 |
+| 2026-12-01 | preview 390(목록·읽기 전용 장부) | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
+| 2026-12-01 | Bugbot | 수동 판단 | NOT_RUN (t141u/D-21: Bugbot 수동 전용, 상위 에이전트가 최종 커밋에 1회만 판단) | 서버·스키마 변경 없음 |
+
 ## PR #88 검토 후속 (executor, 2026-12-01)
 
 | 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
@@ -318,3 +331,13 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 | Cursor Bugbot (PR #88) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 서버·스키마·권한 로직 변경 없음. 잔액 null은 기존 GET /home(FINANCE_READ) 응답을 표시만 함. 실행기 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
 | 2026-12-01 | CI 회귀 테스트 | HomePane 이전 후 `gathering-t48-ui`·`gathering-invalidation`이 옛 `index.tsx` 홈을 검사 | FIX | `gathering-t48-ui.test.ts`, `gathering-invalidation.test.ts`가 `HomePane.tsx`/`home-view.ts`를 본다 |
 | 2026-12-01 01:34 KST | 원격 CI (PR #88, head `6639f1e`) | GitHub Actions `verify` | PASS | run 46462837071. merge commit `f90c262` |
+
+## PR #90 검토 후속 (executor, 2026-12-01)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 01:49 KST | 홈·회계 UI + DB | 전체 `npm test` (포함 `gathering-ledger-present`·`gathering-sponsorships`·`gathering-finance`·`gathering-home-summary`) | PASS | 62 files / 474 tests, DB 127.0.0.1:55432 |
+| 2026-12-01 01:53 KST | 타입·린트·빌드 | `npm run build -w @member/contracts` 후 gathering-mobile typecheck / `npm run lint` / `npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | 읽기 전용·연도 전달 | `years/[year]`는 CLOSED만, `canWrite={false}`·`readOnly`·`yearOverride`. 장부/회비/영수증(첨부·연결)은 `writable`/`!closed`. 행사 장부는 `?year=` + `yearClosed`로 쓰기 차단. `finance/add`는 현재 연도만 쓰며 마감이면 등록 UI를 막음 | OK | 서버 409(마감)도 유지. 올해 행사 장부(year 없음)는 기존 동작 |
+| 2026-12-01 | Cursor Bugbot (PR #90) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 서버·스키마·권한·결제 변경 없음. 읽기 전용·연도 전달은 실행기 코드 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
+| 2026-12-01 01:56 KST | 원격 CI (PR #90, head `e204feb`) | GitHub Actions `verify` | PASS | run 46467103015. merge commit `8393007` |

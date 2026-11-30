@@ -59,7 +59,6 @@ describe('HA-10 모바일 회계 UI', () => {
     expect(mainSource).toContain('미납 합계');
     expect(mainSource).toContain('미납 ${formatWon(outstanding)}');
   });
-});
 
   it('영수증 연결 후보는 행사 거래를 제외하지 않고, 연결 후 장부를 무효화한다', () => {
     expect(mainSource).toContain('receiptLinkCandidates');
@@ -70,3 +69,4 @@ describe('HA-10 모바일 회계 UI', () => {
     );
       expect(invalidation).toContain('^receipts\\/[^/]+$');
   });
+});

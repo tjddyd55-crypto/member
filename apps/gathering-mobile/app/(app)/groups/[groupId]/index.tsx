@@ -1,4 +1,3 @@
-import { useInvalidatedRefresh, useRefreshLoad } from '../../../../src/state/useInvalidatedRefresh';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
   BackHandler,
@@ -12,18 +11,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import type {
-  GatheringEventView,
-  GatheringOfficerView,
-  GatheringGroupDetail,
-  GatheringMemberView,
-} from '@member/contracts';
+import type { GatheringGroupDetail, GatheringMemberView } from '@member/contracts';
 import { api } from '../../../../src/api/client';
 import { GroupFinancePane } from '../../../../src/features/finance/FinancePanes';
 import { AlbumsPane } from '../../../../src/features/media/AlbumsPane';
 import { EventsPane } from '../../../../src/features/schedule/EventsPane';
 import {
-  Body,
   FormError,
   Button,
   EmptyState,
@@ -32,9 +25,8 @@ import {
   Screen,
   TextField,
 } from '../../../../src/design/ui';
-import { roleLabel } from '../../../../src/copy';
 import { tabIconSize, tabLabelSize } from '../../../../src/features/group/tab-layout';
-import { EventScheduleRow } from '../../../../src/features/schedule/EventScheduleRow';
+import { HomePane } from '../../../../src/features/group/HomePane';
 import { ManualMemberSheet } from '../../../../src/features/group/ManualMemberSheet';
 import { LinkMemberSheet } from '../../../../src/features/group/LinkMemberSheet';
 import { useAppAlert } from '../../../../src/design/dialog';
@@ -161,53 +153,6 @@ export default function GroupDetailScreen() {
         </>
       ) : null}
     </Screen>
-  );
-}
-
-function HomePane({ group }: { group: GatheringGroupDetail }) {
-  const [nextEvent, setNextEvent] = useState<GatheringEventView | null>(null);
-  const [officers, setOfficers] = useState<GatheringOfficerView[]>([]);
-  const [error, setError] = useState('');
-  const readHome = useCallback(async () => {
-    setError('');
-    await Promise.all([
-      api
-        .events(group.id, new Date().toISOString(), '9999-12-31T23:59:59.999Z', {
-          order: 'asc',
-          status: 'SCHEDULED',
-        })
-        .then((page) => setNextEvent(page.items[0] ?? null))
-        .catch((caught: unknown) =>
-          setError(caught instanceof Error ? caught.message : '일정을 불러오지 못했습니다.'),
-        ),
-      api
-        .officers(group.id)
-        .then((result) => setOfficers(result.current.filter((item) => item.role !== 'PRESIDENT')))
-        .catch(() => setOfficers([])),
-    ]);
-  }, [group.id]);
-  const refreshHome = useRefreshLoad(readHome);
-  useInvalidatedRefresh(group.id, 'all', refreshHome);
-  return (
-    <View style={styles.stack}>
-      <View style={styles.card}>
-        <Text style={styles.name}>집행부</Text>
-        <Body>협의회장 · {group.president?.displayName ?? '미정'}</Body>
-        {officers.map((officer) => (
-          <Body key={officer.assignmentId}>
-            {roleLabel(officer.role, officer.title)} · {officer.displayName}
-          </Body>
-        ))}
-      </View>
-      <Text style={styles.name}>다음 행사</Text>
-      {error ? (
-        <ErrorState message={error} onRetry={() => void refreshHome()} />
-      ) : nextEvent ? (
-        <EventScheduleRow event={nextEvent} />
-      ) : (
-        <Body>예정된 행사가 없습니다</Body>
-      )}
-    </View>
   );
 }
 

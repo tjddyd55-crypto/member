@@ -46,6 +46,7 @@
 - **PR #78 Bugbot 수정(2026-11-30, Composer)**: 이월 `kind` PATCH 불변·영수증 행사 일치·링크 writable 검사. 브랜치 `fix/ha-api-review-followup`, 55 PASS. 커밋만, push 없음.
 - **HA-08 REVIEW(2026-11-30, Composer 2.5)**: 모바일 회계 메인(Figma `5:2`). `presentTotals` 요약·4탭·필터·통합 장부·지난 기록 라우트. lint·typecheck·npm test(419)·build PASS. 커밋만, push 없음.
 - **PR #80 Bugbot(2026-11-30, Composer)**: 장부 미로드 루프 제거·요청 세대·거래 수정·삭제·`receipt-mime.ts`. UI 테스트 12·typecheck PASS. 커밋만, push 없음.
+- **PR #81 Bugbot(2026-11-30, Composer)**: 장부 `financeYear` 의존·reload 시 목록 유지·영수증 `setMessage('')`. UI 테스트 14·typecheck PASS. 커밋만, push 없음.
 - **다음 작업: HA-09** — 모바일 내역 추가(찬조·협찬). `feat/home-accounting-mobile-ledger`.
 - **재개 순서(2026-11-30 변경, D-16)**: ① HA-04~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10 → ③ HA-11~HA-12 → ④ HA-13·HA-14 → ⑤ REL → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
 - 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.

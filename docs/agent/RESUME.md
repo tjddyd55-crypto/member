@@ -16,12 +16,12 @@
 
 ## 다음 작업 (P1-09b → P1-09 — WAITING_QUOTA, 2026-12-03 13:48 KST 이후)
 
-- **먼저 P1-09b(재가입 허용, D-14)**: 서버 변경 — 거절된 요청이 있어도 새 PENDING 요청 생성 허용(거절 이력·감사 로그 유지, 중복 PENDING 409 유지, 테스트 포함). 브랜치 `feat/local-p1-09b`, develop PR, CI 통과 후 병합. 상세는 TASK_QUEUE P1-09b. 모바일 P1-09 화면은 그 뒤.
+- **먼저 P1-09b(재가입 허용, D-14)**: 서버 변경 — 거절된 요청이 있어도 새 PENDING 요청 생성 허용(거절 이력·감사 로그 유지, 중복 PENDING은 새 행을 만들지 않음 — 현재 서버는 200 `{created:false}` 멱등 응답이므로 응답 형태 유지, 테스트 포함). 브랜치 `feat/local-p1-09b`, develop PR, CI 통과 후 병합. 상세는 TASK_QUEUE P1-09b. 모바일 P1-09 화면은 그 뒤.
 - 확정: 수첩 둘째 날짜(결혼기념일)는 앱에서 수집하지 않는다(D-15). 필드 추가 없음, 질문 종결.
 
 - 브랜치: develop 최신(`c12d4ae` 이후)에서 `feat/local-p1-09` 새로 생성(이전 시도는 탐색만 하고 커밋 없음 → 원격 브랜치 없음).
 - Codex 지시문 초안: 박스 `/workspace/jci-codex/codex-prompt-p109.md` (Figma 01 기준 이미지 `/workspace/jci-codex/figma/01-local-home.png`). 그대로 `codex exec` 실행.
-- 내용: gathering-mobile 하단 탭 가장 왼쪽에 "로컬" 추가(기존 탭·기본 진입 화면 불변), `GET /api/local/me` 상태별 화면 A(SERVICE_NOT_ENABLED)/B(미요청: 가입 요청)/C(대기: 취소)/D(승인: Figma 01 배치, 타일은 "준비 중"만). 거절 후 재요청은 D-14 확정에 따라 B 화면의 가입 요청 버튼을 다시 보여 준다(P1-09b 서버 변경 후).
+- 내용: gathering-mobile 드로어 전역 메뉴(`app-menu.ts` `GLOBAL_MENU_ROUTES`) 맨 앞에 "내 로컬" 항목 추가(정정: 현재 앱에는 전역 하단 탭 바가 없음. 새 하단 탭 바를 만들지 않고 기존 메뉴 라벨·경로·기본 진입 화면·`GATHERING_TABS`는 그대로, 기존 UI 테스트는 기대값 추가만), `GET /api/local/me` 상태별 화면 A(SERVICE_NOT_ENABLED)/B(미요청: 가입 요청)/C(대기: 취소)/D(승인: Figma 01 배치, 타일은 "준비 중"만). 거절 후 재요청은 D-14 확정에 따라 B 화면의 가입 요청 버튼을 다시 보여 준다(P1-09b 서버 변경 후).
 - 완료 기준: lint·typecheck·전체 테스트 PASS, preview 하네스로 A~D 390폭 캡처 후 Figma 대조, PR → CI → 병합, docs 갱신.
 - 그다음 P1-10(PHASE 1 권한 통합 테스트 + 모임 회귀). 반드시 포함: 본사 서비스 활성화 → 최초 관리자 지정 → 로컬 관리자 가입 승인/거절 → YB/OB 전환까지 HTTP 단일 흐름 테스트(Dev에서 관리자 성공 경로를 못 본 부분의 대체 검증).
 - PHASE 1 끝에서 멈춘다. PHASE 2 시작 금지.
@@ -31,6 +31,8 @@
 - 완료: HA-01(분석·설계 문서, docs PR `docs/home-accounting-plan`), HA-02(Figma 확정본: 회계 메인 node `5:2`, 내역 추가 찬조·협찬 node `5:74`). 코드 변경 없음.
 - **재개 순서(Codex 한도 해제 2026-12-03 13:48 KST 이후)**: ① JCI-5 P1-09b → ② P1-09 → ③ P1-10(위 「다음 작업」 그대로, PHASE 1 끝에서 멈춤) → ④ JCI-6 HA-03~HA-07(`feat/home-accounting-api`, 한 PR) → ⑤ HA-08~HA-10(`feat/home-accounting-mobile-ledger`) → ⑥ HA-11~HA-12(`feat/home-accounting-home`) → ⑦ HA-13·HA-14. 사용자가 우선순위를 바꾸면 그에 따른다. 한 번에 하나만 IN_PROGRESS.
 - 병합 규칙: HA 마이그레이션은 P1-09b 병합 후 develop 최신으로 리베이스한 뒤 생성(폴더 타임스탬프가 develop 마지막 마이그레이션보다 늦게). HA 모바일 PR은 P1-09 병합 후. `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
+- **Codex 프롬프트 준비 완료(2026-11-30)**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `p1-09b`, `p1-09`(내비게이션 정정·거절 후 "다시 가입 요청" 반영), `p1-10`(본사 서비스 활성화 → 최초 관리자 지정 → 승인/거절 → YB/OB HTTP 통합 테스트), `ha-03`~`ha-14`(범위·파일·추가형 마이그레이션·수용 테스트·합성 픽스처 S1~S8과 속성 테스트·Figma node) 파일이 있다. 저장소에는 커밋하지 않는다(박스 전용). 한도 해제 후 순서대로 하나씩 실행.
+- **Figma 확정 화면 2차(2026-11-30)**: 홈(올해 중심) `14:75`, 행사별 장부 상세 `14:145`, 지난 기록 목록 `14:211`, 지난 연도 장부 읽기 전용 `14:271`, 빠른 실행 컴포넌트 `15:153`. 원본 01~04와 1차 확정본 `5:2`·`5:74`는 보존. 예시 이름·금액은 가상.
 - 핵심 불변식: 현재 잔액 = 기존 `balanceWon`(인계 이월을 수입 줄로 보여도 숫자 동일), 찬조·협찬은 어떤 합계에도 안 들어감, 인계 로직·스냅샷 해시 무변경, 기존 `openingBalanceWon` 삭제·수정 금지.
 
 ## Dev 스모크 메모

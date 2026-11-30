@@ -125,7 +125,7 @@
 | HA-08 | 모바일 회계 메인 개편: 연도 칩 제거, 3개 요약, 4개 탭, 필터 칩(찬조·협찬 포함), 통합 목록, 추가 버튼 2개, 회비 중복 안내 | REVIEW | `feat/home-accounting-mobile-ledger` | `AccountingMainPane`, `ledger-view`, UI 테스트. Composer 2.5, 2026-11-30 |
 | HA-09 | 모바일 내역 추가 화면(수입/지출/찬조·협찬 세그먼트, 찬조 금액·수량 선택, 회원 선택/직접 입력, 사진·증빙) | REVIEW | `feat/home-accounting-entry-form` | `EntryFormScreen`, `sponsorship-form.ts`, Composer 2.5 |
 | HA-10 | 모바일 행사별 장부·회원 회비(미납 금액)·영수증 탭·회원별 찬조 이력 | REVIEW | `feat/home-accounting-event-ledger` | API 클라이언트·영수증 거래 연결(연도 일반 거래) |
-| HA-11 | 모바일 홈 개편(올해 중심 대시보드, "회장단", 권한별 빠른 실행) | TODO | `feat/home-accounting-home` | |
+| HA-11 | 모바일 홈 개편(올해 중심 대시보드, "회장단", 권한별 빠른 실행) | REVIEW | `feat/home-accounting-home` | `HomePane`, `home-view`, UI·view 테스트 9개 |
 | HA-12 | 지난 기록 화면(홈·회계에서 진입, 연도 목록·인계 완료 배지, 읽기 전용 장부) | TODO | `feat/home-accounting-home` | 기록 없는 연도 미생성 |
 | HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | TODO | 각 PR | |
 | HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | TODO | — | D-13 |

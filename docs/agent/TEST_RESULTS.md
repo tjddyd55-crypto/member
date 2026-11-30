@@ -249,6 +249,19 @@
 | 2026-12-01 | preview 390 행사 장부 상세 | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
 | 2026-12-01 | Bugbot | 수동 판단 | NOT_RUN (t141u/D-21: Bugbot 수동 전용, 상위 에이전트가 회계 변경 위험도에 따라 최종 커밋에 1회만 판단) | 코드 변경만 |
 
+## HA-11 모바일 홈(올해 중심)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 | 홈 표시 로직 | `npm run test -w @member/api -- gathering-home-view` | PASS | 4개 |
+| 2026-12-01 | 홈 UI 소스 | `npm run test -w @member/api -- gathering-home-ui` | PASS | 5개 |
+| 2026-12-01 | HA-08~10 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-entry-form-ui gathering-event-ledger-ui gathering-event-ledger-view gathering-sponsorship-form` | PASS | 42개 |
+| 2026-12-01 | contracts 빌드·타입 | `npm run build -w @member/contracts && npm run typecheck -w @member/contracts && npm run typecheck -w @member/gathering-mobile` | PASS | shared·gathering-domain 빌드 선행 |
+| 2026-12-01 | lint·build | `npm run lint && npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | DB 통합 | `gathering-home-summary.test.ts` | NOT_RUN | 클라우드 VM에 테스트 DB 없음 |
+| 2026-12-01 | preview 390(관리자/일반) | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
+| 2026-12-01 | Bugbot | 수동 판단 | NOT_RUN (t141u/D-21: Bugbot 수동 전용, 상위 에이전트가 최종 커밋에 1회만 판단) | 서버·스키마 변경 없음 |
+
 ## PR #86 검토 후속 (executor, 2026-12-01)
 
 | 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |

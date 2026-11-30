@@ -116,3 +116,16 @@
 | 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 278 + API 389 |
 | 2026-11-30 | db:migrate:deploy | — | NOT_RUN | HA-03 마이그레이션 없음 |
 | 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## JCI-6 — HA-04 추가형 마이그레이션
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | 마이그레이션 생성·적용 | `20261130121321_gathering_sponsorship_carry_over`, `npm run db:migrate:deploy`, `npx prisma migrate status` | PASS | 로컬 Postgres 55432, up to date. 로컬 테이블 미참조, 데이터 변경문 없음 |
+| 2026-11-30 | 추가형 마이그레이션 검증 | `gathering-migration-additive.test.ts` | PASS | DROP/데이터 변경문 부재, `kind` 기본 GENERAL |
+| 2026-11-30 | Prisma Client | `npm run db:generate` | PASS | 종료 코드 0 |
+| 2026-11-30 | lint | `npm run lint` | PASS | 종료 코드 0 |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 278 + API 391 |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |

@@ -271,6 +271,19 @@
 | 2026-12-01 | Cursor Bugbot (PR #86) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: Bugbot 수동 전용. 서버·스키마·권한·결제 변경 없음. 회비 미납은 순수 함수(청구-납부, 0 바닥)와 단위 테스트로 검증. 실행기 코드 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
 | 2026-12-01 | PR #83 (HA-09) 리뷰 기록 | — | 실행기 리뷰만 | t141u 도입 전에 CI+로컬 테스트로 병합됨. 별도 Bugbot/`bugbot run` 없음 |
 
+## HA-12 지난 기록·읽기 전용 장부
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 | archive 표시 로직 | `npm run test -w @member/api -- gathering-archive-view` | PASS | 5개 |
+| 2026-12-01 | archive UI 소스 | `npm run test -w @member/api -- gathering-archive-ui` | PASS | 5개 |
+| 2026-12-01 | HA-08~11 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-entry-form-ui gathering-event-ledger-ui gathering-event-ledger-view gathering-home-view gathering-home-ui gathering-t48-ui` | PASS | 50개 |
+| 2026-12-01 | contracts 빌드·타입 | `npm run build -w @member/contracts && npm run typecheck -w @member/contracts && npm run typecheck -w @member/gathering-mobile` | PASS | shared·gathering-domain 빌드 선행 |
+| 2026-12-01 | lint·build | `npm run lint && npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | DB 통합 | `gathering-ledger-present` 등 | NOT_RUN | 클라우드 VM에 테스트 DB 없음 |
+| 2026-12-01 | preview 390(목록·읽기 전용 장부) | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
+| 2026-12-01 | Bugbot | 수동 판단 | NOT_RUN (t141u/D-21: Bugbot 수동 전용, 상위 에이전트가 최종 커밋에 1회만 판단) | 서버·스키마 변경 없음 |
+
 ## PR #88 검토 후속 (executor, 2026-12-01)
 
 | 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |

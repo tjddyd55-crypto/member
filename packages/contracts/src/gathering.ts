@@ -299,6 +299,21 @@ export const gatheringTransactionSchema = z.object({
   paidAt: z.string().datetime({ offset: true }),
   note: z.string().trim().max(500).nullable().optional(),
   adjustment: z.boolean().optional(),
+  kind: z.enum(['GENERAL', 'CARRY_OVER']).optional(),
+  carryOverSourceYear: z.number().int().min(2000).max(2100).optional(),
+  relatedMembershipId: z.string().min(1).nullable().optional(),
+  counterpartyName: z.string().trim().min(1).max(60).nullable().optional(),
+});
+
+export const gatheringLedgerQuerySchema = z.object({
+  type: z.enum(['all', 'income', 'expense', 'sponsorship']).optional().default('all'),
+  eventId: z.string().min(1).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export const gatheringReceiptLinkSchema = z.object({
+  transactionId: z.string().min(1).nullable(),
 });
 
 export const gatheringDueSchema = z.object({

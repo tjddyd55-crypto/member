@@ -143,3 +143,15 @@
 | 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
 | 2026-11-30 | db:migrate:deploy | `npm run db:migrate:deploy`, `npx prisma migrate status` | PASS | 로컬 55432, up to date(신규 마이그레이션 없음) |
 | 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## JCI-6 — HA-06 이월 검증·통합 장부·지난 기록
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | 장부·표시 합계 HTTP | `npm run test -w @member/api -- gathering-ledger-present gathering-finance gathering-handover gathering-open-year-instant` | PASS | 50개(S1~S8·P·아카이브) |
+| 2026-11-30 | lint | `npm run lint` | PASS | 종료 코드 0 |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 279 + API 403 |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | db:migrate:deploy | — | NOT_RUN | HA-06 신규 마이그레이션 없음 |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |

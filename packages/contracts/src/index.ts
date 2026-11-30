@@ -145,6 +145,8 @@ export {
   gatheringRegisterSchema,
   gatheringRoleAssignSchema,
   gatheringSexSchema,
+  gatheringLedgerQuerySchema,
+  gatheringReceiptLinkSchema,
   gatheringTransactionSchema,
 } from './gathering.js';
 

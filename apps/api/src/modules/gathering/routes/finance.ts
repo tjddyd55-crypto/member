@@ -3,8 +3,10 @@ import { z } from 'zod';
 import {
   gatheringDueSchema,
   gatheringFinanceQuerySchema,
+  gatheringLedgerQuerySchema,
   gatheringMediaCompleteSchema,
   gatheringMemberSponsorshipQuerySchema,
+  gatheringReceiptLinkSchema,
   gatheringReceiptUploadSchema,
   gatheringSponsorshipBodySchema,
   gatheringSponsorshipQuerySchema,
@@ -16,8 +18,10 @@ import {
   createReceiptUploads,
   deleteReceipt,
   downloadReceipt,
+  linkReceiptTransaction,
   listReceipts,
 } from '../finance/receipts.js';
+import { eventYearLedger, financeArchive, listYearLedger } from '../finance/ledger.js';
 import { financeSummary } from '../finance/summary.js';
 import {
   completeSponsorshipAttachmentUpload,
@@ -45,6 +49,7 @@ const financeYear = z.number().int().min(2000).max(2100);
 const yearParams = groupParams.extend({ year: z.coerce.number().pipe(financeYear) });
 const generalTransactionSchema = gatheringTransactionSchema.extend({ year: financeYear.optional() });
 const eventParams = z.object({ groupId: z.string().min(1), eventId: z.string().min(1) });
+const yearEventParams = yearParams.extend({ eventId: z.string().min(1) });
 const transactionParams = z.object({ groupId: z.string().min(1), transactionId: z.string().min(1) });
 const receiptParams = eventParams.extend({ receiptId: z.string().min(1) });
 const receiptIdParams = z.object({ groupId: z.string().min(1), receiptId: z.string().min(1) });
@@ -59,6 +64,22 @@ export const gatheringFinanceRoutes: FastifyPluginAsync = async (app) => {
     const params = groupParams.parse(request.params);
     const query = gatheringFinanceQuerySchema.parse(request.query);
     return financeSummary(requireGatheringUserId(request), params.groupId, query.year);
+  });
+
+  app.get('/api/gathering/groups/:groupId/finance/archive', auth, async (request) => {
+    const params = groupParams.parse(request.params);
+    return financeArchive(requireGatheringUserId(request), params.groupId);
+  });
+
+  app.get('/api/gathering/groups/:groupId/finance/years/:year/ledger', auth, async (request) => {
+    const { groupId, year } = yearParams.parse(request.params);
+    const query = gatheringLedgerQuerySchema.parse(request.query);
+    return listYearLedger(requireGatheringUserId(request), groupId, year, query);
+  });
+
+  app.get('/api/gathering/groups/:groupId/finance/years/:year/events/:eventId/ledger', auth, async (request) => {
+    const { groupId, year, eventId } = yearEventParams.parse(request.params);
+    return eventYearLedger(requireGatheringUserId(request), groupId, year, eventId);
   });
 
   app.post('/api/gathering/groups/:groupId/finance/dues', auth, async (request) => {
@@ -143,6 +164,17 @@ export const gatheringFinanceRoutes: FastifyPluginAsync = async (app) => {
   app.delete('/api/gathering/groups/:groupId/receipts/:receiptId', auth, async (request) => {
     const params = receiptIdParams.parse(request.params);
     return deleteReceipt(requireGatheringUserId(request), params.groupId, params.receiptId);
+  });
+
+  app.patch('/api/gathering/groups/:groupId/receipts/:receiptId', auth, async (request) => {
+    const params = receiptIdParams.parse(request.params);
+    const body = gatheringReceiptLinkSchema.parse(request.body);
+    return linkReceiptTransaction(
+      requireGatheringUserId(request),
+      params.groupId,
+      params.receiptId,
+      body.transactionId,
+    );
   });
 
   app.get('/api/gathering/groups/:groupId/finance/years/:year/sponsorships', auth, async (request) => {

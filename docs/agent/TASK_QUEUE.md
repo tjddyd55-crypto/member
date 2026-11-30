@@ -120,7 +120,7 @@
 | HA-03 | 도메인: 표시용 합계 `presentYearTotals`(인계 이월 → 수입/결손 → 지출, 잔액 불변), 찬조 비합산, 단위 테스트 | REVIEW | `feat/home-accounting-api` | `packages/gathering-domain/src/ledger.ts`, S1·S2·S3·S5·S7·P(200). Composer 2.5 |
 | HA-04 | 추가형 마이그레이션: `gathering_sponsorships`, `gathering_sponsorship_attachments`, 거래 `kind`/`carryOverSourceYear`/`carryOverHandoverId`/`relatedMembershipId`/`counterpartyName`, 수동 이월 부분 유니크 인덱스, 영수증 `transactionId`(SET NULL) | REVIEW | `feat/home-accounting-api` | `20261204090000_gathering_sponsorship_carry_over`, additive 테스트, Composer 2026-11-30 |
 | HA-05 | API 찬조·협찬 CRUD(소프트 삭제)·첨부 업로드/다운로드·회원별/행사별 조회·권한(FINANCE_WRITE/RECEIPT_WRITE)·마감 연도 409·감사로그 + 테스트 | REVIEW | `feat/home-accounting-api` | 설계 §4.3, §4.5, Composer 2026-11-30 |
-| HA-06 | API 이월 수입 검증(첫 해 1회, 인계 기초잔액 있으면 409, 이전 연도 존재 시 409), 통합 장부 조회(`ledger?type=`), 행사별 장부 확장(날짜·찬조·영수증 수), 지난 기록 목록, 기존 요약 응답 추가형 확장 + 테스트 | TODO | `feat/home-accounting-api` | 인계 로직·스냅샷 형식 무변경 |
+| HA-06 | API 이월 수입 검증(첫 해 1회, 인계 기초잔액 있으면 409, 이전 연도 존재 시 409), 통합 장부 조회(`ledger?type=`), 행사별 장부 확장(날짜·찬조·영수증 수), 지난 기록 목록, 기존 요약 응답 추가형 확장 + 테스트 | REVIEW | `feat/home-accounting-api` | 인계 로직·스냅샷 형식 무변경 |
 | HA-07 | API 홈 요약 `GET /home`(운영 연도·상태·회장단·회원/행사/사진 수·잔액·다음/최근 행사) + 테스트 | TODO | `feat/home-accounting-api` | 설계 §4.7 |
 | HA-08 | 모바일 회계 메인 개편: 연도 칩 제거, 3개 요약, 4개 탭, 필터 칩(찬조·협찬 포함), 통합 목록, 추가 버튼 2개, 회비 중복 안내 | TODO | `feat/home-accounting-mobile-ledger` | API PR 이 `release/gathering-ha` 에 병합된 뒤 시작 |
 | HA-09 | 모바일 내역 추가 화면(수입/지출/찬조·협찬 세그먼트, 찬조 금액·수량 선택, 회원 선택/직접 입력, 사진·증빙) | TODO | `feat/home-accounting-mobile-ledger` | 기존 입력 코드 재사용 |

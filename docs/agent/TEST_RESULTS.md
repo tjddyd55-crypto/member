@@ -223,3 +223,15 @@
 |---|---|---|---|---|
 | 2026-11-30 | summaryEpoch 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui` | PASS | 15개 |
 | 2026-11-30 | 모바일 타입 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0 |
+
+## HA-09 모바일 내역 추가
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 | 찬조 폼 단위 | `npm run test -w @member/api -- gathering-sponsorship-form` | PASS | 11개 |
+| 2026-12-01 | 내역 추가 UI 소스 | `npm run test -w @member/api -- gathering-entry-form-ui` | PASS | 6개 |
+| 2026-12-01 | 회계 메인 UI 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui` | PASS | 15개 |
+| 2026-12-01 | 타입 검사 | `npm run typecheck -w @member/contracts && npm run typecheck -w @member/gathering-mobile` | PASS | 워크스페이스 패키지 빌드 선행 |
+| 2026-12-01 | lint·build | `npm run lint && npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | DB 통합(찬조 API) | `gathering-sponsorships.test.ts` | NOT_RUN | 클라우드 VM에 테스트 DB 없음 |
+| 2026-12-01 | preview 390 캡처 | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |

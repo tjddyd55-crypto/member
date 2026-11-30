@@ -117,11 +117,11 @@
 |---|---|---|---|---|
 | HA-01 | STEP 1 기존 홈·회계 코드 분석(연도·인계·합계·기초잔액·회비·영수증·행사별 회계), 중복 계산 위험 7개, JCI-5 충돌 지점, 설계 문서 | DONE | `docs/home-accounting-plan` | 설계 문서 §1~4. 코드 변경 없음 |
 | HA-02 | STEP 2 Figma 보정: 회계 메인 확정본(기초잔액 카드 삭제, 총수입/총지출 + 전체 폭 현재 잔액, 찬조·협찬 필터, 4개 탭) + 내역 추가(찬조·협찬) 화면 | DONE | Figma `5:2`, `5:74` | 원본 01~04 보존, 가상 이름만. 스크린샷 대조 완료 |
-| HA-03 | 도메인: 표시용 합계 `presentYearTotals`(인계 이월 → 수입/결손 → 지출, 잔액 불변), 찬조 비합산, 단위 테스트 | TODO (다음, Composer; 박스 `cursor-agent` 인증 대기 B-009) | `feat/home-accounting-api` | `packages/gathering-domain/src/ledger.ts` |
-| HA-04 | 추가형 마이그레이션: `gathering_sponsorships`, `gathering_sponsorship_attachments`, 거래 `kind`/`carryOverSourceYear`/`carryOverHandoverId`/`relatedMembershipId`/`counterpartyName`, 수동 이월 부분 유니크 인덱스, 영수증 `transactionId`(SET NULL) | TODO | `feat/home-accounting-api` | `release/gathering-ha` 리베이스 후 생성, 타임스탬프는 develop 로컬 마이그레이션보다 늦게, 데이터 변경문 금지 |
-| HA-05 | API 찬조·협찬 CRUD(소프트 삭제)·첨부 업로드/다운로드·회원별/행사별 조회·권한(FINANCE_WRITE/RECEIPT_WRITE)·마감 연도 409·감사로그 + 테스트 | TODO | `feat/home-accounting-api` | 설계 §4.3, §4.5 |
-| HA-06 | API 이월 수입 검증(첫 해 1회, 인계 기초잔액 있으면 409, 이전 연도 존재 시 409), 통합 장부 조회(`ledger?type=`), 행사별 장부 확장(날짜·찬조·영수증 수), 지난 기록 목록, 기존 요약 응답 추가형 확장 + 테스트 | TODO | `feat/home-accounting-api` | 인계 로직·스냅샷 형식 무변경 |
-| HA-07 | API 홈 요약 `GET /home`(운영 연도·상태·회장단·회원/행사/사진 수·잔액·다음/최근 행사) + 테스트 | TODO | `feat/home-accounting-api` | 설계 §4.7 |
+| HA-03 | 도메인: 표시용 합계 `presentYearTotals`(인계 이월 → 수입/결손 → 지출, 잔액 불변), 찬조 비합산, 단위 테스트 | REVIEW | `feat/home-accounting-api` | `packages/gathering-domain/src/ledger.ts`, S1·S2·S3·S5·S7·P(200). Composer 2.5 |
+| HA-04 | 추가형 마이그레이션: `gathering_sponsorships`, `gathering_sponsorship_attachments`, 거래 `kind`/`carryOverSourceYear`/`carryOverHandoverId`/`relatedMembershipId`/`counterpartyName`, 수동 이월 부분 유니크 인덱스, 영수증 `transactionId`(SET NULL) | REVIEW | `feat/home-accounting-api` | `20261204090000_gathering_sponsorship_carry_over`, additive 테스트, Composer 2026-11-30 |
+| HA-05 | API 찬조·협찬 CRUD(소프트 삭제)·첨부 업로드/다운로드·회원별/행사별 조회·권한(FINANCE_WRITE/RECEIPT_WRITE)·마감 연도 409·감사로그 + 테스트 | REVIEW | `feat/home-accounting-api` | 설계 §4.3, §4.5, Composer 2026-11-30 |
+| HA-06 | API 이월 수입 검증(첫 해 1회, 인계 기초잔액 있으면 409, 이전 연도 존재 시 409), 통합 장부 조회(`ledger?type=`), 행사별 장부 확장(날짜·찬조·영수증 수), 지난 기록 목록, 기존 요약 응답 추가형 확장 + 테스트 | REVIEW | `feat/home-accounting-api` | 인계 로직·스냅샷 형식 무변경 |
+| HA-07 | API 홈 요약 `GET /home`(운영 연도·상태·회장단·회원/행사/사진 수·잔액·다음/최근 행사) + 테스트 | REVIEW | `feat/home-accounting-api` | `home-summary.ts`, `gathering-home-summary.test.ts`, Composer 2026-11-30. PR #77 Bugbot 3건 반영(2026-11-30) |
 | HA-08 | 모바일 회계 메인 개편: 연도 칩 제거, 3개 요약, 4개 탭, 필터 칩(찬조·협찬 포함), 통합 목록, 추가 버튼 2개, 회비 중복 안내 | TODO | `feat/home-accounting-mobile-ledger` | API PR 이 `release/gathering-ha` 에 병합된 뒤 시작 |
 | HA-09 | 모바일 내역 추가 화면(수입/지출/찬조·협찬 세그먼트, 찬조 금액·수량 선택, 회원 선택/직접 입력, 사진·증빙) | TODO | `feat/home-accounting-mobile-ledger` | 기존 입력 코드 재사용 |
 | HA-10 | 모바일 행사별 장부·회원 회비(미납 금액)·영수증 탭·회원별 찬조 이력 | TODO | `feat/home-accounting-mobile-ledger` | 기존 영수증 저장·연결 유지 |

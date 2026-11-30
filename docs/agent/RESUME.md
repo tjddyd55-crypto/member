@@ -9,7 +9,7 @@
 - **모임 기능(JCI-6 홈·회계 개편) 먼저 → main → vc17 빌드 → Play 출시. 로컬·회원수첩(JCI-5 P1-09b/P1-09/P1-10 이후)은 출시 뒤 업데이트로.** 12/1 빌드는 연기.
 - 운영 데이터(운영 DB 행·R2 사진/영상·파일) 변경 절대 금지. Production·main·운영 DB 는 단계별 사용자 승인.
 - 기준 브랜치 `release/gathering-ha`(main `1a63143` + EAS Update #58 cherry-pick `48925ef` + develop `docs/` 만). 로컬 서버·관리자 코드와 로컬 마이그레이션 `20261129*` 는 포함하지 않음. HA PR → `release/gathering-ha` → 병합마다 `develop` 동기화 PR.
-- **즉시 재개(2026-11-30 20:53 KST, t134u)**: 12/3 Codex 한도 대기를 기다리지 않는다. 코드 작성은 Cursor 기본 Composer(D-19, 박스 `cursor-agent`). 순서: HA-03~07 → HA-08~10 → HA-11~12 → HA-13 → HA-14(Dev 확인) → REL(승격 PR·vc17 AAB·Play 업로드, 각 단계 사용자 go) → JCI-5 재개(사용자 지시 시).
+- **즉시 재개(2026-11-30 20:53 KST, t134u)**: 12/3 Codex 한도 대기를 기다리지 않는다. 코드 작성은 Cursor Composer 2.5(`cursor-agent --model composer-2.5`, D-19). B-009 RESOLVED(2026-11-30 21:04 KST 인증, PR #75 develop 병합). 순서: **HA-04**~07 → HA-08~10 → HA-11~12 → HA-13 → HA-14(Dev 확인) → REL → JCI-5 재개(사용자 지시 시).
 - 확정: EAS Update(#58) 이번 출시 포함(t133u). 출시 전 실기기 OTA 검증. 남은 사용자 승인: HA-04 추가형 마이그레이션의 운영 DB 적용(출시 시점, SQL 첨부 보고), main 승격·Production·vc17 빌드·Play 업로드(각 단계 go).
 - 박스 프롬프트: `/workspace/jci-codex/prompts/{ha-03…ha-14,release}.md`. 코드는 `cursor-agent`(Composer). 고급·프리미엄 모델 기본 사용 금지. `p1-*` 는 보류 표시.
 
@@ -37,7 +37,14 @@
 ## 별도 워크스트림 JCI-6 — 모임 홈·회계 개편 (2026-11-30 추가)
 - 지시: 사용자 지시문(2026-11-30). 설계 `docs/gathering/19-home-accounting-plan.md`, 작업 `TASK_QUEUE.md` 「홈·회계 개편 (JCI-6)」 HA-01~HA-14, 결정 `DECISIONS.md` HA-D1~HA-D12.
 - 완료: HA-01(분석·설계 문서, docs PR `docs/home-accounting-plan`), HA-02(Figma 확정본: 회계 메인 node `5:2`, 내역 추가 찬조·협찬 node `5:74`). 코드 변경 없음.
-- **재개 순서(2026-11-30 변경, D-16)**: ① HA-03~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10(`feat/home-accounting-mobile-ledger`) → ③ HA-11~HA-12(`feat/home-accounting-home`) → ④ HA-13·HA-14 → ⑤ REL 출시 → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
+- **HA-03 REVIEW(2026-11-30, Composer 2.5)**: `presentYearTotals`·`ledgerLines`·도메인 테스트(S1·S2·S3·S5·S7·P 200). 브랜치 `feat/home-accounting-api`, push·PR은 상위 에이전트.
+- **HA-04 REVIEW(2026-11-30, Composer)**: 찬조·협찬 테이블, 거래·영수증 추가 컬럼, 부분 유니크 이월 인덱스, `gathering-migration-additive.test.ts`. 마이그레이션 `20261204090000_gathering_sponsorship_carry_over`.
+- **HA-05 REVIEW(2026-11-30, Composer)**: 찬조·협찬 CRUD·첨부·회원별 조회·권한·마감 409·감사로그. `gathering-sponsorships.test.ts`(S5·S8). 전체 393 API 테스트 PASS.
+- **HA-06 REVIEW(2026-11-30, Composer)**: 이월(CARRY_OVER) 검증·통합 장부·행사별 장부·지난 기록(`GET /finance/archive`)·요약 `presentTotals`·`sponsorshipSummary`·영수증-거래 PATCH. `gathering-ledger-present.test.ts`(S1~S8·P). 전체 403 API 테스트 PASS.
+- **HA-07 REVIEW(2026-11-30, Composer 2.5)**: `GET /api/gathering/groups/:groupId/home`(연도·회장단·집계·잔액·행사·권한별 quickActions). `gathering-home-summary.test.ts`(S1·S6·권한·접근). 전체 407 API 테스트 PASS.
+- **PR #77 Bugbot 수정(2026-11-30, Composer)**: 영수증 이중 집계·찬조 첨부 고아·홈 `recentEvent` 연도 상한. `gathering-ledger-present`·`gathering-sponsorships`·`gathering-home-summary` 19 PASS. 커밋만, push 없음.
+- **다음 작업: HA-08** — 모바일 회계 메인. `feat/home-accounting-mobile-ledger` (API `release/gathering-ha` 병합 후).
+- **재개 순서(2026-11-30 변경, D-16)**: ① HA-04~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10 → ③ HA-11~HA-12 → ④ HA-13·HA-14 → ⑤ REL → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
 - 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
 - **프롬프트 준비 완료**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `ha-03`~`ha-14`·`release` 및 보류된 `p1-*` 가 있다(저장소 미포함). JCI-6는 `cursor-agent`(Composer, D-19)에 이 프롬프트를 입력해 순서대로 실행한다. 기준 브랜치 `release/gathering-ha`에는 #58이 이미 포함되어 있으며, 로컬 코드는 가져오지 않는다.
 - **Figma 확정 화면 2차(2026-11-30)**: 홈(올해 중심) `14:75`, 행사별 장부 상세 `14:145`, 지난 기록 목록 `14:211`, 지난 연도 장부 읽기 전용 `14:271`, 빠른 실행 컴포넌트 `15:153`. 원본 01~04와 1차 확정본 `5:2`·`5:74`는 보존. 예시 이름·금액은 가상.

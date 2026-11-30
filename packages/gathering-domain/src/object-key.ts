@@ -73,3 +73,18 @@ export function buildGatheringFinanceReceiptKey(input: {
   requirePart(input.objectId);
   return `${input.prefixEnv}/gatherings/${input.groupId}/finance/${input.financeYearId}/receipts/${input.objectId}`;
 }
+
+export function buildGatheringSponsorshipKey(input: {
+  prefixEnv: string;
+  groupId: string;
+  financeYearId: string;
+  sponsorshipId: string;
+  objectId: string;
+}) {
+  requirePrefix(input.prefixEnv);
+  requirePart(input.groupId);
+  requirePart(input.financeYearId);
+  requirePart(input.sponsorshipId);
+  requirePart(input.objectId);
+  return `${input.prefixEnv}/gatherings/${input.groupId}/finance/${input.financeYearId}/sponsorships/${input.sponsorshipId}/${input.objectId}`;
+}

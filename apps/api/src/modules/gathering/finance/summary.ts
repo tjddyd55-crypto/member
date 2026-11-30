@@ -1,8 +1,11 @@
-import { summarizeFinance } from '@member/gathering-domain';
+import { presentYearTotals, summarizeFinance } from '@member/gathering-domain';
 import { AppError } from '../../../lib/errors.js';
 import { prisma } from '../../../lib/prisma.js';
 import { requireGroupMember } from '../access.js';
+import { loadPresentInput } from './ledger.js';
+import { summarizeSponsorshipRows } from './sponsorships.js';
 import { presentTransaction } from './transactions.js';
+import { duesCountInBalance } from './summary-helpers.js';
 
 export async function financeSummary(userId: string, groupId: string, year?: number) {
   await requireGroupMember(userId, groupId, 'read');
@@ -27,6 +30,20 @@ export async function financeSummary(userId: string, groupId: string, year?: num
     duesPaidWon: includeDues ? duesPaidWon : 0,
   });
   if (!includeDues) totals.duesWon = duesPaidWon;
+  const [presentInput, sponsorshipRows] = await Promise.all([
+    loadPresentInput(financeYear),
+    prisma.gatheringSponsorship.findMany({
+      where: { financeYearId: financeYear.id, deletedAt: null },
+      select: { valueWon: true },
+    }),
+  ]);
+  const presentTotals = presentYearTotals(presentInput);
+  const sponsorshipSummaryRaw = summarizeSponsorshipRows(sponsorshipRows);
+  const sponsorshipSummary = {
+    count: sponsorshipSummaryRaw.count,
+    valuedCount: sponsorshipSummaryRaw.valuedCount,
+    valuedSumWon: sponsorshipSummaryRaw.valueWon,
+  };
   const yearRows = await prisma.gatheringFinanceYear.findMany({
     where: { groupId },
     orderBy: { year: 'desc' },
@@ -45,6 +62,8 @@ export async function financeSummary(userId: string, groupId: string, year?: num
     endsAt: financeYear.endsAt.toISOString(),
     openingBalanceWon: financeYear.openingBalanceWon,
     ...totals,
+    presentTotals,
+    sponsorshipSummary,
     years,
     dues: dues.map((row) => ({
       id: row.id,
@@ -72,14 +91,6 @@ export async function financeSummary(userId: string, groupId: string, year?: num
         })),
     },
   };
-}
-
-async function duesCountInBalance(financeYearId: string, status: string) {
-  if (status !== 'CLOSED') return true;
-  const snapshot = await prisma.gatheringFinanceCloseSnapshot.findUnique({ where: { financeYearId } });
-  if (!snapshot) return false;
-  const payload = JSON.parse(snapshot.payloadJson) as { duesInClosingBalance?: boolean };
-  return payload.duesInClosingBalance === true;
 }
 
 async function selectYear(groupId: string, year?: number) {

@@ -59,10 +59,12 @@ export function EventLedgerDetailPane({
   groupId,
   eventId,
   canWrite,
+  yearOverride,
 }: {
   groupId: string;
   eventId: string;
   canWrite: boolean;
+  yearOverride?: number;
 }) {
   const [ledger, setLedger] = useState<GatheringEventYearLedger | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -74,16 +76,18 @@ export function EventLedgerDetailPane({
     setMessage('');
     setStatus('loading');
     try {
-      const summary = await api.finance(groupId);
+      const summary =
+        yearOverride !== undefined ? await api.finance(groupId, yearOverride) : await api.finance(groupId);
+      const ledgerYear = yearOverride ?? summary.year;
       setYearClosed(summary.status === 'CLOSED');
-      const page = await api.eventYearLedger(groupId, summary.year, eventId);
+      const page = await api.eventYearLedger(groupId, ledgerYear, eventId);
       setLedger(page);
       setStatus('ready');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '행사 장부를 불러오지 못했습니다.');
       setStatus('error');
     }
-  }, [groupId, eventId]);
+  }, [groupId, eventId, yearOverride]);
 
   const load = useRefreshLoad(read);
   useInvalidatedRefresh(groupId, 'finance', load);

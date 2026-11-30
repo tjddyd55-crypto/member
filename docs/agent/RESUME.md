@@ -51,7 +51,8 @@
 - **HA-10 REVIEW(2026-12-01, Composer 2.5)**: 행사별 장부 상세·회비 미납·영수증 거래 연결·회원 찬조 이력 라우트. 브랜치 `feat/home-accounting-event-ledger`.
 - **참고(t141u)**: PR #83(HA-09)은 t141u 전에 병합되어 실행기 코드 리뷰+테스트만 있음(Bugbot 없음).
 - **HA-11 REVIEW(2026-12-01, Composer 2.5)**: 모바일 홈 개편(올해 중심 대시보드, Figma `14:75`). `HomePane`·`home-view`·`api.home`. 브랜치 `feat/home-accounting-home`.
-- **다음 작업: HA-12** — 지난 기록 화면(연도 목록·읽기 전용 장부).
+- **HA-12 REVIEW(2026-12-01, Composer 2.5)**: 지난 기록 목록·읽기 전용 장부·행사 `year` 전달. 브랜치 `feat/home-accounting-archive`.
+- **다음 작업: HA-13** — STEP 7 테스트 묶음·preview·실기기.
 - **재개 순서(2026-11-30 변경, D-16)**: ① HA-04~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10 → ③ HA-11~HA-12 → ④ HA-13·HA-14 → ⑤ REL → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
 - 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
 - **프롬프트 준비 완료**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `ha-03`~`ha-14`·`release` 및 보류된 `p1-*` 가 있다(저장소 미포함). JCI-6는 `cursor-agent`(Composer, D-19)에 이 프롬프트를 입력해 순서대로 실행한다. 기준 브랜치 `release/gathering-ha`에는 #58이 이미 포함되어 있으며, 로컬 코드는 가져오지 않는다.

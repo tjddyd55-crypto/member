@@ -28,6 +28,7 @@ import { calendarDateFromPaidAt, paidAtFromCalendarDate } from '../forms/values'
 import { theme } from '../../theme';
 import { MediaViewer } from '../media/MediaViewer';
 import { prepareAsset, putPreparedFile } from '../media/prepare';
+import { useAppAlert } from '../../design/dialog';
 import { useToast } from '../../design/toast';
 import { formatAmountInput, formatWon, parseAmountInput } from './amount';
 import { fiscalRange } from './fiscal-year';
@@ -39,6 +40,7 @@ import {
   type LedgerFilterType,
 } from './ledger-view';
 import { ProgressBar } from '../../design/ProgressBar';
+import { fileName, receiptMime } from './receipt-mime';
 const WON = new Intl.NumberFormat('ko-KR');
 
 type MainTab = 'all' | 'events' | 'dues' | 'receipts';
@@ -60,6 +62,7 @@ export function GroupFinancePane({
   const [ledgerItems, setLedgerItems] = useState<GatheringLedgerItem[]>([]);
   const [ledgerCursor, setLedgerCursor] = useState<string | null>(null);
   const [ledgerLoading, setLedgerLoading] = useState(false);
+  const ledgerRequestSeq = useRef(0);
 
   const readSummary = useCallback(async () => {
     setMessage('');
@@ -79,35 +82,44 @@ export function GroupFinancePane({
   const loadLedger = useCallback(
     async (filter: LedgerFilterType, cursor?: string | null, append = false) => {
       if (!summary) return;
+      if (!append) {
+        ledgerRequestSeq.current += 1;
+      }
+      const requestId = ledgerRequestSeq.current;
       setLedgerLoading(true);
       try {
         const page = await api.financeLedger(groupId, summary.year, {
           type: filter,
           cursor: cursor ?? undefined,
         });
+        if (requestId !== ledgerRequestSeq.current) return;
         setLedgerCursor(page.nextCursor);
         setLedgerItems((prev) => (append ? [...prev, ...page.items] : page.items));
       } catch (error) {
+        if (requestId !== ledgerRequestSeq.current) return;
         setMessage(error instanceof Error ? error.message : '장부 목록을 불러오지 못했습니다.');
       } finally {
-        setLedgerLoading(false);
+        if (requestId === ledgerRequestSeq.current) {
+          setLedgerLoading(false);
+        }
       }
     },
     [groupId, summary],
   );
 
   const reloadLedger = useCallback(() => {
-    if (!summary) return;
+    if (!summary || mainTab !== 'all') return;
     setLedgerItems([]);
     setLedgerCursor(null);
     void loadLedger(ledgerFilter);
-  }, [ledgerFilter, loadLedger, summary]);
+  }, [ledgerFilter, loadLedger, mainTab, summary]);
 
   useEffect(() => {
-    if (summary && mainTab === 'all' && ledgerItems.length === 0 && !ledgerLoading) {
-      void loadLedger(ledgerFilter);
-    }
-  }, [summary, mainTab, ledgerFilter, loadLedger, ledgerItems.length, ledgerLoading]);
+    if (!summary || mainTab !== 'all') return;
+    setLedgerItems([]);
+    setLedgerCursor(null);
+    void loadLedger(ledgerFilter);
+  }, [summary?.year, mainTab, ledgerFilter, loadLedger, summary]);
 
   const closed = summary?.status === 'CLOSED';
   const writable = canWrite && !closed;
@@ -189,10 +201,7 @@ export function GroupFinancePane({
               key={id}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              onPress={() => {
-                setMainTab(id);
-                if (id === 'all') reloadLedger();
-              }}
+              onPress={() => setMainTab(id)}
               style={[styles.mainTab, selected && styles.mainTabOn]}
             >
               <Text style={[styles.mainTabLabel, selected && styles.mainTabLabelOn]} numberOfLines={1}>
@@ -212,12 +221,7 @@ export function GroupFinancePane({
           year={summary.year}
           writable={writable}
           filter={ledgerFilter}
-          onFilterChange={(next) => {
-            setLedgerFilter(next);
-            setLedgerItems([]);
-            setLedgerCursor(null);
-            void loadLedger(next);
-          }}
+          onFilterChange={setLedgerFilter}
           items={ledgerItems}
           loading={ledgerLoading}
           eventTitles={eventTitles}
@@ -275,7 +279,12 @@ function AllLedgerTab({
   hasMore: boolean;
   onChanged: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [selectedTransaction, setSelectedTransaction] = useState<GatheringTransactionView | null>(null);
+  const closeEditor = () => {
+    setAdding(false);
+    setSelectedTransaction(null);
+  };
   return (
     <View style={styles.stack}>
       <View style={styles.filterRow}>
@@ -296,9 +305,25 @@ function AllLedgerTab({
       </View>
       {loading && items.length === 0 ? <LoadingState /> : null}
       {!loading && items.length === 0 ? <EmptyState title="표시할 내역이 없습니다" /> : null}
-      {items.map((item) => (
-        <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />
-      ))}
+      {items.map((item) => {
+        const canEditTransaction =
+          writable &&
+          item.entryType === 'TRANSACTION' &&
+          item.transaction &&
+          !item.transaction.locked;
+        if (!canEditTransaction) {
+          return <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />;
+        }
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="button"
+            onPress={() => setSelectedTransaction(item.transaction!)}
+          >
+            <AccountingLedgerRow item={item} eventTitles={eventTitles} />
+          </Pressable>
+        );
+      })}
       {hasMore ? (
         <Button label="더 보기" variant="text" loading={loading} onPress={onLoadMore} />
       ) : null}
@@ -307,7 +332,7 @@ function AllLedgerTab({
           <Button
             label="+ 수입·지출 추가"
             variant="primary"
-            onPress={() => setEditing(true)}
+            onPress={() => setAdding(true)}
           />
           <Button
             label="+ 찬조·협찬 추가"
@@ -316,13 +341,14 @@ function AllLedgerTab({
           />
         </View>
       ) : null}
-      {editing ? (
+      {adding || selectedTransaction ? (
         <TransactionEditorModal
           groupId={groupId}
           summaryYear={year}
-          onClose={() => setEditing(false)}
+          selected={selectedTransaction}
+          onClose={closeEditor}
           onSaved={() => {
-            setEditing(false);
+            closeEditor();
             onChanged();
           }}
         />
@@ -514,9 +540,9 @@ function ReceiptsTab({
           const file = new File(pickedFile.uri);
           return {
             uri: file.uri,
-            mimeType: 'application/pdf',
+            mimeType: receiptMime(file),
             sizeBytes: file.size,
-            originalName: file.name,
+            originalName: file.name || fileName(file.uri),
           };
         });
       }
@@ -622,6 +648,7 @@ export function TransactionEditorModal({
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const { alert } = useAppAlert();
   const [label, setLabel] = useState(selected?.label ?? '');
   const [amount, setAmount] = useState(selected ? formatAmountInput(String(selected.amountWon)) : '');
   const [paidOn, setPaidOn] = useState(() =>
@@ -694,7 +721,48 @@ export function TransactionEditorModal({
         <TextField label="비고" value={note} onChangeText={setNote} multiline maxLength={500} />
         {duesHint ? <Notice>{duesHint}</Notice> : null}
         {formError ? <Notice>{formError}</Notice> : null}
-        <Button label="저장" loading={saving} onPress={() => void save()} />
+        <Button
+          label="저장"
+          loading={saving}
+          disabled={selected?.locked}
+          onPress={() => void save()}
+        />
+        {selected ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="삭제"
+            disabled={saving || selected.locked}
+            style={{
+              padding: 12,
+              alignItems: 'center',
+              opacity: saving || selected.locked ? 0.4 : 1,
+            }}
+            onPress={() =>
+              alert('이 거래를 삭제할까요?', undefined, [
+                { text: '취소', style: 'cancel' },
+                {
+                  text: '삭제',
+                  style: 'destructive',
+                  onPress: () => {
+                    setSaving(true);
+                    void api
+                      .deleteTransaction(groupId, selected.id)
+                      .then(() => {
+                        toast('삭제되었습니다.');
+                        onSaved();
+                      })
+                      .catch((error: unknown) =>
+                        setFormError(error instanceof Error ? error.message : '삭제하지 못했습니다.'),
+                      )
+                      .finally(() => setSaving(false));
+                  },
+                },
+              ])
+            }
+          >
+            <Text style={{ color: '#B42318', fontWeight: '600' }}>삭제</Text>
+          </Pressable>
+        ) : null}
         <Button label="닫기" disabled={saving} variant="text" onPress={onClose} />
       </Screen>
     </Modal>

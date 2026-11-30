@@ -37,6 +37,23 @@ describe('회계 메인 화면 구조 (HA-08)', () => {
     expect(mainSource).toContain('+ 수입·지출 추가');
     expect(mainSource).toContain('+ 찬조·협찬 추가');
   });
+  it('빈 장부 목록을 미로드 신호로 재요청하지 않는다', () => {
+    expect(mainSource).not.toMatch(
+      /ledgerItems\.length\s*===\s*0[\s\S]{0,120}!ledgerLoading[\s\S]{0,120}loadLedger/,
+    );
+    expect(mainSource).toContain('ledgerRequestSeq');
+  });
+  it('거래 행 탭 시 수정 모달에 selected를 넘긴다', () => {
+    expect(mainSource).toContain("entryType === 'TRANSACTION'");
+    expect(mainSource).toContain('setSelectedTransaction');
+    expect(mainSource).toContain('selected={selectedTransaction}');
+    expect(mainSource).toContain('deleteTransaction');
+  });
+  it('파일 영수증 MIME은 receiptMime으로 결정한다', () => {
+    expect(mainSource).toContain('receiptMime');
+    expect(mainSource).not.toMatch(/mimeType:\s*'application\/pdf'/);
+    expect(mainSource).not.toContain("mimeType: 'application/pdf'");
+  });
   it('전체 탭 필터 칩 4개 라벨을 쓴다', () => {
     expect(LEDGER_FILTER_CHIPS.map((chip) => chip.label)).toEqual(['전체', '수입', '지출', '찬조·협찬']);
     for (const chip of LEDGER_FILTER_CHIPS) {

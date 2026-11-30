@@ -248,6 +248,40 @@ describe('홈 요약 GET /home (HA-07)', () => {
     expect(home.group.name).toBe('홈 S1');
   });
 
+  it('recentEvent: 열린 회계연도 endsAt 상한', async () => {
+    const owner = await register('홈회장REC');
+    const token = owner.tokens.accessToken;
+    const group = await createGroup(token, '홈 최근행사');
+    const year = group.financeYear.year;
+    const base = `/api/gathering/groups/${group.id}`;
+    const financeYear = await prisma.gatheringFinanceYear.findUniqueOrThrow({
+      where: { groupId_year: { groupId: group.id, year } },
+    });
+    const cappedEndsAt = new Date(`${year}-06-30T15:00:00.000Z`);
+    expect(cappedEndsAt.getTime()).toBeLessThan(Date.now());
+    await prisma.gatheringFinanceYear.update({
+      where: { id: financeYear.id },
+      data: { endsAt: cappedEndsAt },
+    });
+    const inPeriod = await app.inject({
+      method: 'POST',
+      url: `${base}/events`,
+      headers: auth(token),
+      payload: { title: '기간 내 행사', startsAt: `${year}-05-01T03:00:00.000Z`, place: '예시' },
+    });
+    const afterPeriod = await app.inject({
+      method: 'POST',
+      url: `${base}/events`,
+      headers: auth(token),
+      payload: { title: '기간 후 행사', startsAt: `${year}-09-01T03:00:00.000Z`, place: '예시' },
+    });
+    const home = (
+      await app.inject({ method: 'GET', url: `${base}/home`, headers: auth(token) })
+    ).json();
+    expect(home.recentEvent?.id).toBe(inPeriod.json().id);
+    expect(home.recentEvent?.id).not.toBe(afterPeriod.json().id);
+  });
+
   it('S6: 과거 연도 미포함·열린 연도 없음', async () => {
     const owner = await register('홈회장S6');
     const token = owner.tokens.accessToken;

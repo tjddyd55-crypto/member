@@ -166,7 +166,7 @@ async function loadHighlightEvents(groupId: string, startsAt: Date, endsAt: Date
       ? prisma.gatheringEvent.findFirst({
           where: {
             ...baseWhere,
-            startsAt: { gte: startsAt, lt: now },
+            startsAt: { gte: startsAt, lte: endsAt, lt: now },
           },
           orderBy: { startsAt: 'desc' },
           select: { id: true, title: true, startsAt: true, place: true },

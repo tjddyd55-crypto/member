@@ -36,6 +36,12 @@ function auth(token: string) {
   return { authorization: `Bearer ${token}` };
 }
 
+function pdf(size: number) {
+  const body = Buffer.alloc(size, 0x20);
+  body.write('%PDF-1.4', 0);
+  return body;
+}
+
 async function register(name: string) {
   const phone = `010${Math.floor(10000000 + Math.random() * 89999999)}`;
   const res = await app.inject({
@@ -697,6 +703,107 @@ describe('통합 장부·표시용 합계 (HA-06)', () => {
       where: { groupId: group.id, status: 'OPEN' },
     });
     expect(openNext?.openingBalanceWon).toBe(archive.items[0]?.finalBalanceWon);
+  });
+
+  it('행사 장부 receiptCount: eventId·거래 링크 중복 없음', async () => {
+    const owner = await register('장부회장RCT');
+    const treasurer = await register('총무RCT');
+    const token = owner.tokens.accessToken;
+    const group = await createGroup(token, '장부 영수증');
+    const year = group.financeYear.year;
+    const base = `/api/gathering/groups/${group.id}`;
+    await join(token, treasurer.tokens.accessToken, group.id);
+    await assignTreasurer(token, treasurer.tokens.accessToken, group.id, treasurer.user.id);
+    const paidAt = `${year}-06-15T03:00:00.000Z`;
+    const eventA = await app.inject({
+      method: 'POST',
+      url: `${base}/events`,
+      headers: auth(token),
+      payload: { title: '행사A', startsAt: paidAt, place: '예시' },
+    });
+    const eventB = await app.inject({
+      method: 'POST',
+      url: `${base}/events`,
+      headers: auth(token),
+      payload: { title: '행사B', startsAt: paidAt, place: '예시' },
+    });
+    const eventAId = eventA.json().id as string;
+    const eventBId = eventB.json().id as string;
+    const txnA = await app.inject({
+      method: 'POST',
+      url: `${base}/events/${eventAId}/transactions`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: { direction: 'EXPENSE', label: 'A 지출', amountWon: 10_000, paidAt },
+    });
+    const txnAId = txnA.json().id as string;
+    const uploadEventReceipt = async (eventId: string, size: number) => {
+      const uploaded = await app.inject({
+        method: 'POST',
+        url: `${base}/events/${eventId}/receipts/uploads`,
+        headers: auth(treasurer.tokens.accessToken),
+        payload: { items: [{ mimeType: 'application/pdf', sizeBytes: size }] },
+      });
+      expect(uploaded.statusCode).toBe(200);
+      const receiptId = uploaded.json().items[0].id as string;
+      const row = await prisma.gatheringReceiptAsset.findUniqueOrThrow({ where: { id: receiptId } });
+      storage.put(row.storageKey, pdf(size));
+      const complete = await app.inject({
+        method: 'POST',
+        url: `${base}/events/${eventId}/receipts/${receiptId}/complete`,
+        headers: auth(treasurer.tokens.accessToken),
+        payload: { sizeBytes: size },
+      });
+      expect(complete.statusCode).toBe(200);
+      return receiptId;
+    };
+    const linkedReceiptId = await uploadEventReceipt(eventAId, 32);
+    await app.inject({
+      method: 'PATCH',
+      url: `${base}/receipts/${linkedReceiptId}`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: { transactionId: txnAId },
+    });
+    const ledgerLinked = await app.inject({
+      method: 'GET',
+      url: `${base}/finance/years/${year}/events/${eventAId}/ledger`,
+      headers: auth(token),
+    });
+    expect(ledgerLinked.json().receiptCount).toBe(1);
+    const yearReceiptUpload = await app.inject({
+      method: 'POST',
+      url: `${base}/finance/years/${year}/receipts/uploads`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: { items: [{ mimeType: 'application/pdf', sizeBytes: 40 }] },
+    });
+    const yearReceiptId = yearReceiptUpload.json().items[0].id as string;
+    const yearRow = await prisma.gatheringReceiptAsset.findUniqueOrThrow({ where: { id: yearReceiptId } });
+    storage.put(yearRow.storageKey, pdf(40));
+    await app.inject({
+      method: 'POST',
+      url: `${base}/finance/years/${year}/receipts/${yearReceiptId}/complete`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: { sizeBytes: 40 },
+    });
+    await app.inject({
+      method: 'PATCH',
+      url: `${base}/receipts/${yearReceiptId}`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: { transactionId: txnAId },
+    });
+    const ledgerBoth = await app.inject({
+      method: 'GET',
+      url: `${base}/finance/years/${year}/events/${eventAId}/ledger`,
+      headers: auth(token),
+    });
+    expect(ledgerBoth.json().receiptCount).toBe(2);
+    await uploadEventReceipt(eventBId, 24);
+    const ledgerB = await app.inject({
+      method: 'GET',
+      url: `${base}/finance/years/${year}/events/${eventBId}/ledger`,
+      headers: auth(token),
+    });
+    expect(ledgerB.json().receiptCount).toBe(1);
+    expect(ledgerBoth.json().receiptCount).toBe(2);
   });
 
   it('P: presentYearTotals 잔액과 summarizeFinance 잔액 일치 (200케이스)', () => {

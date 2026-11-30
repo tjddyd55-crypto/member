@@ -6,6 +6,7 @@ import { gatheringAuthLimiter } from '../modules/gathering/rate-limit.js';
 import { loadHandoverFacts } from '../modules/gathering/handover/facts.js';
 import { MemoryObjectStorage } from '../modules/gathering/storage/memory.js';
 import { useObjectStorage } from '../modules/gathering/storage/r2.js';
+import { loadBillableUsage } from '../modules/gathering/storage/usage.js';
 
 let app: FastifyInstance;
 let storage: MemoryObjectStorage;
@@ -215,6 +216,64 @@ describe('찬조·협찬 API', () => {
     expect(listed.json().summary).toEqual({ count: 2, valuedCount: 1, valueWon: 300_000 });
     const factsAfter = await loadHandoverFacts(prisma, financeYear);
     expect(factsAfter.fingerprint).toEqual(factsBefore.fingerprint);
+  });
+
+  it('찬조 삭제 시 첨부 소프트삭제·다운로드 404·쿼터 제외', async () => {
+    const owner = await register('찬조고아회장');
+    const treasurer = await register('찬조고아재무');
+    const token = owner.tokens.accessToken;
+    const group = await createGroup(token, '찬조 고아');
+    const year = group.financeYear.year;
+    const base = `/api/gathering/groups/${group.id}`;
+    const paidAt = `${year}-07-15T03:00:00.000Z`;
+    await join(token, treasurer.tokens.accessToken, group.id);
+    await app.inject({
+      method: 'POST',
+      url: `${base}/officers`,
+      headers: auth(token),
+      payload: { userId: treasurer.user.id, role: 'TREASURER' },
+    });
+    const sponsorPath = `${base}/finance/years/${year}/sponsorships`;
+    const created = await app.inject({
+      method: 'POST',
+      url: sponsorPath,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: {
+        kind: 'CHANJO',
+        title: '첨부 찬조',
+        providerName: '가상 업체',
+        occurredAt: paidAt,
+      },
+    });
+    const sponsorshipId = created.json().id as string;
+    const reserved = await app.inject({
+      method: 'POST',
+      url: `${base}/sponsorships/${sponsorshipId}/attachments/uploads`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: { items: [{ mimeType: 'application/pdf', sizeBytes: 48 }] },
+    });
+    const attId = reserved.json().items[0].id as string;
+    const stored = await prisma.gatheringSponsorshipAttachment.findUniqueOrThrow({ where: { id: attId } });
+    storage.put(stored.storageKey, pdf(48));
+    await app.inject({
+      method: 'POST',
+      url: `${base}/sponsorships/${sponsorshipId}/attachments/${attId}/complete`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: { sizeBytes: 48 },
+    });
+    expect((await loadBillableUsage(prisma, group.id, new Date())).receiptBytes).toBe(48);
+    await app.inject({
+      method: 'DELETE',
+      url: `${base}/sponsorships/${sponsorshipId}`,
+      headers: auth(treasurer.tokens.accessToken),
+    });
+    const download = await app.inject({
+      method: 'GET',
+      url: `${base}/sponsorships/${sponsorshipId}/attachments/${attId}/download`,
+      headers: auth(token),
+    });
+    expect(download.statusCode).toBe(404);
+    expect((await loadBillableUsage(prisma, group.id, new Date())).receiptBytes).toBe(0);
   });
 
   it('S8·권한·첨부·격리·소프트삭제·감사로그', async () => {

@@ -11,6 +11,7 @@ import { writeGatheringAudit } from '../audit.js';
 import { GatheringAuditAction } from '../constants.js';
 import { assertGatheringWritable } from '../entitlement.js';
 import { lockGroup } from '../locks.js';
+import { currentObjectStorage } from '../storage/r2.js';
 import { lockGroupOpenYear, lockOpenYearById, lockOpenYearForInstant } from './years.js';
 
 export type SponsorshipInput = {
@@ -184,14 +185,36 @@ export async function updateSponsorship(
 export async function deleteSponsorship(userId: string, groupId: string, sponsorshipId: string) {
   const access = await requireGroupMember(userId, groupId);
   assertPermission(access, 'FINANCE_WRITE');
-  await prisma.$transaction(async (tx) => {
+  const storageKeys = await prisma.$transaction(async (tx) => {
     await lockGroup(tx, groupId);
     await assertGatheringWritable(tx, groupId);
     const current = await requireMutableSponsorship(tx, groupId, sponsorshipId);
     await lockOpenYearById(tx, groupId, current.financeYearId);
+    const attachments = await tx.gatheringSponsorshipAttachment.findMany({
+      where: {
+        sponsorshipId: current.id,
+        groupId,
+        deletedAt: null,
+        status: { in: ['PENDING', 'READY'] },
+      },
+    });
+    const removedAt = new Date();
+    for (const attachment of attachments) {
+      await tx.gatheringSponsorshipAttachment.update({
+        where: { id: attachment.id },
+        data: { status: 'DELETED', deletedAt: removedAt },
+      });
+      await writeGatheringAudit(tx, {
+        groupId,
+        actorUserId: access.userId,
+        action: GatheringAuditAction.SPONSORSHIP_ATTACHMENT_REMOVED,
+        targetType: 'GatheringSponsorshipAttachment',
+        targetId: attachment.id,
+      });
+    }
     await tx.gatheringSponsorship.update({
       where: { id: current.id },
-      data: { deletedAt: new Date(), deletedByUserId: userId },
+      data: { deletedAt: removedAt, deletedByUserId: userId },
     });
     await writeGatheringAudit(tx, {
       groupId,
@@ -200,7 +223,12 @@ export async function deleteSponsorship(userId: string, groupId: string, sponsor
       targetType: 'GatheringSponsorship',
       targetId: current.id,
     });
+    return attachments.map((row) => row.storageKey);
   });
+  const storage = currentObjectStorage();
+  for (const key of storageKeys) {
+    await storage.remove(key);
+  }
   return { ok: true as const };
 }
 

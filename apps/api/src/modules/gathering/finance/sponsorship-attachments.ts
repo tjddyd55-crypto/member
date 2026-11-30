@@ -89,6 +89,11 @@ export async function downloadSponsorshipAttachment(
   attachmentId: string,
 ) {
   await requireGroupMember(userId, groupId, 'read');
+  const sponsorship = await prisma.gatheringSponsorship.findFirst({
+    where: { id: sponsorshipId, groupId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!sponsorship) throw new AppError(404, 'SPONSORSHIP_NOT_FOUND', '찬조·협찬 기록을 찾을 수 없습니다.');
   const attachment = await prisma.gatheringSponsorshipAttachment.findFirst({
     where: {
       id: attachmentId,

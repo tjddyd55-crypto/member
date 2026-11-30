@@ -55,7 +55,7 @@ export async function eventYearLedger(userId: string, groupId: string, year: num
     select: { id: true, title: true, startsAt: true, place: true },
   });
   if (!event) throw new AppError(404, 'EVENT_NOT_FOUND', '행사를 찾을 수 없습니다.');
-  const [transactions, sponsorships, receiptsByEvent, receiptsByTxn] = await Promise.all([
+  const [transactions, sponsorships, receiptCount] = await Promise.all([
     prisma.gatheringFinanceTransaction.findMany({
       where: { financeYearId: financeYear.id, eventId },
       orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
@@ -65,14 +65,11 @@ export async function eventYearLedger(userId: string, groupId: string, year: num
       orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
     }),
     prisma.gatheringReceiptAsset.count({
-      where: { financeYearId: financeYear.id, eventId, deletedAt: null, status: 'READY' },
-    }),
-    prisma.gatheringReceiptAsset.count({
       where: {
         financeYearId: financeYear.id,
         deletedAt: null,
         status: 'READY',
-        transaction: { eventId },
+        OR: [{ eventId }, { transaction: { eventId } }],
       },
     }),
   ]);
@@ -94,7 +91,7 @@ export async function eventYearLedger(userId: string, groupId: string, year: num
     })),
     sponsorships: sponsorships.map(presentSponsorship),
     sponsorshipSummary: summarizeSponsorshipRows(sponsorships),
-    receiptCount: receiptsByEvent + receiptsByTxn,
+    receiptCount,
   };
 }
 

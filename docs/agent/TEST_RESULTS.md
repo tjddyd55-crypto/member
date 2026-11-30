@@ -168,3 +168,12 @@
 | 2026-11-30 | db:migrate:deploy | — | NOT_RUN | HA-07 신규 마이그레이션 없음 |
 | 2026-11-30 | migrate status | `npx prisma migrate status` | PASS | 로컬 55432, up to date |
 | 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## PR #77 Bugbot 수정 (HA-03~07)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 3건 회귀 | `npm run test -w @member/api -- gathering-ledger-present gathering-sponsorships gathering-home-summary` | PASS | 19개(기존 S1~S8·권한 + receiptCount·찬조 첨부 고아·recentEvent endsAt) |
+| 2026-11-30 | API typecheck | `npm run typecheck -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 | API lint | `npm run lint -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |

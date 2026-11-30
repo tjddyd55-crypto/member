@@ -218,7 +218,7 @@ describe('이용 기간과 정지의 조회·쓰기 경계', () => {
       where: { id: trial.id },
       data: { expiresAt: new Date(Date.now() - 1000) },
     });
-    await expectWrites(owner.tokens.accessToken, groupId, eventId, transactionId, year, successor.user.id, folderId, pendingId, folderAssetId, pendingReceiptId, token, guestId, 'ENTITLEMENT_REQUIRED');
+    await expectWrites(owner.tokens.accessToken, groupId, eventId, transactionId, year, successor.user.id, folderId, pendingId, folderAssetId, pendingReceiptId, readyReceiptId, token, guestId, 'ENTITLEMENT_REQUIRED');
     await expectReads(owner.tokens.accessToken, groupId, eventId, readyId, readyReceiptId);
     const expiredView = await app.inject({
       method: 'GET',
@@ -233,7 +233,7 @@ describe('이용 기간과 정지의 조회·쓰기 경계', () => {
       data: { expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), status: 'ACTIVE' },
     });
     await prisma.gatheringGroup.update({ where: { id: groupId }, data: { suspendedAt: new Date() } });
-    await expectWrites(owner.tokens.accessToken, groupId, eventId, transactionId, year, successor.user.id, folderId, pendingId, folderAssetId, pendingReceiptId, token, guestId, 'SUSPENDED');
+    await expectWrites(owner.tokens.accessToken, groupId, eventId, transactionId, year, successor.user.id, folderId, pendingId, folderAssetId, pendingReceiptId, readyReceiptId, token, guestId, 'SUSPENDED');
     await expectReads(owner.tokens.accessToken, groupId, eventId, readyId, readyReceiptId);
     const suspendedView = await app.inject({
       method: 'GET',
@@ -279,6 +279,7 @@ async function expectWrites(
   pendingId: string,
   folderAssetId: string,
   pendingReceiptId: string,
+  readyReceiptId: string,
   publicToken: string,
   guestId: string,
   code: string,
@@ -299,6 +300,7 @@ async function expectWrites(
     { method: 'POST', url: `/api/gathering/groups/${groupId}/folders/${folderId}/media/${folderAssetId}/resume` },
     { method: 'POST', url: `/api/gathering/groups/${groupId}/events/${eventId}/receipts/uploads`, payload: { items: [{ mimeType: 'application/pdf', sizeBytes: 12 }] } },
     { method: 'POST', url: `/api/gathering/groups/${groupId}/events/${eventId}/receipts/${pendingReceiptId}/complete`, payload: { sizeBytes: 28 } },
+    { method: 'PATCH', url: `/api/gathering/groups/${groupId}/receipts/${readyReceiptId}`, payload: { transactionId: null } },
   ];
   for (const call of calls) {
     const res = await app.inject({ method: call.method as 'POST', url: call.url, headers, payload: call.payload });

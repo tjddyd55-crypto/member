@@ -341,11 +341,41 @@ describe('통합 장부·표시용 합계 (HA-06)', () => {
       },
     });
     expect(ok.statusCode).toBe(200);
+    const carryOverId = ok.json().id as string;
     expect((await app.inject({
       method: 'GET',
       url: `${base}/finance?year=${year}`,
       headers: auth(token),
     })).json().balanceWon).toBe(500_000);
+    const patched = await app.inject({
+      method: 'PUT',
+      url: `${base}/transactions/${carryOverId}`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: {
+        direction: 'INCOME',
+        label: '라벨만 수정',
+        amountWon: 500_000,
+        paidAt,
+        year,
+      },
+    });
+    expect(patched.statusCode).toBe(200);
+    expect(patched.json().kind).toBe('CARRY_OVER');
+    const kindChange = await app.inject({
+      method: 'PUT',
+      url: `${base}/transactions/${carryOverId}`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: {
+        direction: 'INCOME',
+        label: '일반으로 바꾸기',
+        amountWon: 500_000,
+        paidAt,
+        year,
+        kind: 'GENERAL',
+      },
+    });
+    expect(kindChange.statusCode).toBe(400);
+    expect(kindChange.json().error.code).toBe('TRANSACTION_KIND_IMMUTABLE');
     const dup = await app.inject({
       method: 'POST',
       url: general,
@@ -756,7 +786,22 @@ describe('통합 장부·표시용 합계 (HA-06)', () => {
       expect(complete.statusCode).toBe(200);
       return receiptId;
     };
+    const txnB = await app.inject({
+      method: 'POST',
+      url: `${base}/events/${eventBId}/transactions`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: { direction: 'EXPENSE', label: 'B 지출', amountWon: 5_000, paidAt },
+    });
+    const txnBId = txnB.json().id as string;
     const linkedReceiptId = await uploadEventReceipt(eventAId, 32);
+    const mismatch = await app.inject({
+      method: 'PATCH',
+      url: `${base}/receipts/${linkedReceiptId}`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: { transactionId: txnBId },
+    });
+    expect(mismatch.statusCode).toBe(400);
+    expect(mismatch.json().error.code).toBe('RECEIPT_EVENT_MISMATCH');
     await app.inject({
       method: 'PATCH',
       url: `${base}/receipts/${linkedReceiptId}`,

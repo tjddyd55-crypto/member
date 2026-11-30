@@ -42,7 +42,11 @@
 | 2026-11-30 21:46 KST | PR #77 Bugbot 반영(Composer): 행사 장부 `receiptCount` OR 중복 제거, 찬조 삭제 시 첨부 소프트삭제·다운로드 404·쿼터 제외, `recentEvent`에 회계연도 `endsAt` 상한. 회귀 테스트 3건 추가 | `ledger.ts`, `sponsorships.ts`, `sponsorship-attachments.ts`, `home-summary.ts`, `TEST_RESULTS.md` |
 | 2026-11-30 21:51 KST | PR #77 merge commit으로 `release/gathering-ha`에 병합(`1f845e3`, head `c2bb249`). CI `verify` PASS(run 46421935993) | https://github.com/tjddyd55-crypto/member/pull/77 |
 | 2026-11-30 22:05~22:13 KST | PR #78 Bugbot 후속(Composer, PR #79): 거래 수정 시 `kind` 불변·`carryOverSourceYear` 유지, 영수증-거래 행사 일치(`RECEIPT_EVENT_MISMATCH`), 링크 `assertGatheringWritable` | `transactions.ts`, `receipts.ts`, `gathering-ledger-present.test.ts`, `gathering-entitlement-paths.test.ts`, `TEST_RESULTS.md` |
-| 2026-11-30 22:19 KST | PR #79 merge commit으로 `release/gathering-ha`에 병합(`aea0932`, head `4b9c35d`). CI `verify` PASS(run 46426358110). 다음 단계는 develop 동기화(#78) 후 HA-08 | https://github.com/tjddyd55-crypto/member/pull/79 |
+| 2026-11-30 22:19 KST | PR #79 merge commit으로 `release/gathering-ha`에 병합(`aea0932`, head `4b9c35d`). CI `verify` PASS(run 46426358110) | https://github.com/tjddyd55-crypto/member/pull/79 |
+| 2026-11-30 22:26 KST | develop 동기화 PR #78 merge commit `3861b27` | https://github.com/tjddyd55-crypto/member/pull/78 |
+| 2026-11-30 22:32 KST | HA-08 REVIEW: 모바일 회계 메인(Figma `5:2`). `FiscalYearTabs` 제거·`presentTotals` 요약·4탭·필터·통합 장부 행·지난 기록 라우트. UI 테스트·`ledger-view` 매핑. lint·typecheck PASS. preview 캡처 NOT_RUN(expo web 미연결) | `AccountingMainPane.tsx`, `ledger-view.ts`, `gathering-accounting-main-ui.test.ts`, `TEST_RESULTS.md` |
+| 2026-11-30 22:43 KST | PR #80 Bugbot 4건(Composer): 장부 빈 목록 재요청 제거·요청 세대 무시·거래 탭 수정·삭제 복구·`receiptMime` 공유 | `AccountingMainPane.tsx`, `receipt-mime.ts`, `gathering-accounting-main-ui.test.ts`, `TEST_RESULTS.md` |
+| 2026-11-30 22:48 KST | PR #80 merge commit으로 `release/gathering-ha`에 병합(`6b74379`, head `d57c08a`). CI `verify` PASS(run 46431412063). 다음 단계는 develop 동기화 후 HA-09 | https://github.com/tjddyd55-crypto/member/pull/80 |
 
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |

@@ -198,3 +198,22 @@
 | 2026-11-30 | 이 문서 PR CI | GitHub Actions `verify` | NOT_RUN (PR 후 기록) | |
 | 2026-11-30 | 실기기·실문자·실결제 | — | NOT_RUN | 이번 범위 밖, 무단 실행 금지 |
 | 2026-11-30 21:13 | t138u 반영(출석과 RSVP 분리) 문서 수정 | 문서만 | NOT_RUN | PR #76 후속 커밋 |
+
+## HA-08 모바일 회계 메인
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | lint·typecheck | `npm run lint && npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | API 419개(신규 `gathering-accounting-main-ui`, `gathering-fiscal-year-ui` 갱신) |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | shared·contracts·gathering-domain·api |
+| 2026-11-30 | preview 360/390/430 | `node /workspace/jci-codex/preview/run-ha08-preview.mjs` | NOT_RUN | expo web 캡처 미연결. DB 임시 스키마 migrate·DROP만 확인 |
+| 2026-11-30 | Figma PNG 대조 | — | NOT_RUN | preview 캡처 없음 |
+| 2026-11-30 22:34 KST | UI 소스 검사(독립 재실행) | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-fiscal-year-ui gathering-finance-amount-ui gathering-finance-date-ui gathering-ui-layout` | PASS | 47개. contracts·gathering-mobile typecheck PASS |
+
+## PR #80 Bugbot 수정 (HA-08 모바일 장부)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 4건 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-fiscal-year-ui gathering-finance-amount-ui` | PASS | 38개 |
+| 2026-11-30 | 모바일 타입 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0 |
+| 2026-11-30 22:46 KST | 원격 CI (PR #80, head `d57c08a`) | GitHub Actions `verify` | PASS | run 46431412063, 약 2분 10초. merge commit `6b74379` (22:48 KST) |

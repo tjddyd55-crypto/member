@@ -7,7 +7,9 @@ import type {
   GatheringAlbumItem,
   GatheringAlbumYear,
   GatheringEventView,
+  GatheringFinanceArchiveItem,
   GatheringFinanceSummary,
+  GatheringLedgerPage,
   GatheringReceiptView,
   GatheringTransactionView,
   GatheringGroupDetail,
@@ -550,6 +552,25 @@ export const api = {
   finance(groupId: string, year?: number) {
     const query = year ? `?year=${year}` : '';
     return request<GatheringFinanceSummary>(`/api/gathering/groups/${groupId}/finance${query}`);
+  },
+  financeArchive(groupId: string) {
+    return request<{ items: GatheringFinanceArchiveItem[] }>(
+      `/api/gathering/groups/${groupId}/finance/archive`,
+    );
+  },
+  financeLedger(
+    groupId: string,
+    year: number,
+    query?: { type?: 'all' | 'income' | 'expense' | 'sponsorship'; cursor?: string; limit?: number },
+  ) {
+    const params = new URLSearchParams();
+    if (query?.type && query.type !== 'all') params.set('type', query.type);
+    if (query?.cursor) params.set('cursor', query.cursor);
+    if (query?.limit) params.set('limit', String(query.limit));
+    const suffix = params.toString() ? `?${params}` : '';
+    return request<GatheringLedgerPage>(
+      `/api/gathering/groups/${groupId}/finance/years/${year}/ledger${suffix}`,
+    );
   },
   deleteEventMedia(groupId: string, eventId: string, assetIds: string[]) {
     return request<{ ok: boolean; deleted: number }>(

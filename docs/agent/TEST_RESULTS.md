@@ -104,3 +104,15 @@
 | 2026-11-29 | Dev 배포 | Railway development, develop `c12d4ae` | PASS | api `f7e9317f`·gathering-admin `c12750bb` SUCCESS, `Applying migration 20261129045855_local_owner_assignment` 로그, `/health` 200 |
 | 2026-11-29 | Dev 스모크(비인증·비멤버) | 가상 테스트 계정 curl | PASS | `/api/local/me` 200 state `SERVICE_NOT_ENABLED`, 가입 요청 403 `LOCAL_SERVICE_NOT_ENABLED`, 로컬 ping·관리 API 403 `LOCAL_NOT_MEMBER`, 비로그인 401, 신규 `/api/gathering-admin/jc-orgs/locals/:id/owner(-candidates)` 비로그인 401, 관리자 웹 200 |
 | 2026-11-29 | Dev 관리자 성공 경로 | 본사 활성화·최초 관리자 지정·승인/거절·YB/OB | BLOCKED (B-007) | Dev SUPER_ADMIN 자격증명 없음 |
+
+## JCI-6 — HA-03 도메인 표시용 합계
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | `@member/gathering-domain` ledger | `npm run test -w @member/gathering-domain` | PASS | 278개(ledger 209, S1·S2·S3·S5·S7·속성 P 200). `presentYearTotals`·`ledgerLines` |
+| 2026-11-30 | 워크스페이스 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | lint | `npm run lint` | PASS | api·mobile·gathering-mobile tsc |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | shared·contracts·domain·api·mobile·gathering-mobile·gathering-admin |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 278 + API 389 |
+| 2026-11-30 | db:migrate:deploy | — | NOT_RUN | HA-03 마이그레이션 없음 |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |

@@ -47,11 +47,17 @@ async function sumBytes(db: UsageDb, kind: 'media' | 'receipt' | 'document', gro
     deletedAt: null,
     OR: [{ status: 'READY' as const }, { status: 'PENDING' as const, createdAt: { gte: pendingSince } }],
   };
-  const aggregate =
-    kind === 'media'
-      ? await db.gatheringMediaAsset.aggregate({ where, _sum: { sizeBytes: true } })
-      : kind === 'receipt'
-        ? await db.gatheringReceiptAsset.aggregate({ where, _sum: { sizeBytes: true } })
-        : await db.gatheringDocument.aggregate({ where, _sum: { sizeBytes: true } });
-  return Number(aggregate._sum.sizeBytes ?? 0n);
+  if (kind === 'media') {
+    const aggregate = await db.gatheringMediaAsset.aggregate({ where, _sum: { sizeBytes: true } });
+    return Number(aggregate._sum.sizeBytes ?? 0n);
+  }
+  if (kind === 'document') {
+    const aggregate = await db.gatheringDocument.aggregate({ where, _sum: { sizeBytes: true } });
+    return Number(aggregate._sum.sizeBytes ?? 0n);
+  }
+  const [receipts, attachments] = await Promise.all([
+    db.gatheringReceiptAsset.aggregate({ where, _sum: { sizeBytes: true } }),
+    db.gatheringSponsorshipAttachment.aggregate({ where, _sum: { sizeBytes: true } }),
+  ]);
+  return Number(receipts._sum.sizeBytes ?? 0n) + Number(attachments._sum.sizeBytes ?? 0n);
 }

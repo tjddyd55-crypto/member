@@ -130,3 +130,16 @@
 | 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
 | 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
 | 2026-11-30 21:18 KST | 마이그레이션 타임스탬프 교정 | `20261130121321` → `20261204090000_gathering_sponsorship_carry_over` | PASS | 지시(20261203 이후). SQL 불변, 로컬 55432 `_prisma_migrations` 이름만 갱신. additive 테스트 2 PASS |
+
+## JCI-6 — HA-05 찬조·협찬 API
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | 찬조·협찬 API 회귀 | `npm run test -w @member/api -- gathering-sponsorships gathering-finance gathering-handover` | PASS | 40개(신규 2: S5·S8) |
+| 2026-11-30 | object-key | `npm run test -w @member/gathering-domain` | PASS | `buildGatheringSponsorshipKey` 포함 279개 |
+| 2026-11-30 | lint | `npm run lint` | PASS | 종료 코드 0 |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 279 + API 393 |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | db:migrate:deploy | `npm run db:migrate:deploy`, `npx prisma migrate status` | PASS | 로컬 55432, up to date(신규 마이그레이션 없음) |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildGatheringFinanceReceiptKey, buildGatheringObjectKey, buildMemberBookProfileKey, ObjectKeyError } from './object-key.js';
+import {
+  buildGatheringFinanceReceiptKey,
+  buildGatheringObjectKey,
+  buildGatheringSponsorshipKey,
+  buildMemberBookProfileKey,
+  ObjectKeyError,
+} from './object-key.js';
 
 describe('저장 키', () => {
   it('행사 사진·영상·영수증과 회원수첩 프로필 경로를 나눈다', () => {
@@ -64,5 +70,19 @@ describe('회계연도 영수증 저장 경로', () => {
   });
   it('경로 구분자가 들어간 회계연도 ID를 거부한다', () => {
     expect(() => buildGatheringFinanceReceiptKey({ ...parts, financeYearId: '../year' })).toThrow(ObjectKeyError);
+  });
+});
+
+describe('찬조·협찬 증빙 저장 경로', () => {
+  it('모임·연도·기록 ID로 경로를 만든다', () => {
+    expect(
+      buildGatheringSponsorshipKey({
+        prefixEnv: 'dev',
+        groupId: 'group-1',
+        financeYearId: 'year-2',
+        sponsorshipId: 'sp-3',
+        objectId: 'file-4',
+      }),
+    ).toBe('dev/gatherings/group-1/finance/year-2/sponsorships/sp-3/file-4');
   });
 });

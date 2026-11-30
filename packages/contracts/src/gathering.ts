@@ -322,6 +322,41 @@ export const gatheringReceiptUploadSchema = z.object({
   items: z.array(gatheringReceiptItemSchema).min(1).max(10),
 });
 
+export const gatheringSponsorshipKindSchema = z.enum(['CHANJO', 'HYEOPCHAN']);
+
+export const gatheringSponsorshipBodySchema = z
+  .object({
+    kind: gatheringSponsorshipKindSchema,
+    title: z.string().trim().min(1).max(80),
+    description: z.string().trim().max(500).nullable().optional(),
+    valueWon: z.number().int().min(0).nullable().optional(),
+    quantity: z.string().trim().max(40).nullable().optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+    occurredAt: z.string().datetime({ offset: true }),
+    eventId: z.string().min(1).nullable().optional(),
+    providerMembershipId: z.string().min(1).nullable().optional(),
+    providerName: z.string().trim().min(1).max(60).nullable().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.providerMembershipId && !value.providerName?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: '제공자는 회원 선택 또는 이름 입력 중 하나가 필요합니다.',
+        path: ['providerMembershipId'],
+      });
+    }
+  });
+
+export const gatheringSponsorshipQuerySchema = z.object({
+  eventId: z.string().min(1).optional(),
+  membershipId: z.string().min(1).optional(),
+  kind: gatheringSponsorshipKindSchema.optional(),
+});
+
+export const gatheringMemberSponsorshipQuerySchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+});
+
 export const gatheringFinanceQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),
 });

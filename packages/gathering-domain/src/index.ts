@@ -41,7 +41,14 @@ export type {
 } from './ledger.js';
 export { RECEIPT_MAX_BYTES, RECEIPT_MIME_TYPES, validateReceiptUpload } from './receipt-policy.js';
 export type { ReceiptValidation } from './receipt-policy.js';
-export { buildGatheringFinanceReceiptKey, buildGatheringFolderObjectKey, buildGatheringObjectKey, buildMemberBookProfileKey, ObjectKeyError } from './object-key.js';
+export {
+  buildGatheringFinanceReceiptKey,
+  buildGatheringFolderObjectKey,
+  buildGatheringObjectKey,
+  buildGatheringSponsorshipKey,
+  buildMemberBookProfileKey,
+  ObjectKeyError,
+} from './object-key.js';
 export type { GatheringObjectFolder } from './object-key.js';
 export {
   MEDIA_PAGE_LIMIT,

@@ -361,6 +361,7 @@ describe('통합 장부·표시용 합계 (HA-06)', () => {
     });
     expect(patched.statusCode).toBe(200);
     expect(patched.json().kind).toBe('CARRY_OVER');
+    expect(patched.json().carryOverSourceYear).toBe(year - 1);
     const kindChange = await app.inject({
       method: 'PUT',
       url: `${base}/transactions/${carryOverId}`,

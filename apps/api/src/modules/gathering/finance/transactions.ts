@@ -108,7 +108,11 @@ export async function updateTransaction(
     if (input.kind !== undefined && input.kind !== current.kind) {
       throw new AppError(400, 'TRANSACTION_KIND_IMMUTABLE', '거래 종류는 수정할 수 없습니다.');
     }
-    const parsed = parseTransaction({ ...input, kind: current.kind });
+    const carryOverSourceYear =
+      input.carryOverSourceYear !== undefined
+        ? input.carryOverSourceYear
+        : (current.carryOverSourceYear ?? undefined);
+    const parsed = parseTransaction({ ...input, kind: current.kind, carryOverSourceYear });
     let year = await lockOpenYearById(tx, groupId, current.financeYearId);
     if (parsed.paidAt.getTime() !== current.paidAt.getTime()) {
       year = await lockOpenYearForInstant(tx, groupId, parsed.paidAt);

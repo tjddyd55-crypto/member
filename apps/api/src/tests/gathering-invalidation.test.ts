@@ -37,6 +37,8 @@ describe('모임 데이터 무효화', () => {
     ['events/e/transactions', 'POST', 'finance'],
     ['finance/dues', 'POST', 'finance'],
     ['events/e/receipts/r/complete', 'POST', 'finance'],
+    ['receipts/r', 'PATCH', 'finance'],
+    ['receipts/r', 'DELETE', 'finance'],
   ] as const)('%s %s 성공 경로', (resource, method, kind) => {
     const before = dataVersion('paths', kind);
     invalidateMutation(`/api/gathering/groups/paths/${resource}`, method);

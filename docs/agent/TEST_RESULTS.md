@@ -248,3 +248,12 @@
 | 2026-12-01 | DB 통합 | `gathering-ledger-present`, `gathering-sponsorships`, `gathering-finance` | NOT_RUN | 클라우드 VM에 테스트 DB 없음 |
 | 2026-12-01 | preview 390 행사 장부 상세 | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
 | 2026-12-01 | Bugbot | 수동 판단 | NOT_RUN (t141u/D-21: Bugbot 수동 전용, 상위 에이전트가 회계 변경 위험도에 따라 최종 커밋에 1회만 판단) | 코드 변경만 |
+
+## PR #86 검토 후속 (executor, 2026-12-01)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 | 영수증 연결 후보 | 연도 전체 거래(행사 거래 포함). 행사 영수증이면 해당 행사만 (`receiptLinkCandidates`) | FIX | 서버는 연도 일반 영수증을 행사 거래에도 연결할 수 있음(eventId 불일치 400은 영수증에 eventId가 있을 때만) |
+| 2026-12-01 | 무효화 | `PATCH`/`DELETE /receipts/:id`도 finance 무효화 | FIX | `invalidation.ts`, `gathering-invalidation` 테스트 |
+| 2026-12-01 | Cursor Bugbot (PR #86) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: Bugbot 수동 전용. 서버·스키마·권한·결제 변경 없음. 회비 미납은 순수 함수(청구-납부, 0 바닥)와 단위 테스트로 검증. 실행기 코드 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
+| 2026-12-01 | PR #83 (HA-09) 리뷰 기록 | — | 실행기 리뷰만 | t141u 도입 전에 CI+로컬 테스트로 병합됨. 별도 Bugbot/`bugbot run` 없음 |

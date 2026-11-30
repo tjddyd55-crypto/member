@@ -31,7 +31,7 @@ import { prepareAsset, putPreparedFile } from '../media/prepare';
 import { useAppAlert } from '../../design/dialog';
 import { useToast } from '../../design/toast';
 import { formatAmountInput, formatWon, parseAmountInput } from './amount';
-import { dueOutstandingWon, formatEventCardMeta, sumDueOutstanding } from './event-ledger-view';
+import { dueOutstandingWon, formatEventCardMeta, receiptLinkCandidates, sumDueOutstanding } from './event-ledger-view';
 import { fiscalRange } from './fiscal-year';
 import { formatLedgerDate } from './ledger-view';
 import { AccountingLedgerRow } from './AccountingLedgerRow';
@@ -549,11 +549,7 @@ function ReceiptsTab({
             cursor,
             limit: 50,
           });
-          for (const item of ledger.items) {
-            if (item.entryType === 'TRANSACTION' && item.transaction && item.transaction.eventId == null) {
-              collected.push(item.transaction);
-            }
-          }
+          collected.push(...receiptLinkCandidates(ledger.items));
           if (!ledger.nextCursor) break;
           cursor = ledger.nextCursor;
         }
@@ -591,13 +587,7 @@ function ReceiptsTab({
           cursor,
           limit: 50,
         });
-        for (const item of ledger.items) {
-          if (item.entryType === 'TRANSACTION' && item.transaction) {
-            if (item.transaction.eventId == null) {
-              collected.push(item.transaction);
-            }
-          }
-        }
+          collected.push(...receiptLinkCandidates(ledger.items));
         if (!ledger.nextCursor) break;
         cursor = ledger.nextCursor;
       }

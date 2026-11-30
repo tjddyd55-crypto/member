@@ -48,3 +48,4 @@
 | 2026-11-30 23:59 KST | PR #82 Bugbot: `summaryEpoch`로 요약 재로드 시 장부 목록 동기화·첫 마운트 이중 fetch 방지·`reloadLedger` 제거. UI 테스트 15개 | `AccountingMainPane.tsx`, `gathering-accounting-main-ui.test.ts`, `TEST_RESULTS.md` |
 | 2026-12-01 00:40 KST | HA-09 REVIEW: 모바일 내역 추가(`finance/add`, `EntryFormScreen`). 수입·지출·찬조 세그먼트, 찬조 저장 후 증빙 업로드, 회계 메인 추가 버튼 라우팅. 수입·지출 저장 후 영수증 첨부는 회계 메인 영수증 탭 안내(범위 외). UI·폼 테스트 32 PASS, lint·typecheck·build PASS | `EntryFormScreen.tsx`, `sponsorship-form.ts`, `gathering-entry-form-ui.test.ts`, `TEST_RESULTS.md` |
 | 2026-12-01 01:00 KST | HA-10 REVIEW: 행사별 장부 상세·회비 미납·영수증 거래 연결·회원 찬조 이력. API 클라이언트 3종·계약 타입 export. 서버·Prisma 무변경. UI·view 테스트 58 PASS | `EventLedgerDetailPane.tsx`, `event-ledger-view.ts`, `AccountingMainPane.tsx`, `gathering-event-ledger-*.test.ts`, `TEST_RESULTS.md` |
+| 2026-12-01 00:58 KST | HA-10 검토: 영수증 연결 후보에 행사 거래 포함, `receipts/:id` PATCH/DELETE 무효화. PR #83은 t141u 이전이라 실행기 리뷰만 기록. Bugbot SKIPPED(t141u) |

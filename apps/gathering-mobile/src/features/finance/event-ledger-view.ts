@@ -1,5 +1,6 @@
 import type {
   GatheringDueView,
+  GatheringLedgerItem,
   GatheringSponsorshipView,
   GatheringTransactionView,
 } from '@member/contracts';
@@ -55,4 +56,16 @@ export function formatEventCardMeta(event: {
     parts.push(`영수증 ${event.receiptCount}장`);
   }
   return parts.length > 0 ? parts.join(' · ') : null;
+}
+export function receiptLinkCandidates(
+  items: readonly GatheringLedgerItem[],
+  receiptEventId?: string | null,
+): GatheringTransactionView[] {
+  const transactions = items.flatMap((item) =>
+    item.entryType === 'TRANSACTION' && item.transaction ? [item.transaction] : [],
+  );
+  if (receiptEventId) {
+    return transactions.filter((row) => row.eventId === receiptEventId);
+  }
+  return transactions;
 }

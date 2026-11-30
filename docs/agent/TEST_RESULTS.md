@@ -292,3 +292,12 @@
 | 2026-12-01 | 잔액 카드 | 연도 있고 `balanceWon===null` → "권한 없음"(탭 불가). 연도 없으면 카드 숨김. 0·음수는 금액 표시 | FIX | `balanceCardDisplay(balance, hasYear)` |
 | 2026-12-01 | Cursor Bugbot (PR #88) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 서버·스키마·권한 로직 변경 없음. 잔액 null은 기존 GET /home(FINANCE_READ) 응답을 표시만 함. 실행기 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
 | 2026-12-01 | CI 회귀 테스트 | HomePane 이전 후 `gathering-t48-ui`·`gathering-invalidation`이 옛 `index.tsx` 홈을 검사 | FIX | `gathering-t48-ui.test.ts`, `gathering-invalidation.test.ts`가 `HomePane.tsx`/`home-view.ts`를 본다 |
+
+## PR #90 검토 후속 (executor, 2026-12-01)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 01:49 KST | 홈·회계 UI + DB | 전체 `npm test` (포함 `gathering-ledger-present`·`gathering-sponsorships`·`gathering-finance`·`gathering-home-summary`) | PASS | 62 files / 474 tests, DB 127.0.0.1:55432 |
+| 2026-12-01 01:53 KST | 타입·린트·빌드 | `npm run build -w @member/contracts` 후 gathering-mobile typecheck / `npm run lint` / `npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | 읽기 전용·연도 전달 | `years/[year]`는 CLOSED만, `canWrite={false}`·`readOnly`·`yearOverride`. 장부/회비/영수증(첨부·연결)은 `writable`/`!closed`. 행사 장부는 `?year=` + `yearClosed`로 쓰기 차단. `finance/add`는 현재 연도만 쓰며 마감이면 등록 UI를 막음 | OK | 서버 409(마감)도 유지. 올해 행사 장부(year 없음)는 기존 동작 |
+| 2026-12-01 | Cursor Bugbot (PR #90) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 서버·스키마·권한·결제 변경 없음. 읽기 전용·연도 전달은 실행기 코드 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |

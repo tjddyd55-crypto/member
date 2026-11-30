@@ -88,7 +88,7 @@ export function HomePane({ group }: { group: GatheringGroupDetail }) {
   const yearOperating = homeYearOperatingLabel(home.year?.label);
   const statusChip = home.year ? homeYearStatusLabel(home.year.status) : null;
   const featured = featuredEventSection(home.nextEvent, home.recentEvent);
-  const balance = balanceCardDisplay(home.balanceWon);
+  const balance = balanceCardDisplay(home.balanceWon, Boolean(home.year));
   const tiles = quickActionTiles(group.id, home.quickActions);
   const president = presidentHeadline(home.officers);
   const officersSubtitle = officersBoardSubtitle(home.year?.label, home.officers.count);
@@ -158,8 +158,8 @@ export function HomePane({ group }: { group: GatheringGroupDetail }) {
           hint="올해 등록"
           onPress={() => openTab('photos')}
         />
-        {balance.mode === 'denied' ? (
-          <View style={[styles.statCard, styles.statNavy]}>
+        {balance.mode === 'hidden' ? null : balance.mode === 'denied' ? (
+          <View style={[styles.statCard, styles.statNavy]} accessibilityLabel="현재 잔액 권한 없음">
             <Text style={styles.statLabelLight}>현재 잔액</Text>
             <Text style={styles.statDenied}>권한 없음</Text>
           </View>

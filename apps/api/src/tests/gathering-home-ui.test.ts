@@ -41,3 +41,9 @@ describe('모바일 홈 화면 구조 (HA-11)', () => {
     expect(homePane).toContain('quickActionTiles');
   });
 });
+
+  it('회계 연도가 없을 때는 잔액 카드를 숨기고, 연도가 있는데 잔액이 null이면 권한 없음을 보여 준다', () => {
+    expect(homePane).toContain('Boolean(home.year)');
+    expect(homePane).toContain("mode === 'hidden'");
+    expect(homePane).toContain('권한 없음');
+  });

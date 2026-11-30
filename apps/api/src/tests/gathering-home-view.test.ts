@@ -12,9 +12,12 @@ describe('홈 표시 로직 (HA-11)', () => {
     expect(homeYearStatusLabel('CLOSED')).toBe('마감');
   });
 
-  it('balanceWon null이면 권한 없음, 0원은 금액으로 표시한다', () => {
+  it('balanceWon null이면 권한 없음, 0원·음수는 금액으로 표시한다', () => {
     expect(balanceCardDisplay(null)).toEqual({ mode: 'denied' });
+    expect(balanceCardDisplay(null, true)).toEqual({ mode: 'denied' });
+    expect(balanceCardDisplay(null, false)).toEqual({ mode: 'hidden' });
     expect(balanceCardDisplay(0)).toEqual({ mode: 'value', amountWon: 0 });
+    expect(balanceCardDisplay(-50000)).toEqual({ mode: 'value', amountWon: -50000 });
     expect(balanceCardDisplay(12000)).toEqual({ mode: 'value', amountWon: 12000 });
   });
 

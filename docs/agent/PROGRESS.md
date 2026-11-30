@@ -50,3 +50,4 @@
 | 2026-12-01 01:00 KST | HA-10 REVIEW: 행사별 장부 상세·회비 미납·영수증 거래 연결·회원 찬조 이력. API 클라이언트 3종·계약 타입 export. 서버·Prisma 무변경. UI·view 테스트 58 PASS | `EventLedgerDetailPane.tsx`, `event-ledger-view.ts`, `AccountingMainPane.tsx`, `gathering-event-ledger-*.test.ts`, `TEST_RESULTS.md` |
 | 2026-12-01 00:58 KST | HA-10 검토: 영수증 연결 후보에 행사 거래 포함, `receipts/:id` PATCH/DELETE 무효화. PR #83은 t141u 이전이라 실행기 리뷰만 기록. Bugbot SKIPPED(t141u) |
 | 2026-12-01 01:20 KST | HA-11 REVIEW: 모바일 홈 올해 중심(Figma `14:75`). `GET /home`·`home-view`·네이비 헤더·회장단·2×2 집계·다가오는/최근 행사·권한별 빠른 실행. 서버·스키마 무변경. UI·view 9 PASS, lint·typecheck·build PASS | `HomePane.tsx`, `home-view.ts`, `gathering-home-*.test.ts`, `TEST_RESULTS.md` |
+| 2026-12-01 01:17 KST | HA-11 검토: 잔액 카드는 연도 있을 때만 "권한 없음", 연도 없으면 숨김. 0원과 null 구분. Bugbot SKIPPED(t141u/D-21) |

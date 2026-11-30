@@ -34,8 +34,11 @@ export function homeYearOperatingLabel(yearLabel: string | null | undefined): st
   return `${yearLabel} 운영`;
 }
 
-export function balanceCardDisplay(balanceWon: number | null): BalanceCardDisplay {
-  if (balanceWon === null) return { mode: 'denied' };
+export function balanceCardDisplay(
+  balanceWon: number | null,
+  hasYear = true,
+): BalanceCardDisplay {
+  if (balanceWon === null) return hasYear ? { mode: 'denied' } : { mode: 'hidden' };
   return { mode: 'value', amountWon: balanceWon };
 }
 

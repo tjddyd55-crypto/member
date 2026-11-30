@@ -58,6 +58,10 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-01 01:00 KST | HA-10 REVIEW: 행사별 장부 상세·회비 미납·영수증 거래 연결·회원 찬조 이력. API 클라이언트 3종·계약 타입 export. 서버·Prisma 무변경 | `EventLedgerDetailPane.tsx`, `event-ledger-view.ts`, `AccountingMainPane.tsx` |
 | 2026-12-01 01:04 KST | HA-10 검토 수정(c756beb): 영수증 연결 후보에 행사 거래 포함, `receipts/:id` PATCH/DELETE finance 무효화. 회비 미납 가장자리 테스트 추가. PR #83은 t141u 이전 실행기 리뷰만. Bugbot SKIPPED(t141u/D-21) | `event-ledger-view.ts`, `invalidation.ts` |
 | 2026-12-01 01:08 KST | PR #86 merge commit으로 `release/gathering-ha`에 병합(`a0ef9b7`, head `c756beb`). 로컬 관련 112 PASS(DB 포함). CI verify PASS(run 46457844374, 2m36s) | https://github.com/tjddyd55-crypto/member/pull/86 |
+| 2026-12-01 01:20 KST | HA-11 REVIEW: 모바일 홈 올해 중심(Figma `14:75`). `GET /home`·`home-view`·네이비 헤더·회장단·2×2 집계·다가오는/최근 행사·권한별 빠른 실행. 서버·스키마 무변경. UI·view 9 PASS, lint·typecheck·build PASS | `HomePane.tsx`, `home-view.ts`, `gathering-home-*.test.ts`, `TEST_RESULTS.md` |
+| 2026-12-01 01:17 KST | HA-11 검토: 잔액 카드는 연도 있을 때만 "권한 없음", 연도 없으면 숨김. 0원과 null 구분. Bugbot SKIPPED(t141u/D-21) |
+| 2026-12-01 01:29 KST | HA-11 CI: t48·invalidation 소스 테스트를 HomePane으로 갱신 |
+| 2026-12-01 01:34 KST | PR #88 merge commit으로 `release/gathering-ha`에 병합(`f90c262`, head `6639f1e`). 로컬 전체 464 PASS(DB `gathering-home-summary` 포함). CI verify PASS(run 46462837071). Bugbot SKIPPED/NOT_RUN(t141u/D-21) | https://github.com/tjddyd55-crypto/member/pull/88 |
 
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |

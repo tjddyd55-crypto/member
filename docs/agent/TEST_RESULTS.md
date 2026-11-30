@@ -3,6 +3,23 @@
 형식: 날짜(KST) · 대상 · 명령/방법 · 결과(PASS/FAIL/NOT_RUN) · 증빙.
 실기기 QA는 실제 기기에서 확인한 경우만 PASS. 에뮬레이터·정적 검사는 별도 표기.
 
+## Bugbot 기록 규칙 (D-21)
+
+모든 PR은 아래 표에 Bugbot 결과를 한 줄로 남긴다. 값은 다음 중 하나다.
+
+- `RUN(once)` — 코드가 안정된 뒤 Bugbot을 1회 실행함(검토 커밋 SHA)
+- `SKIPPED(사유)` — 정책상 생략. 예: 단순 UI·문구·스타일만
+- `NOT_RUN` — 실행이 필요했거나 대기됐으나 최종 커밋에서 완료되지 않음(사유)
+
+GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 유지한다. Bugbot 생략이 CI 생략을 뜻하지 않는다.
+
+### 소급 기록
+
+| 날짜(KST) | PR | 최종 커밋 | Bugbot | 비고 |
+|---|---|---|---|---|
+| 2026-12-01 00:25 | [#82](https://github.com/tjddyd55-crypto/member/pull/82) | `c23e2ac` | NOT_RUN | 이전 커밋 `e5d0a94`에는 자동 Bugbot이 달렸으나, 최종 커밋 `c23e2ac`은 대기(queued) 후 CI(`verify` PASS, run 46445237755)만 확인하고 병합됨. 해당 SHA에는 Cursor Bugbot 체크가 없음 |
+| 2026-12-01 00:43 | [#83](https://github.com/tjddyd55-crypto/member/pull/83) | `b7f4877` | RUN(once) | 단순 UI·문구·스타일 PR이 아님. 찬조 폼 검증(`sponsorship-form.ts`), 클라이언트 회계 쓰기·첨부 업로드, finance 무효화가 포함되어 정책상 1회 검사가 필요하다. 서버 런타임·스키마는 변경 없음. Bugbot이 병합 커밋 `b7f4877`을 1회 검토함(체크 `Cursor Bugbot` conclusion `neutral`, 이슈 5건, Autofix OFF). 이 실행은 High effort였음. 이후 기본은 Low/Default |
+
 ## 기준선 (PHASE 0)
 | 날짜 | 대상 | 방법 | 결과 | 증빙 |
 |---|---|---|---|---|

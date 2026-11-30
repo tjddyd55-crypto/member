@@ -1,0 +1,114 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  LEDGER_FILTER_CHIPS,
+  duesEntryNotice,
+  filterLedgerLines,
+  presentLedgerRow,
+} from '../../../gathering-mobile/src/features/finance/ledger-view';
+import type { GatheringLedgerItem } from '@member/contracts';
+
+const mainSource = readFileSync(
+  new URL('../../../gathering-mobile/src/features/finance/AccountingMainPane.tsx', import.meta.url),
+  'utf8',
+);
+const pane = mainSource.slice(
+  mainSource.indexOf('export function GroupFinancePane'),
+  mainSource.indexOf('function SummaryHalf'),
+);
+
+describe('회계 메인 화면 구조 (HA-08)', () => {
+  it('연도 칩(FiscalYearTabs)을 사용하지 않는다', () => {
+    expect(pane).not.toContain('FiscalYearTabs');
+    expect(pane).not.toContain('<FiscalYearTabs');
+  });
+  it('상단에 회계 제목과 지난 기록 버튼을 둔다', () => {
+    expect(pane).toContain('회계');
+    expect(pane).toContain('지난 기록');
+    expect(pane).toContain('finance/archive');
+  });
+  it('presentTotals 기반 요약과 찬조 미반영 안내를 표시한다', () => {
+    expect(pane).toContain('presentTotals');
+    expect(pane).toContain('올해 누적 수입 · 이월금 포함');
+    expect(pane).toContain('찬조·협찬은 반영되지 않음');
+    expect(pane).not.toContain('기초잔액');
+  });
+  it('하단 추가 버튼 2개를 노출한다', () => {
+    expect(mainSource).toContain('+ 수입·지출 추가');
+    expect(mainSource).toContain('+ 찬조·협찬 추가');
+  });
+  it('전체 탭 필터 칩 4개 라벨을 쓴다', () => {
+    expect(LEDGER_FILTER_CHIPS.map((chip) => chip.label)).toEqual(['전체', '수입', '지출', '찬조·협찬']);
+    for (const chip of LEDGER_FILTER_CHIPS) {
+      expect(mainSource).toContain(chip.label);
+    }
+  });
+});
+
+describe('ledger-view 표시 매핑', () => {
+  const eventTitles = { e1: '행사 E1' };
+
+  it('찬조 줄은 금액 없음과 잔액 미반영 배지를 준다', () => {
+    const item: GatheringLedgerItem = {
+      id: 's1',
+      entryType: 'SPONSORSHIP',
+      affectsBalance: false,
+      direction: 'INCOME',
+      amountWon: 0,
+      occurredAt: '2026-06-01T00:00:00.000Z',
+      label: '물품 후원',
+      sponsorship: {
+        id: 's1',
+        kind: 'HYEOPCHAN',
+        title: '물품 후원',
+        description: null,
+        valueWon: null,
+        quantity: '2개',
+        note: null,
+        occurredAt: '2026-06-01T00:00:00.000Z',
+        eventId: 'e1',
+        providerMembershipId: null,
+        providerUserId: null,
+        providerName: '외부 업체 가',
+        createdAt: '2026-06-01T00:00:00.000Z',
+        updatedAt: '2026-06-01T00:00:00.000Z',
+      },
+    };
+    const row = presentLedgerRow(item, eventTitles);
+    expect(row.amountLabel).toBe('금액 없음');
+    expect(row.badges).toContain('잔액 미반영');
+    expect(row.kindLabel).toBe('협찬');
+    expect(row.sponsorshipRow).toBe(true);
+  });
+
+  it('이월 줄에 이월 배지를 붙인다', () => {
+    const item: GatheringLedgerItem = {
+      id: 'co',
+      entryType: 'CARRY_OVER_HANDOVER',
+      affectsBalance: true,
+      direction: 'INCOME',
+      amountWon: 300_000,
+      occurredAt: '2026-01-01T00:00:00.000Z',
+      label: '잔액 이월(인계)',
+    };
+    const row = presentLedgerRow(item, eventTitles);
+    expect(row.badges).toContain('이월');
+    expect(row.readOnly).toBe(true);
+  });
+
+  it('회비 항목명 안내 문구를 반환한다', () => {
+    expect(duesEntryNotice('연회비 납부')).toMatch(/회원 회비 탭/);
+    expect(duesEntryNotice('행사비')).toBeNull();
+  });
+
+  it('필터는 찬조 줄만 sponsorship에서 남긴다', () => {
+    const lines = [
+      { entryType: 'TRANSACTION' as const, affectsBalance: true, direction: 'INCOME' as const, amountWon: 1 },
+      { entryType: 'SPONSORSHIP' as const, affectsBalance: false, direction: 'INCOME' as const, amountWon: 0 },
+      { entryType: 'DEFICIT_CARRY_OVER' as const, affectsBalance: true, direction: 'EXPENSE' as const, amountWon: 1 },
+    ];
+    expect(filterLedgerLines(lines, 'sponsorship')).toHaveLength(1);
+    expect(filterLedgerLines(lines, 'income')).toHaveLength(1);
+    expect(filterLedgerLines(lines, 'expense')).toHaveLength(1);
+  });
+});

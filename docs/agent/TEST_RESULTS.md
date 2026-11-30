@@ -232,3 +232,24 @@
 |---|---|---|---|---|
 | 2026-11-30 | summaryEpoch 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui` | PASS | 15개 |
 | 2026-11-30 | 모바일 타입 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0 |
+
+## HA-09 모바일 내역 추가
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 | 찬조 폼 단위 | `npm run test -w @member/api -- gathering-sponsorship-form` | PASS | 11개 |
+| 2026-12-01 | 내역 추가 UI 소스 | `npm run test -w @member/api -- gathering-entry-form-ui` | PASS | 6개 |
+| 2026-12-01 | 회계 메인 UI 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui` | PASS | 15개 |
+| 2026-12-01 | 타입 검사 | `npm run typecheck -w @member/contracts && npm run typecheck -w @member/gathering-mobile` | PASS | 워크스페이스 패키지 빌드 선행 |
+| 2026-12-01 | lint·build | `npm run lint && npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | DB 통합(찬조 API) | `gathering-sponsorships.test.ts` | NOT_RUN | 클라우드 VM에 테스트 DB 없음 |
+| 2026-12-01 | preview 390 캡처 | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
+
+## PR #83 로컬 재확인 (box, 2026-12-01)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 00:40 KST | 폼·UI·메인 + 금융 UI + DB 찬조 API | `npm run test -w @member/api -- gathering-sponsorship-form gathering-entry-form-ui gathering-accounting-main-ui gathering-sponsorships gathering-ledger-present gathering-finance` | PASS | 8 files / 81 tests (포함 `gathering-sponsorships` 3, DB 127.0.0.1:55432) |
+| 2026-12-01 00:41 KST | 타입·린트 | `npm run typecheck && npm run lint` | PASS | 종료 코드 0 |
+| 2026-12-01 00:41 KST | 원격 CI (PR #83, head `b7f4877`) | GitHub Actions `verify` | PASS | run 46452757912 |
+| 2026-12-01 00:43 KST | Cursor Bugbot (PR #83) | 기존 자동 리뷰 | SKIPPED/NOT_RUN | t140u: Bugbot은 수동이며, 안정된 코드의 위험 변경(회계 계산/DB/권한/PII/인증/결제/문자)에만 1회. 이번 PR은 모바일 입력 UI(+클라이언트, 서버·스키마 변경 없음). CI+로컬 테스트+lint를 게이트로 병합 |

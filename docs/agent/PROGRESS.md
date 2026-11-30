@@ -50,6 +50,9 @@
 | 2026-11-30 22:57 KST | PR #81 Bugbot 2건(Composer): 장부 summary 식별자 변경 시 깜빡임 제거·영수증 성공 후 Notice 초기화 (PR #82) | `AccountingMainPane.tsx`, `gathering-accounting-main-ui.test.ts` |
 | 2026-11-30 23:59 KST | PR #82 Bugbot: `summaryEpoch`로 요약 재로드 시 장부 목록 동기화·첫 마운트 이중 fetch 방지 (Composer 2.5, Cursor cloud agent) | `AccountingMainPane.tsx`, `gathering-accounting-main-ui.test.ts` |
 | 2026-12-01 00:25 KST | PR #82 merge commit으로 `release/gathering-ha`에 병합(`ac2f8c2`, head `c23e2ac`). CI `verify` PASS(run 46445237755). UI 15·mobile typecheck 로컬 재확인 PASS | https://github.com/tjddyd55-crypto/member/pull/82 |
+| 2026-12-01 00:40 KST | HA-09 REVIEW: 모바일 내역 추가(`finance/add`, `EntryFormScreen`). 수입·지출·찬조 세그먼트, 찬조 증빙 업로드, API 클라이언트. 클라우드: 폼 11·UI 6·메인 15·typecheck/lint/build PASS, `gathering-sponsorships` NOT_RUN(VM DB 없음) | `EntryFormScreen.tsx`, `sponsorship-form.ts`, `gathering-entry-form-ui.test.ts` |
+| 2026-12-01 00:43 KST | PR #83 로컬 재확인: 폼/UI/메인 + DB `gathering-sponsorships`(3) 포함 관련 81 PASS, typecheck/lint PASS. CI verify PASS. Bugbot SKIPPED/NOT_RUN(t140u: 수동, 회계 UI 입력 화면이며 서버/스키마 변경 없음) | https://github.com/tjddyd55-crypto/member/pull/83 |
+| 2026-12-01 00:43 KST | PR #83 merge commit으로 `release/gathering-ha`에 병합(`552083a`, head `b7f4877`) | https://github.com/tjddyd55-crypto/member/pull/83 |
 
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |

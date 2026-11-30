@@ -47,7 +47,7 @@
 - Dev 관리자 성공 경로(본사 지정, 로컬 관리자 승인/거절, YB/OB)는 **BLOCKED**: Dev SUPER_ADMIN 자격증명이 박스에 없고 Dev DB는 외부 접근 불가(`railway ssh` 연결 종료). 필요 시 사용자에게 Dev 전용 SUPER_ADMIN 테스트 계정 제공 여부 확인.
 
 ## 별도 워크스트림 JCI-7 — GLOBAL INVITATION 연동 (2026-11-30 추가)
-- 지시: 사용자 t135u. 설계 `docs/gathering/20-invitation-integration-plan.md`, 작업 `TASK_QUEUE.md` INV-*, 결정 D-20 · INV-D1~INV-D10 · INV-OPEN-1~5.
+- 지시: 사용자 t135u·t138u. 설계 `docs/gathering/20-invitation-integration-plan.md`, 작업 `TASK_QUEUE.md` INV-*, 결정 D-20 · INV-D1~INV-D12 · INV-OPEN-1·4·5. t138u: 앱 출석과 초대장 RSVP는 별도 기록, 나란히 표시, 상호 동기화 금지.
 - 완료(문서): INV-A 분석, INV-B 설계. GI는 읽기만 했고 코드를 바꾸지 않았다. 열린 GI PR은 없었다(main `87717cbb64`).
 - 핵심 실측: JCI 템플릿 `ORGANIZATION_02_JCI` 구현됨. GI 게시는 유료($30/$10, 전체 무료 아님). RSVP API는 있고 웹훅·수신자 토큰은 없음. JCI 단체 문자 시스템은 없음.
 - **기능 코드 시작 금지(현재)**: 다음 IN_PROGRESS는 계속 JCI-6(HA-03, B-009 인증 후). INV-C 이후는 REL 다음. 모임 먼저, 로컬 초대장 UI는 INV-OPEN-4.

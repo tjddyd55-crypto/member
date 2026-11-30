@@ -114,3 +114,4 @@
 | 2026-11-30 21:07 | GI `main` `87717cbb64`, member `develop` `19396565` | GitHub 트리·주요 파일·스키마·라우트 읽기 | NOT_RUN (분석만) | `docs/gathering/20-invitation-integration-plan.md` |
 | 2026-11-30 | 이 문서 PR CI | GitHub Actions `verify` | NOT_RUN (PR 후 기록) | |
 | 2026-11-30 | 실기기·실문자·실결제 | — | NOT_RUN | 이번 범위 밖, 무단 실행 금지 |
+| 2026-11-30 21:13 | t138u 반영(출석과 RSVP 분리) 문서 수정 | 문서만 | NOT_RUN | PR #76 후속 커밋 |

@@ -39,3 +39,4 @@
 | 날짜(KST) | 항목 | 증빙 |
 |---|---|---|
 | 2026-11-30 21:07 | INV-A·INV-B: GI `main` `87717cbb64`와 member `develop` `19396565`를 읽고 분석·설계. JCI 템플릿(`ORGANIZATION_02_JCI`)은 구현됨. GI는 유료 게시 유지($30/$10). RSVP API는 있고 웹훅·수신자 토큰은 없음. JCI 문자 시스템은 없음(P6-07). 문서만 추가, 기능 코드 없음. GI 저장소 변경 없음 | `docs/gathering/20-invitation-integration-plan.md`, 이 문서 PR |
+| 2026-11-30 21:13 | t138u: 앱 출석과 초대장 RSVP는 별도 기록·나란히 표시(상호 동기화 금지). INV-OPEN-3→INV-D11, INV-OPEN-2→INV-D12(`maybe`는 초대장 집계만). INV-OPEN-1은 회장·총무 임시안 유지. 문서만 수정 | 이 문서 PR(#76) 후속 커밋 |

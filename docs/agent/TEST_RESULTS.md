@@ -177,3 +177,18 @@
 | 2026-11-30 | API typecheck | `npm run typecheck -w @member/api` | PASS | 종료 코드 0 |
 | 2026-11-30 | API lint | `npm run lint -w @member/api` | PASS | 종료 코드 0 |
 | 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## PR #78 Bugbot 수정 (develop 동기화)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 3건 회귀 | `npm run test -w @member/api -- gathering-ledger-present gathering-sponsorships gathering-home-summary gathering-finance gathering-entitlement-paths` | PASS | 55개(S4 kind PATCH·행사 영수증 mismatch·entitlement 링크 차단) |
+| 2026-11-30 | API typecheck | `npm run typecheck -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 | API lint | `npm run lint -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## PR #79 Bugbot 수정 (carryOverSourceYear 유지)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 1건 회귀 | `npm run test -w @member/api -- gathering-ledger-present` | PASS | 11개(S4 이월 라벨 PATCH 시 `carryOverSourceYear` 유지) |

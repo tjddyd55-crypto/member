@@ -104,3 +104,13 @@
 | 2026-11-29 | Dev 배포 | Railway development, develop `c12d4ae` | PASS | api `f7e9317f`·gathering-admin `c12750bb` SUCCESS, `Applying migration 20261129045855_local_owner_assignment` 로그, `/health` 200 |
 | 2026-11-29 | Dev 스모크(비인증·비멤버) | 가상 테스트 계정 curl | PASS | `/api/local/me` 200 state `SERVICE_NOT_ENABLED`, 가입 요청 403 `LOCAL_SERVICE_NOT_ENABLED`, 로컬 ping·관리 API 403 `LOCAL_NOT_MEMBER`, 비로그인 401, 신규 `/api/gathering-admin/jc-orgs/locals/:id/owner(-candidates)` 비로그인 401, 관리자 웹 200 |
 | 2026-11-29 | Dev 관리자 성공 경로 | 본사 활성화·최초 관리자 지정·승인/거절·YB/OB | BLOCKED (B-007) | Dev SUPER_ADMIN 자격증명 없음 |
+
+## JCI-7 PHASE A/B (문서, 2026-11-30)
+
+기능 코드 없음. 아래는 저장소 읽기 분석이며 앱/API 테스트를 실행하지 않았다. 14개 시나리오는 INV-F에서 자동/실기기를 구분해 기록한다.
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 21:07 | GI `main` `87717cbb64`, member `develop` `19396565` | GitHub 트리·주요 파일·스키마·라우트 읽기 | NOT_RUN (분석만) | `docs/gathering/20-invitation-integration-plan.md` |
+| 2026-11-30 | 이 문서 PR CI | GitHub Actions `verify` | NOT_RUN (PR 후 기록) | |
+| 2026-11-30 | 실기기·실문자·실결제 | — | NOT_RUN | 이번 범위 밖, 무단 실행 금지 |

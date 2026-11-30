@@ -106,6 +106,7 @@
 |---|---|---|
 | JCI-4 | vc17 AAB 빌드 → Play 업로드: **연기(D-16)** — HA 출시 단계(REL)에서 `release/gathering-ha` 승격 후 main 기준으로 빌드 | POSTPONED |
 | JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | IN_PROGRESS — 최우선(D-16, D-19) (HA-01·HA-02 DONE, `release/gathering-ha`=`1a63143`+#58 `48925ef`, 코드는 Composer) |
+| JCI-7 | GLOBAL INVITATION 연동 — 아래 「초대장 연동 (JCI-7)」 INV-A~INV-F, INV-GI | TODO (문서 INV-A·INV-B는 이 PR에서 DONE). 기능 코드는 HA/REL 이후. 모임 먼저, 로컬 화면은 JCI-5와 순서 플래그(INV-OPEN-4) |
 
 ## 홈·회계 개편 (JCI-6, 별도 워크스트림)
 기준: 사용자 지시문(2026-11-30) · 설계 `docs/gathering/19-home-accounting-plan.md` · 결정 `DECISIONS.md` HA-D1~HA-D12 · Figma `ZoATym2M1Kn3NwQjCFqj0n`(확정본 node `5:2` 회계 메인, `5:74` 내역 추가, `14:75` 홈, `14:145` 행사별 장부 상세, `14:211` 지난 기록 목록, `14:271` 지난 연도 장부 읽기 전용).
@@ -130,3 +131,18 @@
 | HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | TODO | 각 PR | |
 | HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | TODO | — | D-13 |
 | REL | 출시: `release/gathering-ha` → `main` 승격 PR(merge commit) · Production 배포/HA 추가형 마이그레이션 운영 DB 적용 · vc17 AAB · Play 업로드 — **각 단계 사용자 승인**, 운영 데이터 무변경, EAS Update(#58) **포함**, 출시 전 실기기 OTA 검증 | TODO | `release/gathering-ha` | 박스 `/workspace/jci-codex/prompts/release.md` |
+
+## 초대장 연동 (JCI-7, 별도 워크스트림)
+기준: 사용자 지시문 t135u (2026-11-30) · 설계 `docs/gathering/20-invitation-integration-plan.md` · 결정 D-20, INV-D1~INV-D10, INV-OPEN-1~5.
+기능 브랜치 `feat/invitation-<단계>` → PR → **`develop`**. `release/gathering-ha` 및 HA 구현 파일은 수정하지 않는다. GI(`tjddyd55-crypto/global-invitation`) 변경은 이 저장소가 아니라 GI 쪽 별도 브랜치/PR(INV-GI). 열린 GI PR/브랜치를 덮어쓰지 않는다. 운영 DB·Production·실제 문자·실제 결제는 사용자 승인 후. 코드 작성은 Cursor 기본 Composer(D-19).
+**순서(D-16, INV-D7, INV-OPEN-4)**: HA/REL이 먼저. 그다음 모임 초대장(INV-C·INV-D 링크·INV-E)을 1차 출시 패키지 밖에서 진행. 로컬 초대장 UI는 로컬 회원 목록이 준비된 뒤(JCI-5와 병행 가능하나, 로컬 수첩 전체가 끝날 때까지 초대장 전체를 멈추지 않음). 문자 실연동은 P6-07·D-OPEN-5/B-003 이후. 한 번에 하나만 IN_PROGRESS(현재는 JCI-6).
+
+| ID | 작업 | 상태 | 브랜치/PR | 비고 |
+|---|---|---|---|---|
+| INV-A | PHASE A: GI·JCI 최신 코드/브랜치 분석(템플릿, 제작·저장·링크, RSVP, 인증, 결제, 업로드, 행사 API, 권한, 문자, 용량, 화면) | DONE | 이 문서 PR | 코드 변경 없음. GI는 읽기만 |
+| INV-B | PHASE B: 연동 설계(서명 토큰 SSO, 프리필, 소유, 수신자 토큰, RSVP 멱등, 문자 어댑터, 용량 분리 집계, 웹뷰, 14개 테스트) | DONE | 이 문서 PR | `docs/gathering/20-invitation-integration-plan.md` |
+| INV-C | 앱·JCI API 연동: launch 토큰, 초대장 만들기/관리 화면, 웹뷰로 JCI 템플릿 직행, 행사 프리필, 결제 화면 차단 | TODO | `feat/invitation-app` | HA/REL 이후. INV-GI와 맞출 것 |
+| INV-D | 발송: 전체/선택 회원, 외부인, 링크 복사·OS 공유. 문자는 mock 어댑터·연동 대기 표시. 실발송은 P6-07 이후 | TODO | `feat/invitation-send` | 실문자·대량 발송 테스트 금지 |
+| INV-E | 참석 응답을 행사 현황에 멱등 동기화(웹훅 우선, 폴링 백업). 공개 링크는 신원 추정 금지 | TODO | `feat/invitation-rsvp` | |
+| INV-F | 지시문 14개 시나리오. 자동 테스트와 실기기를 분리 보고 | TODO | 각 PR | 시나리오 13은 실기기, 불가 시 BLOCKED |
+| INV-GI | GI 저장소: 파트너 SSO·무료 entitlement·템플릿 직행·수신자 토큰·RSVP 웹훅·용량 보고. 일반 이용자 결제 정책 유지 | TODO | GI 별도 브랜치/PR | 이번 member PR에서 GI 코드 변경 없음. 초대장 봇 작업과 충돌 없이 |

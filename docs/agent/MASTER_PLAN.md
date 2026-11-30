@@ -43,6 +43,11 @@ PDF는 개인정보 포함 과거 자료다. 저장소·로그·데모 데이터
 
 세부 작업은 `TASK_QUEUE.md`.
 
+## 3.1 별도 워크스트림 — 초대장 연동 (JCI-7)
+기존 GLOBAL INVITATION 서비스를 JCI KOREA 앱에 연결한다. 초대장을 새로 만들지 않고 JCI 전용 템플릿(`ORGANIZATION_02_JCI`)과 제작 흐름을 재사용한다.
+설계: `docs/gathering/20-invitation-integration-plan.md`. 작업: `TASK_QUEUE.md` INV-*. 결정: D-20, INV-D1~INV-D10.
+기능 코드는 홈·회계 출시(HA/REL, D-16) 이후에 시작하며, `release/gathering-ha`는 수정하지 않는다. GI 저장소 변경은 이후 별도 브랜치/PR. 운영 DB·실제 문자·실제 결제는 승인 후.
+
 ## 4. 운영 원칙 (요약)
 1. 기존 코드 재사용 우선. 기존 DB 구조를 확인하지 않고 중복 테이블을 만들지 않는다 (PHASE0_ANALYSIS §4).
 2. 작업 브랜치 → PR → `develop`. CI + 기존 Codex 자동 리뷰. 리뷰 요청 코멘트(`@codex review`) 금지, Bugbot 미사용.

@@ -1,0 +1,106 @@
+# TEST RESULTS
+
+형식: 날짜(KST) · 대상 · 명령/방법 · 결과(PASS/FAIL/NOT_RUN) · 증빙.
+실기기 QA는 실제 기기에서 확인한 경우만 PASS. 에뮬레이터·정적 검사는 별도 표기.
+
+## 기준선 (PHASE 0)
+| 날짜 | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-28 | develop `8ad67a7` 전체 CI | GitHub Actions `ci` | PASS | run 46123667219 |
+| 2026-11-28 | main `1a63143` 전체 CI | GitHub Actions `ci` | PASS | run 46126711548 |
+| 2026-11-29 | PR #60 docs/agent (`5411433`) | GitHub Actions `ci` | PASS | run 46161326258 (1m53s). Codex 자동 리뷰는 사용량 한도로 실행 실패(문서 전용이라 CI 기준 병합) |
+
+## PHASE 1 이후
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-29 | Prisma Client 생성 | `npx prisma generate --schema prisma/schema.prisma` | PASS | 종료 코드 0 |
+| 2026-11-29 | 워크스페이스 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-29 | API 타입 검사 | `npm run typecheck -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-29 | P1-01 로컬 접근 | `npm test -w @member/api -- src/tests/local-access.test.ts` | PASS | 로컬 Postgres, 12개 통과 |
+| 2026-11-29 | 전체 테스트 최초 실행 | `npm test` | FAIL | 모임 도메인 73개 통과. API 388개 통과, 회원수첩 가상 시드 누락으로 5개 파일에서 13개 실패 |
+| 2026-11-29 | 격리된 로컬 테스트 스키마 준비 | `npx prisma migrate deploy --schema prisma/schema.prisma`, `npm run db:seed` | PASS | 기존 마이그레이션과 가상 시드 적용. 테스트 후 임시 스키마 정리 |
+| 2026-11-29 | 전체 테스트 재실행 | `npm test` | PASS | 모임 도메인 73개, API 401개 통과. 로컬 접근 12개 및 회원수첩 회귀 4개 포함 |
+| 2026-11-29 | 원격 CI | PR에서 확인 | NOT_RUN | |
+| 2026-11-29 | 실기기 QA(로컬 기능) | — | NOT_RUN | UI 없음(API만) |
+
+## P1-02 로컬 서비스 활성화
+
+| 날짜 | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-29 | 로컬 스키마 변경 | `npx prisma migrate dev --create-only --name local_service_enabled`, `npx prisma migrate deploy` | PASS | Postgres 55432. 생성 SQL에서 기존 외래 키 차이를 걷어내고 `Local`의 두 컬럼 추가만 적용 |
+| 2026-11-29 | 마이그레이션 이전 로컬 행 | 적용 전에 가상 로컬을 만든 뒤 동일 행 조회 | PASS | `isActive=true`, `serviceEnabled=false`, `serviceEnabledAt=NULL`. 가상 로컬과 지구만 정리 |
+| 2026-11-29 | Prisma Client 생성 | `npx prisma generate --schema prisma/schema.prisma` | PASS | 종료 코드 0 |
+| 2026-11-29 | 워크스페이스 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-29 | API 타입 검사 | `npm run typecheck -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-29 | 관리자 웹 타입 검사 | `npm run typecheck -w @member/gathering-admin` | PASS | 종료 코드 0 |
+| 2026-11-29 | 전체 테스트 최초 실행 | `npm test` | FAIL | 모임 도메인 73개 및 API 402개 통과. 신규 감사로그 테스트의 필드명 단언 1건 실패 |
+| 2026-11-29 | 전체 테스트 재실행 | `npm test` | PASS | 모임 도메인 73개, API 403개 통과. JC 조직 11개, 로컬 접근 13개, 회원수첩 회귀 4개 포함 |
+| 2026-11-29 | 관리자 웹 브라우저 조작 | — | NOT_RUN | |
+| 2026-11-29 | 원격 CI | — | NOT_RUN | |
+
+## 실기기 QA
+| 기기 | 빌드 | 결과 |
+|---|---|---|
+| Galaxy S25 | 모임 앱 vc15 (2026-11-25) | 모임 기능 기존 QA만. 로컬 기능 NOT_RUN |
+| iPhone | — | BLOCKED (B-005) |
+
+## PHASE 1 — P1-03 / P1-04
+| 날짜 | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-29 | 신규 로컬 테스트 최초 실행 | `npm run test -w @member/api -- src/tests/local-join.test.ts` | FAIL | 단언 10개 통과. 종료 시 가상 계정의 복구 코드 외래 키로 정리 실패. 정리 코드를 수정하고 실패 실행의 가상 행만 삭제 |
+| 2026-11-29 | 워크스페이스 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-29 | 전체 타입 검사 | `npm run typecheck` | PASS | API 포함, 종료 코드 0 |
+| 2026-11-29 | 전체 테스트 | `npm test` | PASS | 로컬 Postgres 55432. 모임 도메인 73개, API 413개. 신규 로컬 가입 10개, 기존 로컬 접근 13개, 회원수첩 회귀 4개 포함 |
+| 2026-11-29 | 신규 로컬 테스트 재실행 | `npm run test -w @member/api -- src/tests/local-join.test.ts` | PASS | 10개 통과. 종료 후 가상 지구 잔여 행 0건 확인 |
+| 2026-11-29 | 원격 CI | — | NOT_RUN | |
+| 2026-11-29 | PR #64 Codex P2 반영(미승인 가입 요청이 계정 삭제를 막지 않음) | `npm test` + 신규 gathering-account 테스트 | PASS | API 414 + domain 73, typecheck/build PASS |
+
+## PHASE 1 — P1-05 / P1-06
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-29 | 로컬 추가형 마이그레이션 | `npx prisma migrate dev --create-only --name local_member_class`, SQL 검토, `npx prisma migrate deploy`, `npx prisma migrate status` | PASS | 기존 모임 외래 키 재작성 구문을 제거한 뒤 로컬 Postgres 55432에 `20261129040234_local_member_class` 적용 확인 |
+| 2026-11-29 | Prisma Client 생성 | `npm run db:generate` | PASS | 종료 코드 0 |
+| 2026-11-29 | 워크스페이스 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-29 | 전체 타입 검사 | `npm run typecheck` | PASS | API 포함, 종료 코드 0 |
+| 2026-11-29 | 로컬 승인·거절 및 분류 | `npm test -w @member/api -- src/tests/local-approval.test.ts` | PASS | 가상 데이터 사용, 5개 통과. 전체 테스트 후 가상 지구 잔여 0건 |
+| 2026-11-29 | 전체 테스트 | `npm test` | PASS | 로컬 Postgres 55432. 모임 도메인 73개, API 419개 통과. local-approval 5개, local-access 13개, local-join 10개, member-book-regression 4개 포함 |
+| 2026-11-29 | 원격 CI 및 실기기 QA | — | NOT_RUN | |
+| 2026-11-29 | PR #66 Codex P2 반영(시드가 분류 이력 먼저 삭제) | `npm run db:seed` (분류 이력 1행 삽입 후 재실행) | PASS | 이력 행 존재 상태에서 시드 성공, 이력 0행으로 정리 |
+
+## PHASE 1 — P1-07
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-29 | 기존 로컬 DB에서 마이그레이션 생성 시도 | `npm run db:migrate -- --create-only --name member_profile_link` | FAIL | 기존 모임 마이그레이션 체크섬 불일치. 기존 DB는 초기화하지 않음 |
+| 2026-11-29 | 별도 로컬 DB의 추가형 마이그레이션 | `npm run db:migrate -- --create-only --name member_profile_link`, SQL 검토, `npm run db:migrate:deploy`, `prisma migrate status` | PASS | 로컬 Postgres 55432. 생성된 SQL에서 기존 모임 외래 키 재작성 구문을 제거하고 최종 SQL 적용. 새 enum·테이블·인덱스·외래 키만 추가 |
+| 2026-11-29 | Prisma Client 생성 | `npm run db:generate` | PASS | 종료 코드 0 |
+| 2026-11-29 | 신규 프로필 연결 테스트 | `npm run test -w @member/api -- src/tests/local-profile-link.test.ts` | PASS | 가상 데이터로 4개 통과 |
+| 2026-11-29 | 전체 테스트 최초 실행 | `npm test` | FAIL | 시드가 없는 검증 DB에서 도메인 73개 통과, API 409개 통과 및 시드 의존 테스트 14개 실패 |
+| 2026-11-29 | 가상 시드 초기 적재 | `npm run db:seed` | PASS | 새 검증 DB에 가상 데이터만 초기 적재 |
+| 2026-11-29 | 워크스페이스 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-29 | 전체 타입 검사 | `npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-29 | 전체 테스트 재실행 | `npm test` | PASS | 로컬 Postgres 55432. 도메인 73개, API 423개. local-profile-link 4개, local-access 13개, local-join 10개, local-approval 5개, member-book-regression 4개 포함. P1-07 가상 지구와 연결 이력 잔여 0건 확인 |
+| 2026-11-29 | 원격 CI 및 실기기 QA | — | NOT_RUN | |
+
+## PHASE 1 — P1-08
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-29 | ADD-ONLY 확인 | `git diff origin/develop -- prisma/schema.prisma`, 마이그레이션 SQL 검토 | PASS | 신규 마이그레이션 1개. enum·테이블·인덱스 생성과 새 테이블 외래 키 2개 추가. 기존 테이블 변경 0건. `LocalMemberClassChange`와 `admin-members.ts`는 develop과 동일 |
+| 2026-11-29 | 로컬 DB 적용 | 이전 P1-08 변경 복구 후 `npx prisma migrate deploy` | PASS | Postgres 55432의 public에 적용하고 체크섬 일치 확인. `changedByUserId` NOT NULL 확인. 이전 `changedByAdminId` 컬럼 및 actor CHECK 제약 0개 |
+| 2026-11-29 | Prisma Client | `npm run db:generate` | PASS | 종료 코드 0 |
+| 2026-11-29 | 린트 | `npm run lint` | PASS | 3개 워크스페이스, 종료 코드 0 |
+| 2026-11-29 | 타입 검사 | `npm run typecheck` | PASS | 7개 워크스페이스, 종료 코드 0 |
+| 2026-11-29 | 전체 테스트 | `npm test` | PASS | 도메인 73개 + API 429개 = 502개. P1-08 6개 포함. 본사 지정의 분류 이력 0행, 지정 이력·감사로그 메타, 수동 전환 전 되돌리기 거부 및 전환 후 되돌리기 성공 확인. 테스트 임시 스키마 잔여 0개 |
+| 2026-11-29 | 관리자 웹 빌드 | `npm run build -w @member/gathering-admin` | PASS | 종료 코드 0. Vite 500 kB 초과 청크 경고 |
+| 2026-11-29 | Prisma 스키마 | `npx prisma validate` | PASS | 종료 코드 0. Prisma 설정 사용 중단 예정 경고 |
+| 2026-11-29 | P1-08 후보 이름 검색·페이지 | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build -w @member/gathering-admin` | PASS | 종료 코드 모두 0. 도메인 73개 + API 431개 = 504개. 51번째 후보 지정, 로컬 범위, 전화·이메일 비노출 및 엄격한 쿼리 검증 통과. 테스트 임시 스키마 제거 확인. Vite 500 kB 초과 청크 경고 |
+
+## PHASE 1 — P1-08 CI·Dev
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-29 | CI | GitHub Actions `verify` (PR #69) | PASS | run 46199893773, 46200344691 |
+| 2026-11-29 | Dev 배포 | Railway development, develop `c12d4ae` | PASS | api `f7e9317f`·gathering-admin `c12750bb` SUCCESS, `Applying migration 20261129045855_local_owner_assignment` 로그, `/health` 200 |
+| 2026-11-29 | Dev 스모크(비인증·비멤버) | 가상 테스트 계정 curl | PASS | `/api/local/me` 200 state `SERVICE_NOT_ENABLED`, 가입 요청 403 `LOCAL_SERVICE_NOT_ENABLED`, 로컬 ping·관리 API 403 `LOCAL_NOT_MEMBER`, 비로그인 401, 신규 `/api/gathering-admin/jc-orgs/locals/:id/owner(-candidates)` 비로그인 401, 관리자 웹 200 |
+| 2026-11-29 | Dev 관리자 성공 경로 | 본사 활성화·최초 관리자 지정·승인/거절·YB/OB | BLOCKED (B-007) | Dev SUPER_ADMIN 자격증명 없음 |

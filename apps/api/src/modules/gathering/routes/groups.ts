@@ -14,6 +14,7 @@ import {
 import { gatheringAuthLimiter } from '../rate-limit.js';
 import { createGroup, updateGroup } from '../group-write.js';
 import { getGroupDetail, listGroupMembers, listMyGroups } from '../group-read.js';
+import { gatheringHomeSummary } from '../home-summary.js';
 import { acceptGatheringInvite } from '../invite-accept.js';
 import {
   createGatheringInvite,
@@ -49,6 +50,11 @@ export const gatheringGroupRoutes: FastifyPluginAsync = async (app) => {
   app.get('/api/gathering/groups/:groupId', auth, async (request) => {
     const params = groupParams.parse(request.params);
     return getGroupDetail(requireGatheringUserId(request), params.groupId);
+  });
+
+  app.get('/api/gathering/groups/:groupId/home', auth, async (request) => {
+    const params = groupParams.parse(request.params);
+    return gatheringHomeSummary(requireGatheringUserId(request), params.groupId);
   });
 
   app.patch('/api/gathering/groups/:groupId', auth, async (request) => {

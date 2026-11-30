@@ -9,7 +9,7 @@
 - **모임 기능(JCI-6 홈·회계 개편) 먼저 → main → vc17 빌드 → Play 출시. 로컬·회원수첩(JCI-5 P1-09b/P1-09/P1-10 이후)은 출시 뒤 업데이트로.** 12/1 빌드는 연기.
 - 운영 데이터(운영 DB 행·R2 사진/영상·파일) 변경 절대 금지. Production·main·운영 DB 는 단계별 사용자 승인.
 - 기준 브랜치 `release/gathering-ha`(main `1a63143` + EAS Update #58 cherry-pick `48925ef` + develop `docs/` 만). 로컬 서버·관리자 코드와 로컬 마이그레이션 `20261129*` 는 포함하지 않음. HA PR → `release/gathering-ha` → 병합마다 `develop` 동기화 PR.
-- **즉시 재개(2026-11-30 20:53 KST, t134u)**: 12/3 Codex 한도 대기를 기다리지 않는다. 코드 작성은 Cursor 기본 Composer(D-19, 박스 `cursor-agent`). 순서: HA-03~07 → HA-08~10 → HA-11~12 → HA-13 → HA-14(Dev 확인) → REL(승격 PR·vc17 AAB·Play 업로드, 각 단계 사용자 go) → **JCI-7 모임 초대장 기능 코드(INV-C~E, INV-OPEN-4)** 와 JCI-5 재개(사용자 지시 시). JCI-7 분석·설계 문서는 2026-11-30에 develop으로 올라간다. 기능 코드는 HA/REL보다 앞당기지 않고 `release/gathering-ha`는 수정하지 않는다.
+- **즉시 재개(2026-11-30 20:53 KST, t134u)**: 12/3 Codex 한도 대기를 기다리지 않는다. 코드 작성은 Cursor Composer 2.5(`cursor-agent --model composer-2.5`, D-19). B-009 RESOLVED(2026-11-30 21:04 KST 인증, PR #75 develop 병합). HA-03~07 API는 PR #77로 `release/gathering-ha`에 병합됨(`1f845e3`, 2026-11-30 21:51 KST). 순서: **HA-08**~10 → HA-11~12 → HA-13 → HA-14(Dev 확인) → REL(승격 PR·vc17 AAB·Play 업로드, 각 단계 사용자 go) → **JCI-7 모임 초대장 기능 코드(INV-C~E, INV-OPEN-4)** 와 JCI-5 재개(사용자 지시 시). JCI-7 분석·설계 문서는 2026-11-30에 develop으로 올라갔다. 기능 코드는 HA/REL보다 앞당기지 않고 `release/gathering-ha`는 수정하지 않는다.
 - 확정: EAS Update(#58) 이번 출시 포함(t133u). 출시 전 실기기 OTA 검증. 남은 사용자 승인: HA-04 추가형 마이그레이션의 운영 DB 적용(출시 시점, SQL 첨부 보고), main 승격·Production·vc17 빌드·Play 업로드(각 단계 go).
 - 박스 프롬프트: `/workspace/jci-codex/prompts/{ha-03…ha-14,release}.md`. 코드는 `cursor-agent`(Composer). 고급·프리미엄 모델 기본 사용 금지. `p1-*` 는 보류 표시.
 
@@ -37,7 +37,9 @@
 ## 별도 워크스트림 JCI-6 — 모임 홈·회계 개편 (2026-11-30 추가)
 - 지시: 사용자 지시문(2026-11-30). 설계 `docs/gathering/19-home-accounting-plan.md`, 작업 `TASK_QUEUE.md` 「홈·회계 개편 (JCI-6)」 HA-01~HA-14, 결정 `DECISIONS.md` HA-D1~HA-D12.
 - 완료: HA-01(분석·설계 문서, docs PR `docs/home-accounting-plan`), HA-02(Figma 확정본: 회계 메인 node `5:2`, 내역 추가 찬조·협찬 node `5:74`). 코드 변경 없음.
-- **재개 순서(2026-11-30 변경, D-16)**: ① HA-03~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10(`feat/home-accounting-mobile-ledger`) → ③ HA-11~HA-12(`feat/home-accounting-home`) → ④ HA-13·HA-14 → ⑤ REL 출시 → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
+- **HA-03~07 DONE(2026-11-30, Composer 2.5)**: 표시용 합계·장부 줄, 찬조 스키마/API, 이월·통합 장부·지난 기록, 홈 요약 API. PR #77 Bugbot 3건 수정 후 CI verify PASS, merge commit `1f845e3`로 `release/gathering-ha`에 병합(head `c2bb249`).
+- **다음 작업: HA-08** — 모바일 회계 메인. `feat/home-accounting-mobile-ledger` (`release/gathering-ha`에 API 병합 완료).
+- **재개 순서(2026-11-30 변경, D-16)**: ① HA-03~HA-07 DONE(`feat/home-accounting-api` → PR #77 `release/gathering-ha`) → ② HA-08~HA-10(`feat/home-accounting-mobile-ledger`) → ③ HA-11~HA-12 → ④ HA-13·HA-14 → ⑤ REL → ⑥ JCI-7 모임 초대장 기능 코드 및 JCI-5 재개(사용자 지시 시). 한 번에 하나만 IN_PROGRESS.
 - 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
 - **프롬프트 준비 완료**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `ha-03`~`ha-14`·`release` 및 보류된 `p1-*` 가 있다(저장소 미포함). JCI-6는 `cursor-agent`(Composer, D-19)에 이 프롬프트를 입력해 순서대로 실행한다. 기준 브랜치 `release/gathering-ha`에는 #58이 이미 포함되어 있으며, 로컬 코드는 가져오지 않는다.
 - **Figma 확정 화면 2차(2026-11-30)**: 홈(올해 중심) `14:75`, 행사별 장부 상세 `14:145`, 지난 기록 목록 `14:211`, 지난 연도 장부 읽기 전용 `14:271`, 빠른 실행 컴포넌트 `15:153`. 원본 01~04와 1차 확정본 `5:2`·`5:74`는 보존. 예시 이름·금액은 가상.
@@ -47,8 +49,8 @@
 - Dev 관리자 성공 경로(본사 지정, 로컬 관리자 승인/거절, YB/OB)는 **BLOCKED**: Dev SUPER_ADMIN 자격증명이 박스에 없고 Dev DB는 외부 접근 불가(`railway ssh` 연결 종료). 필요 시 사용자에게 Dev 전용 SUPER_ADMIN 테스트 계정 제공 여부 확인.
 
 ## 별도 워크스트림 JCI-7 — GLOBAL INVITATION 연동 (2026-11-30 추가)
-- 지시: 사용자 t135u·t138u. 설계 `docs/gathering/20-invitation-integration-plan.md`, 작업 `TASK_QUEUE.md` INV-*, 결정 D-20 · INV-D1~INV-D12 · INV-OPEN-1·4·5. t138u: 앱 출석과 초대장 RSVP는 별도 기록, 나란히 표시, 상호 동기화 금지.
+- 지시: 사용자 t135u·t138u. 설계 `docs/gathering/20-invitation-integration-plan.md`, 작업 `TASK_QUEUE.md` INV-*, 결정 D-20 · INV-D1~INV-D12 · INV-OPEN-1·4·5. t138u: 앱 출석과 초대장 RSVP는 별도 기록, 나란히 표시, 상호 동기화 금지. 앱과 초대장은 따로 출시한다(외부 수신자).
 - 완료(문서): INV-A 분석, INV-B 설계. GI는 읽기만 했고 코드를 바꾸지 않았다. 열린 GI PR은 없었다(main `87717cbb64`).
 - 핵심 실측: JCI 템플릿 `ORGANIZATION_02_JCI` 구현됨. GI 게시는 유료($30/$10, 전체 무료 아님). RSVP API는 있고 웹훅·수신자 토큰은 없음. JCI 단체 문자 시스템은 없음.
-- **기능 코드 시작 금지(현재)**: 다음 IN_PROGRESS는 계속 JCI-6(HA-03, B-009 인증 후). INV-C 이후는 REL 다음. 모임 먼저, 로컬 초대장 UI는 INV-OPEN-4.
+- **기능 코드 시작 금지(현재)**: 다음 IN_PROGRESS는 JCI-6 HA-08(API PR #77 병합 후). INV-C 이후는 REL 다음. 모임 먼저, 로컬 초대장 UI는 INV-OPEN-4.
 - GI 작업 시 초대장 전담 봇/열린 브랜치를 확인하고 별도 PR로만 진행. 실문자·실결제·운영 DB 변경 금지.

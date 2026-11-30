@@ -238,6 +238,11 @@ model User {
   gatheringPushTokens            GatheringPushToken[]
   gatheringNotifications         GatheringNotification[]
   gatheringAuditLogs             GatheringAuditLog[]             @relation("GatheringAuditActor")
+  gatheringSponsorshipsCreated   GatheringSponsorship[]          @relation("GatheringSponsorshipCreator")
+  gatheringSponsorshipsUpdated   GatheringSponsorship[]          @relation("GatheringSponsorshipUpdater")
+  gatheringSponsorshipsDeleted   GatheringSponsorship[]          @relation("GatheringSponsorshipDeleter")
+  gatheringSponsorshipsProvided  GatheringSponsorship[]          @relation("GatheringSponsorshipProviderUser")
+  gatheringSponsorshipAttachmentsUploaded GatheringSponsorshipAttachment[] @relation("GatheringSponsorshipAttachmentUploader")
 }
 
 model LocalMembership {
@@ -737,6 +742,16 @@ enum GatheringEntryDirection {
   EXPENSE
 }
 
+enum GatheringSponsorshipKind {
+  CHANJO
+  HYEOPCHAN
+}
+
+enum GatheringTransactionKind {
+  GENERAL
+  CARRY_OVER
+}
+
 enum GatheringDueStatus {
   UNPAID
   PARTIAL
@@ -859,6 +874,8 @@ model GatheringGroup {
   transactions       GatheringFinanceTransaction[]
   dues               GatheringMemberDue[]
   receipts           GatheringReceiptAsset[]
+  sponsorships       GatheringSponsorship[]
+  sponsorshipAttachments GatheringSponsorshipAttachment[]
   closeSnapshots     GatheringFinanceCloseSnapshot[]
   handovers          GatheringHandover[]
   subscriptions      GatheringSubscription[]
@@ -907,6 +924,8 @@ model GatheringMembership {
   executiveTerms GatheringExecutiveTerm[]
   dues           GatheringMemberDue[]
   roles          GatheringRoleAssignment[]
+  sponsorshipsProvided GatheringSponsorship[] @relation("GatheringSponsorshipProvider")
+  transactionsRelated  GatheringFinanceTransaction[] @relation("GatheringTransactionRelatedMember")
 
   manualLocal Local? @relation(fields: [manualLocalId], references: [id], onDelete: Restrict)
 
@@ -1002,6 +1021,7 @@ model GatheringEvent {
   uploadLinks  GatheringUploadLink[]
   transactions GatheringFinanceTransaction[]
   receipts     GatheringReceiptAsset[]
+  sponsorships GatheringSponsorship[]
 
   documents GatheringDocument[]
 
@@ -1151,6 +1171,8 @@ model GatheringFinanceYear {
   transactions GatheringFinanceTransaction[]
   dues         GatheringMemberDue[]
   receipts     GatheringReceiptAsset[]
+  sponsorships GatheringSponsorship[]
+  sponsorshipAttachments GatheringSponsorshipAttachment[]
   snapshot     GatheringFinanceCloseSnapshot?
   handovers    GatheringHandover[]
 
@@ -1179,24 +1201,96 @@ model GatheringFinanceTransaction {
   eventId       String?
   financeYearId String
   direction     GatheringEntryDirection
+  kind          GatheringTransactionKind @default(GENERAL)
   label         String
   amountWon     Int
   paidAt        DateTime
   note          String?
   adjustment    Boolean                 @default(false)
+  carryOverSourceYear   Int?
+  carryOverHandoverId   String?
+  relatedMembershipId   String?
+  counterpartyName      String?
   createdByUserId String
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
 
-  group       GatheringGroup      @relation(fields: [groupId], references: [id])
+  group       GatheringGroup       @relation(fields: [groupId], references: [id])
   event       GatheringEvent?      @relation(fields: [eventId], references: [id], onDelete: Restrict)
   financeYear GatheringFinanceYear @relation(fields: [financeYearId], references: [id])
-  createdBy   User                @relation("GatheringTransactionCreator", fields: [createdByUserId], references: [id])
+  createdBy   User                 @relation("GatheringTransactionCreator", fields: [createdByUserId], references: [id])
+  carryOverHandover GatheringHandover? @relation(fields: [carryOverHandoverId], references: [id], onDelete: SetNull)
+  relatedMembership GatheringMembership? @relation("GatheringTransactionRelatedMember", fields: [relatedMembershipId], references: [id], onDelete: SetNull)
+  receiptLinks GatheringReceiptAsset[] @relation("GatheringReceiptTransaction")
 
   @@index([groupId, paidAt])
   @@index([eventId])
   @@index([financeYearId])
+  @@index([relatedMembershipId])
   @@map("gathering_finance_transactions")
+}
+
+model GatheringSponsorship {
+  id                   String                   @id @default(cuid())
+  groupId              String
+  financeYearId        String
+  eventId              String?
+  kind                 GatheringSponsorshipKind
+  providerMembershipId String?
+  providerUserId       String?
+  providerName         String
+  title                String
+  description          String?
+  valueWon             Int?
+  quantity             String?
+  note                 String?
+  occurredAt           DateTime
+  createdByUserId      String
+  updatedByUserId      String?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  deletedAt            DateTime?
+  deletedByUserId      String?
+
+  group              GatheringGroup               @relation(fields: [groupId], references: [id])
+  financeYear        GatheringFinanceYear         @relation(fields: [financeYearId], references: [id])
+  event              GatheringEvent?              @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  providerMembership GatheringMembership?         @relation("GatheringSponsorshipProvider", fields: [providerMembershipId], references: [id], onDelete: SetNull)
+  providerUser       User?                        @relation("GatheringSponsorshipProviderUser", fields: [providerUserId], references: [id], onDelete: SetNull)
+  createdBy          User                         @relation("GatheringSponsorshipCreator", fields: [createdByUserId], references: [id])
+  updatedBy          User?                        @relation("GatheringSponsorshipUpdater", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  deletedBy          User?                        @relation("GatheringSponsorshipDeleter", fields: [deletedByUserId], references: [id], onDelete: SetNull)
+  attachments        GatheringSponsorshipAttachment[]
+
+  @@index([groupId, financeYearId, deletedAt])
+  @@index([eventId])
+  @@index([providerMembershipId])
+  @@map("gathering_sponsorships")
+}
+
+model GatheringSponsorshipAttachment {
+  id               String                @id @default(cuid())
+  groupId          String
+  sponsorshipId    String
+  financeYearId    String
+  storageKey       String                @unique
+  originalName     String?
+  mimeType         String
+  sizeBytes        BigInt
+  checksum         String?
+  status           GatheringObjectStatus @default(PENDING)
+  uploadedByUserId String
+  createdAt        DateTime              @default(now())
+  deletedAt        DateTime?
+
+  group       GatheringGroup       @relation(fields: [groupId], references: [id])
+  sponsorship GatheringSponsorship @relation(fields: [sponsorshipId], references: [id], onDelete: Restrict)
+  financeYear GatheringFinanceYear @relation(fields: [financeYearId], references: [id])
+  uploader    User                 @relation("GatheringSponsorshipAttachmentUploader", fields: [uploadedByUserId], references: [id])
+
+  @@index([sponsorshipId])
+  @@index([groupId, financeYearId])
+  @@map("gathering_sponsorship_attachments")
 }
 
 model GatheringMemberDue {
@@ -1227,6 +1321,7 @@ model GatheringReceiptAsset {
   groupId         String
   eventId         String?
   financeYearId   String
+  transactionId   String?
   storageKey      String                @unique
   originalName    String?
   mimeType        String
@@ -1242,10 +1337,12 @@ model GatheringReceiptAsset {
   group       GatheringGroup       @relation(fields: [groupId], references: [id])
   event       GatheringEvent?       @relation(fields: [eventId], references: [id], onDelete: Restrict)
   financeYear GatheringFinanceYear @relation(fields: [financeYearId], references: [id])
+  transaction GatheringFinanceTransaction? @relation("GatheringReceiptTransaction", fields: [transactionId], references: [id], onDelete: SetNull)
   uploader    User                 @relation("GatheringReceiptUploader", fields: [uploadedByUserId], references: [id])
 
   @@index([groupId, eventId])
   @@index([financeYearId])
+  @@index([transactionId])
   @@map("gathering_receipt_assets")
 }
 
@@ -1282,6 +1379,7 @@ model GatheringHandover {
 
   group       GatheringGroup       @relation(fields: [groupId], references: [id])
   financeYear GatheringFinanceYear @relation(fields: [financeYearId], references: [id])
+  carryOverTransactions GatheringFinanceTransaction[]
   fromUser    User                 @relation("GatheringHandoverFrom", fields: [fromUserId], references: [id])
   toUser      User                 @relation("GatheringHandoverTo", fields: [toUserId], references: [id])
 

@@ -39,6 +39,7 @@ export function invalidateMutation(path: string, method: string) {
     /^finance\/years\/[^/]+\/sponsorships$/.test(resource) ||
     /^sponsorships\//.test(resource) ||
     /^events\/[^/]+\/transactions$/.test(resource) ||
+    /^receipts\/[^/]+$/.test(resource) ||
     /receipts\/[^/]+\/complete$/.test(resource)
   )
     invalidate(groupId, 'finance');

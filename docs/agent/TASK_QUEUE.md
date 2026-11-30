@@ -125,7 +125,7 @@
 | HA-07 | API 홈 요약 `GET /home`(운영 연도·상태·회장단·회원/행사/사진 수·잔액·다음/최근 행사) + 테스트 | DONE | `feat/home-accounting-api` → PR #77 `1f845e3`, 후속 PR #79 `aea0932` | `home-summary.ts`, Composer 2026-11-30. Bugbot 후속(kind·영수증 링크·원천연도)은 PR #79 |
 | HA-08 | 모바일 회계 메인 개편: 연도 칩 제거, 3개 요약, 4개 탭, 필터 칩(찬조·협찬 포함), 통합 목록, 추가 버튼 2개, 회비 중복 안내 | DONE | `feat/home-accounting-mobile-ledger` → PR #80 `6b74379` | `AccountingMainPane`, `ledger-view`, `receipt-mime`, UI 테스트. Composer 2.5. Bugbot 4건 반영 |
 | HA-09 | 모바일 내역 추가 화면(수입/지출/찬조·협찬 세그먼트, 찬조 금액·수량 선택, 회원 선택/직접 입력, 사진·증빙) | DONE | `feat/home-accounting-entry-form` → PR #83 `552083a` | `EntryFormScreen`, `sponsorship-form.ts`, Composer 2.5 |
-| HA-10 | 모바일 행사별 장부·회원 회비(미납 금액)·영수증 탭·회원별 찬조 이력 | TODO | `feat/home-accounting-mobile-ledger` | 기존 영수증 저장·연결 유지 |
+| HA-10 | 모바일 행사별 장부·회원 회비(미납 금액)·영수증 탭·회원별 찬조 이력 | DONE | `feat/home-accounting-event-ledger` → PR #86 `a0ef9b7` | 행사 거래 연결 후보·receipts/:id 무효화 포함. Composer 2.5 + executor 검토 |
 | HA-11 | 모바일 홈 개편(올해 중심 대시보드, "회장단", 권한별 빠른 실행) | TODO | `feat/home-accounting-home` | |
 | HA-12 | 지난 기록 화면(홈·회계에서 진입, 연도 목록·인계 완료 배지, 읽기 전용 장부) | TODO | `feat/home-accounting-home` | 기록 없는 연도 미생성 |
 | HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | TODO | 각 PR | |

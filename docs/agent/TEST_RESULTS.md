@@ -270,3 +270,28 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 00:41 KST | 타입·린트 | `npm run typecheck && npm run lint` | PASS | 종료 코드 0 |
 | 2026-12-01 00:41 KST | 원격 CI (PR #83, head `b7f4877`) | GitHub Actions `verify` | PASS | run 46452757912 |
 | 2026-12-01 00:43 KST | Cursor Bugbot (PR #83) | 기존 자동 리뷰 | SKIPPED/NOT_RUN | t140u: Bugbot은 수동이며, 안정된 코드의 위험 변경(회계 계산/DB/권한/PII/인증/결제/문자)에만 1회. 이번 PR은 모바일 입력 UI(+클라이언트, 서버·스키마 변경 없음). CI+로컬 테스트+lint를 게이트로 병합 |
+
+## HA-10 모바일 행사별 장부·회비·영수증·찬조 이력
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 | 행사 장부 표시·회비 미납 | `npm run test -w @member/api -- gathering-event-ledger-view` | PASS | 3개 |
+| 2026-12-01 | HA-10 UI 소스 검사 | `npm run test -w @member/api -- gathering-event-ledger-ui` | PASS | 4개 |
+| 2026-12-01 | 회계 메인·내역 추가·찬조·금액·날짜 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-entry-form-ui gathering-sponsorship-form gathering-finance-amount-ui gathering-finance-date-ui` | PASS | 51개 |
+| 2026-12-01 | 타입 검사 | `npm run typecheck -w @member/contracts && npm run typecheck -w @member/gathering-mobile` | PASS | 패키지 빌드 선행 |
+| 2026-12-01 | lint·build | `npm run lint && npm run build` | PASS | 종료 코드 0 |
+| 2026-12-01 | DB 통합 | `gathering-ledger-present`, `gathering-sponsorships`, `gathering-finance` | NOT_RUN | 클라우드 VM에 테스트 DB 없음 |
+| 2026-12-01 | preview 390 행사 장부 상세 | expo web | NOT_RUN | 클라우드 VM에서 expo web 미실행 |
+| 2026-12-01 | Bugbot | 수동 판단 | NOT_RUN (t141u/D-21: Bugbot 수동 전용, 상위 에이전트가 회계 변경 위험도에 따라 최종 커밋에 1회만 판단) | 코드 변경만 |
+
+## PR #86 검토 후속 (executor, 2026-12-01)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 | 영수증 연결 후보 | 연도 전체 거래(행사 거래 포함). 행사 영수증이면 해당 행사만 (`receiptLinkCandidates`) | FIX | 서버는 연도 일반 영수증을 행사 거래에도 연결할 수 있음(eventId 불일치 400은 영수증에 eventId가 있을 때만) |
+| 2026-12-01 | 무효화 | `PATCH`/`DELETE /receipts/:id`도 finance 무효화 | FIX | `invalidation.ts`, `gathering-invalidation` 테스트 |
+| 2026-12-01 | Cursor Bugbot (PR #86) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: Bugbot 수동 전용. 서버·스키마·권한·결제 변경 없음. 회비 미납은 순수 함수(청구-납부, 0 바닥)와 단위 테스트로 검증. 실행기 코드 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
+| 2026-12-01 | PR #83 (HA-09) 리뷰 기록 | — | 실행기 리뷰만 | t141u 도입 전에 CI+로컬 테스트로 병합됨. 별도 Bugbot/`bugbot run` 없음 |
+| 2026-12-01 01:03 KST | 로컬 재확인(검토 수정 후) | `gathering-event-ledger-view/ui`·invalidation·회계 UI 회귀 + `gathering-sponsorships`·`gathering-ledger-present`·`gathering-finance` | PASS | 11 files / 112 tests, DB 127.0.0.1:55432 |
+| 2026-12-01 01:04 KST | 타입·린트·빌드 | `npm run build` 후 `typecheck`/`lint` (`@member/gathering-mobile`) | PASS | 루트 typecheck는 contracts dist 미생성 시 실패할 수 있음. build 선행 후 PASS |
+| 2026-12-01 01:08 KST | 원격 CI (PR #86, head `c756beb`) | GitHub Actions `verify` | PASS | run 46457844374, 약 2분 36초. merge commit `a0ef9b7` |

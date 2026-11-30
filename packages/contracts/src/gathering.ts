@@ -636,6 +636,7 @@ export type GatheringReceiptView = {
   sizeBytes: number;
   originalName: string | null;
   immutable: boolean;
+  transactionId?: string | null;
   createdAt: string;
 };
 
@@ -706,6 +707,28 @@ export type GatheringLedgerEntryType =
   | 'CARRY_OVER_HANDOVER'
   | 'DEFICIT_CARRY_OVER'
   | 'DUES_TOTAL';
+
+export type GatheringEventYearLedger = {
+  year: number;
+  event: {
+    id: string;
+    title: string;
+    startsAt: string;
+    place: string | null;
+  };
+  incomeWon: number;
+  expenseWon: number;
+  balanceWon: number;
+  transactions: GatheringTransactionView[];
+  sponsorships: GatheringSponsorshipView[];
+  sponsorshipSummary: GatheringSponsorshipSummary;
+  receiptCount: number;
+};
+
+export type GatheringMemberSponsorshipPage = {
+  year: number;
+  items: GatheringSponsorshipView[];
+};
 
 export type GatheringSponsorshipView = {
   id: string;
@@ -780,6 +803,9 @@ export type GatheringFinanceSummary = {
     incomeWon: number;
     expenseWon: number;
     netWon: number;
+    startsAt?: string;
+    sponsorshipCount?: number;
+    receiptCount?: number;
   }>;
 };
 

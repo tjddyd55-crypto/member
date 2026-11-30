@@ -62,7 +62,9 @@ export function GroupFinancePane({
   const [ledgerItems, setLedgerItems] = useState<GatheringLedgerItem[]>([]);
   const [ledgerCursor, setLedgerCursor] = useState<string | null>(null);
   const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [summaryEpoch, setSummaryEpoch] = useState(0);
   const ledgerRequestSeq = useRef(0);
+  const summaryLoadedOnce = useRef(false);
 
   const readSummary = useCallback(async () => {
     setMessage('');
@@ -71,6 +73,11 @@ export function GroupFinancePane({
       const result = await api.finance(groupId);
       setSummary(result);
       setStatus('ready');
+      if (summaryLoadedOnce.current) {
+        setSummaryEpoch((epoch) => epoch + 1);
+      } else {
+        summaryLoadedOnce.current = true;
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '장부를 불러오지 못했습니다.');
       setStatus('error');
@@ -109,17 +116,11 @@ export function GroupFinancePane({
     [groupId, financeYear],
   );
 
-  const reloadLedger = useCallback(() => {
-    if (financeYear === undefined || mainTab !== 'all') return;
-    setLedgerCursor(null);
-    void loadLedger(ledgerFilter);
-  }, [financeYear, ledgerFilter, loadLedger, mainTab]);
-
   useEffect(() => {
     if (financeYear === undefined || mainTab !== 'all') return;
     setLedgerCursor(null);
     void loadLedger(ledgerFilter);
-  }, [financeYear, ledgerFilter, loadLedger, mainTab]);
+  }, [financeYear, ledgerFilter, loadLedger, mainTab, summaryEpoch]);
 
   const closed = summary?.status === 'CLOSED';
   const writable = canWrite && !closed;
@@ -227,10 +228,7 @@ export function GroupFinancePane({
           eventTitles={eventTitles}
           onLoadMore={() => ledgerCursor && void loadLedger(ledgerFilter, ledgerCursor, true)}
           hasMore={Boolean(ledgerCursor)}
-          onChanged={() => {
-            void loadSummary();
-            reloadLedger();
-          }}
+          onChanged={() => void loadSummary()}
         />
       ) : null}
       {mainTab === 'events' ? <EventsTab summary={summary} groupId={groupId} /> : null}

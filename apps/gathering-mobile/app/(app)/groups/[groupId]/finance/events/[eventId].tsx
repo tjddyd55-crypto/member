@@ -5,9 +5,12 @@ import { EmptyState, LoadingState, Screen } from '../../../../../../src/design/u
 import { EventLedgerDetailPane } from '../../../../../../src/features/finance/EventLedgerDetailPane';
 
 export default function EventFinanceLedgerScreen() {
-  const params = useLocalSearchParams<{ groupId: string; eventId: string }>();
+  const params = useLocalSearchParams<{ groupId: string; eventId: string; year?: string }>();
   const groupId = typeof params.groupId === 'string' ? params.groupId : '';
   const eventId = typeof params.eventId === 'string' ? params.eventId : '';
+  const yearRaw = typeof params.year === 'string' ? params.year : '';
+  const yearParsed = yearRaw ? Number.parseInt(yearRaw, 10) : Number.NaN;
+  const yearOverride = Number.isFinite(yearParsed) && yearParsed > 0 ? yearParsed : undefined;
   const [canWrite, setCanWrite] = useState(false);
   const [permStatus, setPermStatus] = useState<'loading' | 'ready'>('loading');
 
@@ -42,5 +45,12 @@ export default function EventFinanceLedgerScreen() {
     );
   }
 
-  return <EventLedgerDetailPane groupId={groupId} eventId={eventId} canWrite={canWrite} />;
+  return (
+    <EventLedgerDetailPane
+      groupId={groupId}
+      eventId={eventId}
+      canWrite={canWrite}
+      yearOverride={yearOverride}
+    />
+  );
 }

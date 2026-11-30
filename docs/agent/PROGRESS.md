@@ -62,6 +62,9 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-01 01:17 KST | HA-11 검토: 잔액 카드는 연도 있을 때만 "권한 없음", 연도 없으면 숨김. 0원과 null 구분. Bugbot SKIPPED(t141u/D-21) |
 | 2026-12-01 01:29 KST | HA-11 CI: t48·invalidation 소스 테스트를 HomePane으로 갱신 |
 | 2026-12-01 01:34 KST | PR #88 merge commit으로 `release/gathering-ha`에 병합(`f90c262`, head `6639f1e`). 로컬 전체 464 PASS(DB `gathering-home-summary` 포함). CI verify PASS(run 46462837071). Bugbot SKIPPED/NOT_RUN(t141u/D-21) | https://github.com/tjddyd55-crypto/member/pull/88 |
+| 2026-12-01 01:45 KST | HA-12 REVIEW: 지난 기록 목록(Figma `14:211`)·읽기 전용 장부(`14:271`, `GroupFinancePane` 재사용)·행사 장부 `?year=`. `archive-view`·UI·view 테스트 10 PASS. 서버·Prisma 무변경. lint·typecheck·build PASS | `archive.tsx`, `years/[year].tsx`, `AccountingMainPane.tsx`, `gathering-archive-*.test.ts`, `TEST_RESULTS.md` |
+| 2026-12-01 01:53 KST | HA-12 검토: 읽기 전용은 마감 연도 쓰기 UI를 차단(영수증·회비·추가·편집). 지난 연도 행사 장부에 year 전달. Bugbot SKIPPED(t141u/D-21) |
+| 2026-12-01 01:56 KST | PR #90 merge commit으로 `release/gathering-ha`에 병합(`8393007`, head `e204feb`). 로컬 전체 474 PASS(DB 포함). CI verify PASS(run 46467103015). Bugbot SKIPPED/NOT_RUN(t141u/D-21) | https://github.com/tjddyd55-crypto/member/pull/90 |
 
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |

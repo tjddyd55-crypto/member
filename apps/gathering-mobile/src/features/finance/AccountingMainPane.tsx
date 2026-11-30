@@ -43,6 +43,14 @@ import {
 } from './ledger-view';
 import { ProgressBar } from '../../design/ProgressBar';
 import { fileName, receiptMime } from './receipt-mime';
+import {
+  READ_ONLY_CLOSED_NOTICE,
+  READ_ONLY_EXPENSE_HINT,
+  READ_ONLY_INCOME_HINT,
+  archiveEventLedgerHref,
+  readOnlyBalanceLabel,
+  readOnlyYearLine,
+} from './archive-view';
 const WON = new Intl.NumberFormat('ko-KR');
 
 type MainTab = 'all' | 'events' | 'dues' | 'receipts';
@@ -51,10 +59,14 @@ export function GroupFinancePane({
   groupId,
   canWrite,
   canAttach = canWrite,
+  yearOverride,
+  readOnly = false,
 }: {
   groupId: string;
   canWrite: boolean;
   canAttach?: boolean;
+  yearOverride?: number;
+  readOnly?: boolean;
 }) {
   const [summary, setSummary] = useState<GatheringFinanceSummary | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -72,7 +84,10 @@ export function GroupFinancePane({
     setMessage('');
     setStatus('loading');
     try {
-      const result = await api.finance(groupId);
+      const result =
+        yearOverride !== undefined
+          ? await api.finance(groupId, yearOverride)
+          : await api.finance(groupId);
       setSummary(result);
       setStatus('ready');
       if (summaryLoadedOnce.current) {
@@ -84,7 +99,7 @@ export function GroupFinancePane({
       setMessage(error instanceof Error ? error.message : '장부를 불러오지 못했습니다.');
       setStatus('error');
     }
-  }, [groupId]);
+  }, [groupId, yearOverride]);
   const loadSummary = useRefreshLoad(readSummary);
   useInvalidatedRefresh(groupId, 'finance', loadSummary);
 
@@ -125,7 +140,7 @@ export function GroupFinancePane({
   }, [financeYear, ledgerFilter, loadLedger, mainTab, summaryEpoch]);
 
   const closed = summary?.status === 'CLOSED';
-  const writable = canWrite && !closed;
+  const writable = canWrite && !closed && !readOnly;
   const totals = summary?.presentTotals ?? null;
   const eventTitles = useMemo(() => {
     if (!summary) return {};
@@ -142,40 +157,50 @@ export function GroupFinancePane({
 
   return (
     <View style={styles.stack}>
-      <View style={styles.headerRow}>
+      {readOnly ? null : (
+        <View style={styles.headerRow}>
+          <View style={styles.headerText}>
+            <Text style={styles.screenTitle}>회계</Text>
+            <Text style={styles.yearLine}>
+              {summary.year}년도 · {financeYearStatusLabel(summary.status)}
+            </Text>
+            <Text style={styles.period}>회계기간 {fiscalRange(summary.startsAt, summary.endsAt)}</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="지난 기록"
+            style={styles.archiveBtn}
+            onPress={() => router.push(`/(app)/groups/${groupId}/finance/archive`)}
+          >
+            <Text style={styles.archiveBtnText}>지난 기록</Text>
+          </Pressable>
+        </View>
+      )}
+      {readOnly ? (
         <View style={styles.headerText}>
-          <Text style={styles.screenTitle}>회계</Text>
-          <Text style={styles.yearLine}>
-            {summary.year}년도 · {financeYearStatusLabel(summary.status)}
-          </Text>
+          <Text style={styles.yearLine}>{readOnlyYearLine(summary.year)}</Text>
           <Text style={styles.period}>회계기간 {fiscalRange(summary.startsAt, summary.endsAt)}</Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="지난 기록"
-          style={styles.archiveBtn}
-          onPress={() => router.push(`/(app)/groups/${groupId}/finance/archive`)}
-        >
-          <Text style={styles.archiveBtnText}>지난 기록</Text>
-        </Pressable>
-      </View>
+      ) : null}
 
       {totals ? (
         <View style={styles.summaryBlock}>
           <View style={styles.summaryRow}>
             <SummaryHalf
               label="총수입"
-              hint="올해 누적 수입 · 이월금 포함"
+              hint={readOnly ? READ_ONLY_INCOME_HINT : '올해 누적 수입 · 이월금 포함'}
               value={formatWon(totals.totalIncomeWon)}
             />
             <SummaryHalf
               label="총지출"
-              hint="올해 누적 지출"
+              hint={readOnly ? READ_ONLY_EXPENSE_HINT : '올해 누적 지출'}
               value={formatWon(totals.totalExpenseWon)}
             />
           </View>
           <View style={styles.balanceCard}>
-            <Text style={styles.balanceLabel}>현재 잔액</Text>
+            <Text style={styles.balanceLabel}>
+              {readOnly ? readOnlyBalanceLabel(summary.year) : '현재 잔액'}
+            </Text>
             <Text
               style={[
                 styles.balanceValue,
@@ -215,7 +240,8 @@ export function GroupFinancePane({
         })}
       </View>
 
-      {closed ? <Notice>마감된 회계연도는 읽기 전용입니다.</Notice> : null}
+      {readOnly ? <Notice>{READ_ONLY_CLOSED_NOTICE}</Notice> : null}
+      {!readOnly && closed ? <Notice>마감된 회계연도는 읽기 전용입니다.</Notice> : null}
       {message ? <Notice>{message}</Notice> : null}
 
       {mainTab === 'all' ? (
@@ -223,6 +249,7 @@ export function GroupFinancePane({
           groupId={groupId}
           year={summary.year}
           writable={writable}
+          readOnly={readOnly}
           filter={ledgerFilter}
           onFilterChange={setLedgerFilter}
           items={ledgerItems}
@@ -233,7 +260,9 @@ export function GroupFinancePane({
           onChanged={() => void loadSummary()}
         />
       ) : null}
-      {mainTab === 'events' ? <EventsTab summary={summary} groupId={groupId} /> : null}
+      {mainTab === 'events' ? (
+        <EventsTab summary={summary} groupId={groupId} ledgerYear={readOnly ? summary.year : undefined} />
+      ) : null}
       {mainTab === 'dues' ? (
         <DuesTab groupId={groupId} summary={summary} writable={writable} onChanged={() => void loadSummary()} />
       ) : null}
@@ -263,6 +292,7 @@ function AllLedgerTab({
   groupId,
   year,
   writable,
+  readOnly = false,
   filter,
   onFilterChange,
   items,
@@ -275,6 +305,7 @@ function AllLedgerTab({
   groupId: string;
   year: number;
   writable: boolean;
+  readOnly?: boolean;
   filter: LedgerFilterType;
   onFilterChange: (next: LedgerFilterType) => void;
   items: GatheringLedgerItem[];
@@ -344,6 +375,7 @@ function AllLedgerTab({
           />
         </View>
       ) : null}
+      {readOnly && !writable ? <Notice>{READ_ONLY_CLOSED_NOTICE}</Notice> : null}
       {selectedTransaction ? (
         <TransactionEditorModal
           groupId={groupId}
@@ -360,7 +392,15 @@ function AllLedgerTab({
   );
 }
 
-function EventsTab({ summary, groupId }: { summary: GatheringFinanceSummary; groupId: string }) {
+function EventsTab({
+  summary,
+  groupId,
+  ledgerYear,
+}: {
+  summary: GatheringFinanceSummary;
+  groupId: string;
+  ledgerYear?: number;
+}) {
   if (summary.events.length === 0) {
     return <EmptyState title="기록된 행사가 없습니다" />;
   }
@@ -374,7 +414,11 @@ function EventsTab({ summary, groupId }: { summary: GatheringFinanceSummary; gro
             key={event.eventId}
             style={styles.eventCard}
             onPress={() =>
-              router.push(`/(app)/groups/${groupId}/finance/events/${event.eventId}`)
+              router.push(
+                ledgerYear !== undefined
+                  ? archiveEventLedgerHref(groupId, event.eventId, ledgerYear)
+                  : `/(app)/groups/${groupId}/finance/events/${event.eventId}`,
+              )
             }
           >
             <Text style={styles.eventTitle}>{event.title}</Text>

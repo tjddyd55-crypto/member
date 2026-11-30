@@ -1,0 +1,43 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const homePane = readFileSync(
+  new URL('../../../gathering-mobile/src/features/group/HomePane.tsx', import.meta.url),
+  'utf8',
+);
+const homeView = readFileSync(
+  new URL('../../../gathering-mobile/src/features/group/home-view.ts', import.meta.url),
+  'utf8',
+);
+
+describe('모바일 홈 화면 구조 (HA-11)', () => {
+  it('큰 연도 선택 칩(FiscalYearTabs)을 사용하지 않는다', () => {
+    expect(homePane).not.toContain('FiscalYearTabs');
+    expect(homePane).not.toMatch(/연도\s*선택/);
+  });
+
+  it('문구 "회장단"을 사용하고 "임원단"을 쓰지 않는다', () => {
+    expect(homePane).toContain('올해 회장단');
+    expect(homePane).toContain('회장단');
+    expect(homeView).toContain('회장단');
+    expect(homePane).not.toContain('임원단');
+  });
+
+  it('섹션 라벨을 노출한다', () => {
+    expect(homePane).toContain('한눈에 보는 올해');
+    expect(homeView).toContain('다가오는 행사');
+    expect(homeView).toContain('최근 행사');
+    expect(homePane).toContain('빠른 실행');
+  });
+
+  it('지난 기록 버튼은 hasArchive일 때만 렌더한다', () => {
+    expect(homePane).toContain('home.hasArchive');
+    expect(homePane).toContain('finance/archive');
+  });
+
+  it('빠른 실행이 finance/add로 연결된다', () => {
+    expect(homeView).toContain('finance/add?type=expense');
+    expect(homeView).toContain('finance/add?sponsorship=1');
+    expect(homePane).toContain('quickActionTiles');
+  });
+});

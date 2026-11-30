@@ -217,3 +217,18 @@
 | 2026-11-30 | Bugbot 4건 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-fiscal-year-ui gathering-finance-amount-ui` | PASS | 38개 |
 | 2026-11-30 | 모바일 타입 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0 |
 | 2026-11-30 22:46 KST | 원격 CI (PR #80, head `d57c08a`) | GitHub Actions `verify` | PASS | run 46431412063, 약 2분 10초. merge commit `6b74379` (22:48 KST) |
+| 2026-12-01 00:02 KST | 원격 CI (PR #82, head `c23e2ac`) | GitHub Actions `verify` | PASS | run 46445237755, 약 2분 20초. merge commit `ac2f8c2` (00:25 KST) |
+
+## PR #81 Bugbot 수정 (develop 동기화)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 2건 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui` | PASS | 14개 |
+| 2026-11-30 | 모바일 타입 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0 |
+
+## PR #82 Bugbot (요약 갱신 후 장부 목록)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | summaryEpoch 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui` | PASS | 15개 |
+| 2026-11-30 | 모바일 타입 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0 |

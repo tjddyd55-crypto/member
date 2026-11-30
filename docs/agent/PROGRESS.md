@@ -47,6 +47,9 @@
 | 2026-11-30 22:32 KST | HA-08 REVIEW: 모바일 회계 메인(Figma `5:2`). `FiscalYearTabs` 제거·`presentTotals` 요약·4탭·필터·통합 장부 행·지난 기록 라우트. UI 테스트·`ledger-view` 매핑. lint·typecheck PASS. preview 캡처 NOT_RUN(expo web 미연결) | `AccountingMainPane.tsx`, `ledger-view.ts`, `gathering-accounting-main-ui.test.ts`, `TEST_RESULTS.md` |
 | 2026-11-30 22:43 KST | PR #80 Bugbot 4건(Composer): 장부 빈 목록 재요청 제거·요청 세대 무시·거래 탭 수정·삭제 복구·`receiptMime` 공유 | `AccountingMainPane.tsx`, `receipt-mime.ts`, `gathering-accounting-main-ui.test.ts`, `TEST_RESULTS.md` |
 | 2026-11-30 22:48 KST | PR #80 merge commit으로 `release/gathering-ha`에 병합(`6b74379`, head `d57c08a`). CI `verify` PASS(run 46431412063). 다음 단계는 develop 동기화 후 HA-09 | https://github.com/tjddyd55-crypto/member/pull/80 |
+| 2026-11-30 22:57 KST | PR #81 Bugbot 2건(Composer): 장부 summary 식별자 변경 시 깜빡임 제거·영수증 성공 후 Notice 초기화 (PR #82) | `AccountingMainPane.tsx`, `gathering-accounting-main-ui.test.ts` |
+| 2026-11-30 23:59 KST | PR #82 Bugbot: `summaryEpoch`로 요약 재로드 시 장부 목록 동기화·첫 마운트 이중 fetch 방지 (Composer 2.5, Cursor cloud agent) | `AccountingMainPane.tsx`, `gathering-accounting-main-ui.test.ts` |
+| 2026-12-01 00:25 KST | PR #82 merge commit으로 `release/gathering-ha`에 병합(`ac2f8c2`, head `c23e2ac`). CI `verify` PASS(run 46445237755). UI 15·mobile typecheck 로컬 재확인 PASS | https://github.com/tjddyd55-crypto/member/pull/82 |
 
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |

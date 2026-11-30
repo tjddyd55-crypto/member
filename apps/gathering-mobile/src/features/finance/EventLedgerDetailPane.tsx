@@ -1,0 +1,233 @@
+import { useInvalidatedRefresh, useRefreshLoad } from '../../state/useInvalidatedRefresh';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import type {
+  GatheringEventYearLedger,
+  GatheringLedgerItem,
+  GatheringTransactionView,
+} from '@member/contracts';
+import { api } from '../../api/client';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  Notice,
+  Screen,
+} from '../../design/ui';
+import { theme } from '../../theme';
+import { formatWon } from './amount';
+import { AccountingLedgerRow } from './AccountingLedgerRow';
+import { EVENT_SPONSORSHIP_NOTICE } from './event-ledger-view';
+import { formatLedgerDate } from './ledger-view';
+import { TransactionEditorModal } from './AccountingMainPane';
+
+function transactionsToLedgerItems(rows: GatheringTransactionView[]): GatheringLedgerItem[] {
+  return rows.map((transaction) => ({
+    id: transaction.id,
+    entryType: 'TRANSACTION',
+    affectsBalance: true,
+    direction: transaction.direction,
+    amountWon: transaction.amountWon,
+    occurredAt: transaction.paidAt,
+    label: transaction.label,
+    eventId: transaction.eventId,
+    transactionId: transaction.id,
+    transaction,
+  }));
+}
+
+function sponsorshipToLedgerItem(
+  sponsorship: GatheringEventYearLedger['sponsorships'][number],
+): GatheringLedgerItem {
+  return {
+    id: sponsorship.id,
+    entryType: 'SPONSORSHIP',
+    affectsBalance: false,
+    direction: 'INCOME',
+    amountWon: sponsorship.valueWon ?? 0,
+    occurredAt: sponsorship.occurredAt,
+    label: sponsorship.title,
+    eventId: sponsorship.eventId,
+    sponsorshipId: sponsorship.id,
+    sponsorship,
+  };
+}
+
+export function EventLedgerDetailPane({
+  groupId,
+  eventId,
+  canWrite,
+}: {
+  groupId: string;
+  eventId: string;
+  canWrite: boolean;
+}) {
+  const [ledger, setLedger] = useState<GatheringEventYearLedger | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [message, setMessage] = useState('');
+  const [selectedTransaction, setSelectedTransaction] = useState<GatheringTransactionView | null>(null);
+  const [yearClosed, setYearClosed] = useState(false);
+
+  const read = useCallback(async () => {
+    setMessage('');
+    setStatus('loading');
+    try {
+      const summary = await api.finance(groupId);
+      setYearClosed(summary.status === 'CLOSED');
+      const page = await api.eventYearLedger(groupId, summary.year, eventId);
+      setLedger(page);
+      setStatus('ready');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '행사 장부를 불러오지 못했습니다.');
+      setStatus('error');
+    }
+  }, [groupId, eventId]);
+
+  const load = useRefreshLoad(read);
+  useInvalidatedRefresh(groupId, 'finance', load);
+
+  const eventTitles = useMemo(
+    () => (ledger ? { [ledger.event.id]: ledger.event.title } : {}),
+    [ledger],
+  );
+
+  const writable = canWrite && !yearClosed && ledger !== null;
+
+  if (status === 'loading' && !ledger) return <LoadingState />;
+  if (status === 'error' && !ledger) {
+    return <ErrorState message={message} onRetry={() => void load()} />;
+  }
+  if (!ledger) return <EmptyState title="행사 장부가 없습니다" />;
+
+  const txnItems = transactionsToLedgerItems(ledger.transactions);
+  const sponsorItems = ledger.sponsorships.map(sponsorshipToLedgerItem);
+
+  return (
+    <Screen scroll>
+      <View style={styles.stack}>
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => router.push(`/(app)/groups/${groupId}/events/${eventId}`)}
+        >
+          <Text style={styles.eventDetailLink}>행사 상세 보기</Text>
+        </Pressable>
+
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryTitle}>{ledger.event.title}</Text>
+          <Text style={styles.summaryMeta}>
+            {formatLedgerDate(ledger.event.startsAt)}
+            {ledger.event.place ? ` · ${ledger.event.place}` : ''}
+          </Text>
+          {ledger.receiptCount > 0 ? (
+            <View style={styles.receiptChip}>
+              <Text style={styles.receiptChipText}>영수증 {ledger.receiptCount}장</Text>
+            </View>
+          ) : null}
+          <View style={styles.totalsRow}>
+            <Text style={styles.totalsLine}>수입 {formatWon(ledger.incomeWon)}</Text>
+            <Text style={styles.totalsLine}>지출 {formatWon(ledger.expenseWon)}</Text>
+          </View>
+          <Text style={styles.balanceValue}>{formatWon(ledger.balanceWon)}</Text>
+          <Text style={styles.balanceLabel}>잔액</Text>
+        </View>
+
+        {message ? <Notice>{message}</Notice> : null}
+
+        <Text style={styles.sectionTitle}>
+          거래 내역 (잔액 반영 {txnItems.length}건)
+        </Text>
+        {txnItems.length === 0 ? <EmptyState title="거래 내역이 없습니다" /> : null}
+        {txnItems.map((item) => {
+          const txn = item.transaction;
+          const canEdit = writable && txn && !txn.locked;
+          if (!canEdit) {
+            return <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />;
+          }
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              onPress={() => setSelectedTransaction(txn!)}
+            >
+              <AccountingLedgerRow item={item} eventTitles={eventTitles} />
+            </Pressable>
+          );
+        })}
+
+        <Text style={styles.sectionTitle}>
+          찬조·협찬 (잔액 미반영 {sponsorItems.length}건)
+        </Text>
+        <Notice>{EVENT_SPONSORSHIP_NOTICE}</Notice>
+        {sponsorItems.length === 0 ? <EmptyState title="찬조·협찬 기록이 없습니다" /> : null}
+        {sponsorItems.map((item) => (
+          <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />
+        ))}
+
+        {writable ? (
+          <View style={styles.actionRow}>
+            <Button
+              label="찬조·협찬 기록"
+              variant="secondary"
+              onPress={() =>
+                router.push(
+                  `/(app)/groups/${groupId}/finance/add?sponsorship=1&eventId=${encodeURIComponent(eventId)}`,
+                )
+              }
+            />
+            <Button
+              label="+ 거래 추가"
+              variant="primary"
+              onPress={() =>
+                router.push(
+                  `/(app)/groups/${groupId}/finance/add?type=expense&eventId=${encodeURIComponent(eventId)}`,
+                )
+              }
+            />
+          </View>
+        ) : null}
+      </View>
+
+      {selectedTransaction ? (
+        <TransactionEditorModal
+          groupId={groupId}
+          summaryYear={ledger.year}
+          selected={selectedTransaction}
+          onClose={() => setSelectedTransaction(null)}
+          onSaved={() => {
+            setSelectedTransaction(null);
+            void load();
+          }}
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: theme.space[12] },
+  eventDetailLink: { ...theme.typography.bodySmall, color: '#1B3A6B', fontWeight: '600' },
+  summaryCard: {
+    backgroundColor: '#1B3A6B',
+    borderRadius: theme.radius[12],
+    padding: theme.space[12],
+    gap: 6,
+  },
+  summaryTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  summaryMeta: { color: '#C5D4EB', fontSize: 13 },
+  receiptChip: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  receiptChipText: { color: '#E8EEF7', fontSize: 12, fontWeight: '600' },
+  totalsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  totalsLine: { color: '#E8EEF7', fontSize: 13, fontWeight: '600' },
+  balanceValue: { color: '#FFFFFF', fontSize: 26, fontWeight: '700', marginTop: 4 },
+  balanceLabel: { color: '#C5D4EB', fontSize: 12 },
+  sectionTitle: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
+  actionRow: { gap: theme.space[8], marginTop: theme.space[8] },
+});

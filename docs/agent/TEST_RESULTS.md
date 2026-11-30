@@ -105,6 +105,89 @@
 | 2026-11-29 | Dev 스모크(비인증·비멤버) | 가상 테스트 계정 curl | PASS | `/api/local/me` 200 state `SERVICE_NOT_ENABLED`, 가입 요청 403 `LOCAL_SERVICE_NOT_ENABLED`, 로컬 ping·관리 API 403 `LOCAL_NOT_MEMBER`, 비로그인 401, 신규 `/api/gathering-admin/jc-orgs/locals/:id/owner(-candidates)` 비로그인 401, 관리자 웹 200 |
 | 2026-11-29 | Dev 관리자 성공 경로 | 본사 활성화·최초 관리자 지정·승인/거절·YB/OB | BLOCKED (B-007) | Dev SUPER_ADMIN 자격증명 없음 |
 
+## JCI-6 — HA-03 도메인 표시용 합계
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | `@member/gathering-domain` ledger | `npm run test -w @member/gathering-domain` | PASS | 278개(ledger 209, S1·S2·S3·S5·S7·속성 P 200). `presentYearTotals`·`ledgerLines` |
+| 2026-11-30 | 워크스페이스 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | lint | `npm run lint` | PASS | api·mobile·gathering-mobile tsc |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | shared·contracts·domain·api·mobile·gathering-mobile·gathering-admin |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 278 + API 389 |
+| 2026-11-30 | db:migrate:deploy | — | NOT_RUN | HA-03 마이그레이션 없음 |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## JCI-6 — HA-04 추가형 마이그레이션
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | 마이그레이션 생성·적용 | `20261204090000_gathering_sponsorship_carry_over`, `npm run db:migrate:deploy`, `npx prisma migrate status` | PASS | 로컬 Postgres 55432, up to date. 로컬 테이블 미참조, 데이터 변경문 없음 |
+| 2026-11-30 | 추가형 마이그레이션 검증 | `gathering-migration-additive.test.ts` | PASS | DROP/데이터 변경문 부재, `kind` 기본 GENERAL |
+| 2026-11-30 | Prisma Client | `npm run db:generate` | PASS | 종료 코드 0 |
+| 2026-11-30 | lint | `npm run lint` | PASS | 종료 코드 0 |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 278 + API 391 |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+| 2026-11-30 21:18 KST | 마이그레이션 타임스탬프 교정 | `20261130121321` → `20261204090000_gathering_sponsorship_carry_over` | PASS | 지시(20261203 이후). SQL 불변, 로컬 55432 `_prisma_migrations` 이름만 갱신. additive 테스트 2 PASS |
+
+## JCI-6 — HA-05 찬조·협찬 API
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | 찬조·협찬 API 회귀 | `npm run test -w @member/api -- gathering-sponsorships gathering-finance gathering-handover` | PASS | 40개(신규 2: S5·S8) |
+| 2026-11-30 | object-key | `npm run test -w @member/gathering-domain` | PASS | `buildGatheringSponsorshipKey` 포함 279개 |
+| 2026-11-30 | lint | `npm run lint` | PASS | 종료 코드 0 |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 279 + API 393 |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | db:migrate:deploy | `npm run db:migrate:deploy`, `npx prisma migrate status` | PASS | 로컬 55432, up to date(신규 마이그레이션 없음) |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## JCI-6 — HA-06 이월 검증·통합 장부·지난 기록
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | 장부·표시 합계 HTTP | `npm run test -w @member/api -- gathering-ledger-present gathering-finance gathering-handover gathering-open-year-instant` | PASS | 50개(S1~S8·P·아카이브) |
+| 2026-11-30 | lint | `npm run lint` | PASS | 종료 코드 0 |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 279 + API 403 |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | db:migrate:deploy | — | NOT_RUN | HA-06 신규 마이그레이션 없음 |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## JCI-6 — HA-07 홈 요약 API
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | 홈 요약 API | `npm run test -w @member/api -- gathering-home-summary` | PASS | 4개(S1·S6·quickActions·접근) |
+| 2026-11-30 | lint | `npm run lint` | PASS | 종료 코드 0 |
+| 2026-11-30 | typecheck | `npm run typecheck` | PASS | 종료 코드 0 |
+| 2026-11-30 | 전체 테스트 | `npm test` | PASS | 도메인 279 + API 407 |
+| 2026-11-30 | 빌드 | `npm run build` | PASS | 종료 코드 0 |
+| 2026-11-30 | db:migrate:deploy | — | NOT_RUN | HA-07 신규 마이그레이션 없음 |
+| 2026-11-30 | migrate status | `npx prisma migrate status` | PASS | 로컬 55432, up to date |
+| 2026-11-30 | 원격 CI | — | NOT_RUN | 로컬 커밋만, push 없음 |
+
+## PR #77 Bugbot 수정 (HA-03~07)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 3건 회귀 | `npm run test -w @member/api -- gathering-ledger-present gathering-sponsorships gathering-home-summary` | PASS | 19개(기존 S1~S8·권한 + receiptCount·찬조 첨부 고아·recentEvent endsAt) |
+| 2026-11-30 | API typecheck | `npm run typecheck -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 | API lint | `npm run lint -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 21:49 KST | 원격 CI (PR #77, head `c2bb249`) | GitHub Actions `verify` | PASS | run 46421935993, 약 2분 30초. merge commit `1f845e3` (21:51 KST) |
+
+## PR #79 Bugbot 수정 (이월 kind·영수증 링크, develop 동기화 전)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 3건 회귀 | `npm run test -w @member/api -- gathering-ledger-present gathering-sponsorships gathering-home-summary gathering-finance gathering-entitlement-paths` | PASS | 55개(S4 kind PATCH·행사 영수증 mismatch·entitlement 링크 차단) |
+| 2026-11-30 | Bugbot 1건 회귀 | `npm run test -w @member/api -- gathering-ledger-present` | PASS | 11개(S4 이월 라벨 PATCH 시 `carryOverSourceYear` 유지) |
+| 2026-11-30 | API typecheck | `npm run typecheck -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 | API lint | `npm run lint -w @member/api` | PASS | 종료 코드 0 |
+| 2026-11-30 22:16 KST | 원격 CI (PR #79, head `4b9c35d`) | GitHub Actions `verify` | PASS | run 46426358110, 약 2분 36초. merge commit `aea0932` (22:19 KST) |
+
 ## JCI-7 PHASE A/B (문서, 2026-11-30)
 
 기능 코드 없음. 아래는 저장소 읽기 분석이며 앱/API 테스트를 실행하지 않았다. 14개 시나리오는 INV-F에서 자동/실기기를 구분해 기록한다.

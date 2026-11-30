@@ -1,4 +1,10 @@
-import type { GatheringEntryDirection, GatheringFinanceTransaction, Prisma } from '@prisma/client';
+import type {
+  GatheringEntryDirection,
+  GatheringFinanceTransaction,
+  GatheringTransactionKind,
+  Prisma,
+} from '@prisma/client';
+import { Prisma as PrismaRuntime } from '@prisma/client';
 import { parseWon } from '@member/gathering-domain';
 import { AppError } from '../../../lib/errors.js';
 import { prisma } from '../../../lib/prisma.js';
@@ -17,6 +23,10 @@ export type TransactionInput = {
   note?: string | null;
   adjustment?: boolean;
   year?: number;
+  kind?: GatheringTransactionKind;
+  carryOverSourceYear?: number;
+  relatedMembershipId?: string | null;
+  counterpartyName?: string | null;
 };
 
 export async function createTransaction(
@@ -29,25 +39,48 @@ export async function createTransaction(
   assertPermission(access, 'FINANCE_WRITE');
   const parsed = parseTransaction(input);
   if (eventId !== null) await requireEvent(groupId, eventId);
+  if (parsed.kind === 'CARRY_OVER' && eventId !== null) {
+    throw new AppError(400, 'CARRY_OVER_EVENT_FORBIDDEN', '이월 수입은 행사에 연결할 수 없습니다.');
+  }
   const created = await prisma.$transaction(async (tx) => {
     await lockGroup(tx, groupId);
     await assertGatheringWritable(tx, groupId);
     const year = await lockOpenYearForInstant(tx, groupId, parsed.paidAt);
     assertSelectedYear(year.year, eventId === null ? input.year : undefined);
-    const row = await tx.gatheringFinanceTransaction.create({
+    await assertCarryOverAllowed(tx, groupId, year, parsed, eventId);
+    if (parsed.relatedMembershipId) {
+      await requireMembership(tx, groupId, parsed.relatedMembershipId);
+    }
+    let row: GatheringFinanceTransaction;
+    try {
+      row = await tx.gatheringFinanceTransaction.create({
       data: {
         groupId,
         eventId,
         financeYearId: year.id,
         direction: parsed.direction,
+        kind: parsed.kind,
         label: parsed.label,
         amountWon: parsed.amountWon,
         paidAt: parsed.paidAt,
         note: parsed.note,
         adjustment: parsed.adjustment,
+        carryOverSourceYear: parsed.carryOverSourceYear,
+        relatedMembershipId: parsed.relatedMembershipId,
+        counterpartyName: parsed.counterpartyName,
         createdByUserId: userId,
       },
-    });
+      });
+    } catch (error) {
+      if (
+        error instanceof PrismaRuntime.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        parsed.kind === 'CARRY_OVER'
+      ) {
+        throw new AppError(409, 'CARRY_OVER_DUPLICATE', '이 연도에 이미 수동 이월 수입이 있습니다.');
+      }
+      throw error;
+    }
     await writeGatheringAudit(tx, {
       groupId,
       actorUserId: access.userId,
@@ -68,28 +101,59 @@ export async function updateTransaction(
 ) {
   const access = await requireGroupMember(userId, groupId);
   assertPermission(access, 'FINANCE_WRITE');
-  const parsed = parseTransaction(input);
   const updated = await prisma.$transaction(async (tx) => {
     await lockGroup(tx, groupId);
     await assertGatheringWritable(tx, groupId);
     const current = await requireMutable(tx, groupId, transactionId);
+    if (input.kind !== undefined && input.kind !== current.kind) {
+      throw new AppError(400, 'TRANSACTION_KIND_IMMUTABLE', '거래 종류는 수정할 수 없습니다.');
+    }
+    const carryOverSourceYear =
+      input.carryOverSourceYear !== undefined
+        ? input.carryOverSourceYear
+        : (current.carryOverSourceYear ?? undefined);
+    const parsed = parseTransaction({ ...input, kind: current.kind, carryOverSourceYear });
     let year = await lockOpenYearById(tx, groupId, current.financeYearId);
     if (parsed.paidAt.getTime() !== current.paidAt.getTime()) {
       year = await lockOpenYearForInstant(tx, groupId, parsed.paidAt);
       assertSelectedYear(year.year, current.eventId === null ? input.year : undefined);
     }
-    const row = await tx.gatheringFinanceTransaction.update({
-      where: { id: current.id },
-      data: {
-        financeYearId: year.id,
-        direction: parsed.direction,
-        label: parsed.label,
-        amountWon: parsed.amountWon,
-        paidAt: parsed.paidAt,
-        note: parsed.note,
-        adjustment: parsed.adjustment,
-      },
-    });
+    const eventId = current.eventId;
+    if (parsed.kind === 'CARRY_OVER' && eventId !== null) {
+      throw new AppError(400, 'CARRY_OVER_EVENT_FORBIDDEN', '이월 수입은 행사에 연결할 수 없습니다.');
+    }
+    await assertCarryOverAllowed(tx, groupId, year, parsed, eventId, current.id);
+    if (parsed.relatedMembershipId) {
+      await requireMembership(tx, groupId, parsed.relatedMembershipId);
+    }
+    let row: GatheringFinanceTransaction;
+    try {
+      row = await tx.gatheringFinanceTransaction.update({
+        where: { id: current.id },
+        data: {
+          financeYearId: year.id,
+          direction: parsed.direction,
+          kind: parsed.kind,
+          label: parsed.label,
+          amountWon: parsed.amountWon,
+          paidAt: parsed.paidAt,
+          note: parsed.note,
+          adjustment: parsed.adjustment,
+          carryOverSourceYear: parsed.carryOverSourceYear,
+          relatedMembershipId: parsed.relatedMembershipId,
+          counterpartyName: parsed.counterpartyName,
+        },
+      });
+    } catch (error) {
+      if (
+        error instanceof PrismaRuntime.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        parsed.kind === 'CARRY_OVER'
+      ) {
+        throw new AppError(409, 'CARRY_OVER_DUPLICATE', '이 연도에 이미 수동 이월 수입이 있습니다.');
+      }
+      throw error;
+    }
     await writeGatheringAudit(tx, {
       groupId,
       actorUserId: access.userId,
@@ -144,11 +208,15 @@ export function presentTransaction(row: GatheringFinanceTransaction, fiscalYear:
     id: row.id,
     eventId: row.eventId,
     direction: row.direction,
+    kind: row.kind,
     label: row.label,
     amountWon: row.amountWon,
     paidAt: row.paidAt.toISOString(),
     note: row.note,
     adjustment: row.adjustment,
+    carryOverSourceYear: row.carryOverSourceYear,
+    relatedMembershipId: row.relatedMembershipId,
+    counterpartyName: row.counterpartyName,
     fiscalYear,
   };
 }
@@ -170,6 +238,22 @@ function parseTransaction(input: TransactionInput) {
   if (adjustment && !note) {
     throw new AppError(400, 'ADJUSTMENT_NOTE_REQUIRED', '정정 거래에는 비고가 필요합니다.');
   }
+  const kind: GatheringTransactionKind = input.kind === 'CARRY_OVER' ? 'CARRY_OVER' : 'GENERAL';
+  if (kind === 'CARRY_OVER') {
+    if (input.direction !== 'INCOME') {
+      throw new AppError(400, 'CARRY_OVER_INCOME_ONLY', '이월 수입은 수입만 가능합니다.');
+    }
+    if (input.carryOverSourceYear != null && !Number.isInteger(input.carryOverSourceYear)) {
+      throw new AppError(400, 'INVALID_CARRY_OVER_YEAR', '이월 원천 연도가 올바르지 않습니다.');
+    }
+  } else if (input.kind != null && input.kind !== 'GENERAL') {
+    throw new AppError(400, 'INVALID_TRANSACTION_KIND', '거래 종류가 올바르지 않습니다.');
+  }
+  const counterpartyName = input.counterpartyName?.trim() ? input.counterpartyName.trim() : null;
+  if (counterpartyName && counterpartyName.length > 60) {
+    throw new AppError(400, 'COUNTERPARTY_TOO_LONG', '지급 대상 이름은 60자 이하여야 합니다.');
+  }
+  const relatedMembershipId = input.relatedMembershipId ?? null;
   return {
     direction: input.direction,
     label: input.label.trim(),
@@ -177,7 +261,61 @@ function parseTransaction(input: TransactionInput) {
     paidAt,
     note,
     adjustment,
+    kind,
+    carryOverSourceYear: kind === 'CARRY_OVER' ? (input.carryOverSourceYear ?? null) : null,
+    relatedMembershipId,
+    counterpartyName,
   };
+}
+
+async function assertCarryOverAllowed(
+  tx: Prisma.TransactionClient,
+  groupId: string,
+  financeYear: { id: string; year: number; openingBalanceWon: number },
+  parsed: ReturnType<typeof parseTransaction>,
+  eventId: string | null,
+  excludeTransactionId?: string,
+) {
+  if (parsed.kind !== 'CARRY_OVER') return;
+  if (parsed.direction !== 'INCOME' || eventId !== null) {
+    throw new AppError(400, 'CARRY_OVER_INCOME_ONLY', '이월 수입은 수입만 가능합니다.');
+  }
+  if (financeYear.openingBalanceWon !== 0) {
+    throw new AppError(409, 'CARRY_OVER_USE_HANDOVER', '인계로 받은 기초잔액이 있으면 수동 이월을 쓸 수 없습니다.');
+  }
+  const prior = await tx.gatheringFinanceYear.findFirst({
+    where: { groupId, year: { lt: financeYear.year } },
+    select: { id: true },
+  });
+  if (prior) {
+    throw new AppError(
+      409,
+      'CARRY_OVER_ALREADY_APPLIED',
+      '이전 회계연도 기록이 있으면 인계로 잔액을 넘겨야 합니다.',
+    );
+  }
+  if (parsed.carryOverSourceYear != null && parsed.carryOverSourceYear >= financeYear.year) {
+    throw new AppError(400, 'INVALID_CARRY_OVER_YEAR', '이월 원천 연도는 현재 연도보다 이전이어야 합니다.');
+  }
+  const existing = await tx.gatheringFinanceTransaction.findFirst({
+    where: {
+      financeYearId: financeYear.id,
+      kind: 'CARRY_OVER',
+      ...(excludeTransactionId ? { id: { not: excludeTransactionId } } : {}),
+    },
+    select: { id: true },
+  });
+  if (existing) {
+    throw new AppError(409, 'CARRY_OVER_DUPLICATE', '이 연도에 이미 수동 이월 수입이 있습니다.');
+  }
+}
+
+async function requireMembership(tx: Prisma.TransactionClient, groupId: string, membershipId: string) {
+  const row = await tx.gatheringMembership.findFirst({
+    where: { id: membershipId, groupId },
+    select: { id: true },
+  });
+  if (!row) throw new AppError(404, 'MEMBERSHIP_NOT_FOUND', '회원을 찾을 수 없습니다.');
 }
 
 async function requireEvent(groupId: string, eventId: string) {

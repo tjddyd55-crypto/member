@@ -26,11 +26,29 @@ export { SharedRefreshGate } from './session-gate.js';
 export type { NoticeKind } from './notices.js';
 export { parseWon, parseWonAllowZero } from './money.js';
 export type { WonParse } from './money.js';
-export { dueStanding, summarizeFinance, summarizeLedger } from './ledger.js';
-export type { LedgerDirection, LedgerEntry, LedgerTotals } from './ledger.js';
+export { dueStanding, ledgerLines, presentYearTotals, summarizeFinance, summarizeLedger } from './ledger.js';
+export type {
+  LedgerDirection,
+  LedgerEntry,
+  LedgerLine,
+  LedgerLineEntryType,
+  LedgerTotals,
+  LedgerTransactionKind,
+  PresentYearEntry,
+  PresentYearSponsorship,
+  PresentYearTotals,
+  PresentYearTotalsInput,
+} from './ledger.js';
 export { RECEIPT_MAX_BYTES, RECEIPT_MIME_TYPES, validateReceiptUpload } from './receipt-policy.js';
 export type { ReceiptValidation } from './receipt-policy.js';
-export { buildGatheringFinanceReceiptKey, buildGatheringFolderObjectKey, buildGatheringObjectKey, buildMemberBookProfileKey, ObjectKeyError } from './object-key.js';
+export {
+  buildGatheringFinanceReceiptKey,
+  buildGatheringFolderObjectKey,
+  buildGatheringObjectKey,
+  buildGatheringSponsorshipKey,
+  buildMemberBookProfileKey,
+  ObjectKeyError,
+} from './object-key.js';
 export type { GatheringObjectFolder } from './object-key.js';
 export {
   MEDIA_PAGE_LIMIT,

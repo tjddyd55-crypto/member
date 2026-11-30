@@ -278,3 +278,4 @@
 | 2026-12-01 01:17 KST | 홈·회계 UI + DB 홈 요약 | `npm run test -w @member/api -- gathering-home-view gathering-home-ui gathering-home-summary ...` | PASS | 8 files / 57 tests (포함 `gathering-home-summary` 5, DB 127.0.0.1:55432) |
 | 2026-12-01 | 잔액 카드 | 연도 있고 `balanceWon===null` → "권한 없음"(탭 불가). 연도 없으면 카드 숨김. 0·음수는 금액 표시 | FIX | `balanceCardDisplay(balance, hasYear)` |
 | 2026-12-01 | Cursor Bugbot (PR #88) | 자동 리뷰 | SKIPPED/NOT_RUN | t141u/D-21: 서버·스키마·권한 로직 변경 없음. 잔액 null은 기존 GET /home(FINANCE_READ) 응답을 표시만 함. 실행기 리뷰+로컬 DB 테스트+CI를 게이트로 사용. `bugbot run` 미게시 |
+| 2026-12-01 | CI 회귀 테스트 | HomePane 이전 후 `gathering-t48-ui`·`gathering-invalidation`이 옛 `index.tsx` 홈을 검사 | FIX | `gathering-t48-ui.test.ts`, `gathering-invalidation.test.ts`가 `HomePane.tsx`/`home-view.ts`를 본다 |

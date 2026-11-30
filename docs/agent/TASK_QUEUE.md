@@ -25,9 +25,9 @@
 | P1-06 | YB/OB 고정 분류(enum) — 로컬 소속정보(LocalMembership) 연결 + 관리자 수동 YB→OB 전환·되돌리기 + 전환 이력(변경자·일시·사유) | REVIEW | D-9 |
 | P1-07 | 앱 미사용 회원 ↔ 앱 계정 연결: **관리자가 본인 여부 확인 후에만** link, 전화번호 일치만으로 자동 연결 금지, 과거 이력·사진 재생성 금지 | DONE | P1-05, D-8 |
 | P1-08 | 본사 최고관리자 웹에서 최초 로컬 관리자(회장 등) 지정(LOCAL_OWNER, 감사로그). 이후 로컬 회장이 사무국장 지정·권한 부여는 PHASE 5 | DONE | P1-02, D-10 |
-| P1-09 | gathering-mobile "내 로컬" 진입(드로어 전역 메뉴 맨 앞 추가 — 전역 하단 탭 바 없음) + A/B/C/D 상태 화면, 거절 시 "다시 가입 요청" (Figma 01 본문·토큰) | WAITING_QUOTA | P1-03 |
-| P1-09b | **재가입 허용(D-14)**: 거절(REJECTED)된 요청이 있어도 사용자가 다시 요청하면 새 PENDING 요청 생성(거절 이력·감사 로그는 삭제·덮어쓰기 없이 유지, 거절 사유 이력 보존), 중복 PENDING은 계속 방지(현재 200 `{created:false}` 멱등 응답 유지), 취소(WITHDRAWN) 재요청 유지, 레이트리미터 유지. `LOCAL_REQUEST_REJECTED` 거절 제거. 현재 `LocalMembership`은 (userId, localId) 유니크 한 행이므로 거절 이력은 감사 로그/`AuditLog`에 남기고 필요하면 추가형 이력 테이블로 보강(추가만). 테스트: 거절→재요청 성공, 거절 감사 로그 보존, 중복 PENDING 409, 다른 로컬 영향 없음, 재요청 후 승인/재거절, 접근은 PENDING 동안 차단. P1-09 모바일 화면보다 먼저 서버 변경 | TODO | P1-04, P1-05, D-14 |
-| P1-10 | PHASE 1 권한 통합 테스트 묶음 + 모임 회귀 | TODO | P1-01..09 |
+| P1-09 | gathering-mobile "내 로컬" 진입(드로어 전역 메뉴 맨 앞 추가 — 전역 하단 탭 바 없음) + A/B/C/D 상태 화면, 거절 시 "다시 가입 요청" (Figma 01 본문·토큰) | PAUSED (D-16: 모임 기능 출시 후) | P1-03 |
+| P1-09b | **재가입 허용(D-14)**: 거절(REJECTED)된 요청이 있어도 사용자가 다시 요청하면 새 PENDING 요청 생성(거절 이력·감사 로그는 삭제·덮어쓰기 없이 유지, 거절 사유 이력 보존), 중복 PENDING은 계속 방지(현재 200 `{created:false}` 멱등 응답 유지), 취소(WITHDRAWN) 재요청 유지, 레이트리미터 유지. `LOCAL_REQUEST_REJECTED` 거절 제거. 현재 `LocalMembership`은 (userId, localId) 유니크 한 행이므로 거절 이력은 감사 로그/`AuditLog`에 남기고 필요하면 추가형 이력 테이블로 보강(추가만). 테스트: 거절→재요청 성공, 거절 감사 로그 보존, 중복 PENDING 409, 다른 로컬 영향 없음, 재요청 후 승인/재거절, 접근은 PENDING 동안 차단. P1-09 모바일 화면보다 먼저 서버 변경 | PAUSED (D-16: 모임 기능 출시 후) | P1-04, P1-05, D-14 |
+| P1-10 | PHASE 1 권한 통합 테스트 묶음 + 모임 회귀 | PAUSED (D-16: 모임 기능 출시 후) | P1-01..09 |
 
 ## PHASE 2 — 회원수첩·내 정보
 | ID | 작업 | 상태 |
@@ -104,13 +104,13 @@
 ## 별도 트랙 (기존 약속, 이 큐와 독립)
 | ID | 작업 | 상태 |
 |---|---|---|
-| JCI-4 | 12/1 09:00 KST 루틴: 최신 main으로 vc17 AAB 빌드 → Play Console 업로드(최종 제출 전 확인) | TODO (예약됨) |
-| JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | WAITING_QUOTA (HA-01·HA-02 DONE, 코드는 Codex 한도 해제 후) |
+| JCI-4 | vc17 AAB 빌드 → Play 업로드: **연기(D-16)** — HA 출시 단계(REL)에서 `release/gathering-ha` 승격 후 main 기준으로 빌드 | POSTPONED |
+| JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | WAITING_QUOTA — 최우선(D-16) (HA-01·HA-02 DONE, 코드는 Codex 한도 해제 후) |
 
 ## 홈·회계 개편 (JCI-6, 별도 워크스트림)
 기준: 사용자 지시문(2026-11-30) · 설계 `docs/gathering/19-home-accounting-plan.md` · 결정 `DECISIONS.md` HA-D1~HA-D12 · Figma `ZoATym2M1Kn3NwQjCFqj0n`(확정본 node `5:2` 회계 메인, `5:74` 내역 추가, `14:75` 홈, `14:145` 행사별 장부 상세, `14:211` 지난 기록 목록, `14:271` 지난 연도 장부 읽기 전용).
-브랜치 `feat/home-accounting-<단계>` → PR → `develop`(로컬 회원수첩 브랜치와 분리). 병합 순서는 설계 문서 §3.1. 마이그레이션은 추가형만, 운영 DB·Production은 사용자 승인 후.
-Codex 사용량은 JCI-5와 공유: 기본 순서는 JCI-5 P1-09b → P1-09 → P1-10 완료 후 HA-03부터.
+브랜치 `feat/home-accounting-<단계>` → PR → **`release/gathering-ha`**(main `1a63143` 기준, D-18) → 병합마다 `develop` 동기화. 병합 순서는 설계 문서 §3.1. 마이그레이션은 추가형만, 운영 DB·Production은 사용자 승인 후.
+**순서 변경(2026-11-30, D-16)**: HA-03부터 바로 시작(JCI-5 P1-09b/P1-09/P1-10 은 출시 후로 보류). 운영 데이터 변경 금지(D-17).
 각 단계 Codex 프롬프트는 작업 박스 `/workspace/jci-codex/prompts/{p1-09b,p1-09,p1-10,ha-03…ha-14}.md`에 준비됨(2026-11-30, 저장소 미포함). 회계 테스트 합성 픽스처 S1~S8·속성 테스트 P 포함.
 
 | ID | 작업 | 상태 | 브랜치/PR | 비고 |
@@ -118,14 +118,15 @@ Codex 사용량은 JCI-5와 공유: 기본 순서는 JCI-5 P1-09b → P1-09 → 
 | HA-01 | STEP 1 기존 홈·회계 코드 분석(연도·인계·합계·기초잔액·회비·영수증·행사별 회계), 중복 계산 위험 7개, JCI-5 충돌 지점, 설계 문서 | DONE | `docs/home-accounting-plan` | 설계 문서 §1~4. 코드 변경 없음 |
 | HA-02 | STEP 2 Figma 보정: 회계 메인 확정본(기초잔액 카드 삭제, 총수입/총지출 + 전체 폭 현재 잔액, 찬조·협찬 필터, 4개 탭) + 내역 추가(찬조·협찬) 화면 | DONE | Figma `5:2`, `5:74` | 원본 01~04 보존, 가상 이름만. 스크린샷 대조 완료 |
 | HA-03 | 도메인: 표시용 합계 `presentYearTotals`(인계 이월 → 수입/결손 → 지출, 잔액 불변), 찬조 비합산, 단위 테스트 | WAITING_QUOTA | `feat/home-accounting-api` | `packages/gathering-domain/src/ledger.ts` |
-| HA-04 | 추가형 마이그레이션: `gathering_sponsorships`, `gathering_sponsorship_attachments`, 거래 `kind`/`carryOverSourceYear`/`carryOverHandoverId`/`relatedMembershipId`/`counterpartyName`, 수동 이월 부분 유니크 인덱스, 영수증 `transactionId`(SET NULL) | TODO | `feat/home-accounting-api` | P1-09b 병합 후 develop 리베이스 뒤 생성(타임스탬프 순서) |
+| HA-04 | 추가형 마이그레이션: `gathering_sponsorships`, `gathering_sponsorship_attachments`, 거래 `kind`/`carryOverSourceYear`/`carryOverHandoverId`/`relatedMembershipId`/`counterpartyName`, 수동 이월 부분 유니크 인덱스, 영수증 `transactionId`(SET NULL) | TODO | `feat/home-accounting-api` | `release/gathering-ha` 리베이스 후 생성, 타임스탬프는 develop 로컬 마이그레이션보다 늦게, 데이터 변경문 금지 |
 | HA-05 | API 찬조·협찬 CRUD(소프트 삭제)·첨부 업로드/다운로드·회원별/행사별 조회·권한(FINANCE_WRITE/RECEIPT_WRITE)·마감 연도 409·감사로그 + 테스트 | TODO | `feat/home-accounting-api` | 설계 §4.3, §4.5 |
 | HA-06 | API 이월 수입 검증(첫 해 1회, 인계 기초잔액 있으면 409, 이전 연도 존재 시 409), 통합 장부 조회(`ledger?type=`), 행사별 장부 확장(날짜·찬조·영수증 수), 지난 기록 목록, 기존 요약 응답 추가형 확장 + 테스트 | TODO | `feat/home-accounting-api` | 인계 로직·스냅샷 형식 무변경 |
 | HA-07 | API 홈 요약 `GET /home`(운영 연도·상태·회장단·회원/행사/사진 수·잔액·다음/최근 행사) + 테스트 | TODO | `feat/home-accounting-api` | 설계 §4.7 |
-| HA-08 | 모바일 회계 메인 개편: 연도 칩 제거, 3개 요약, 4개 탭, 필터 칩(찬조·협찬 포함), 통합 목록, 추가 버튼 2개, 회비 중복 안내 | TODO | `feat/home-accounting-mobile-ledger` | P1-09 병합 후 시작 |
+| HA-08 | 모바일 회계 메인 개편: 연도 칩 제거, 3개 요약, 4개 탭, 필터 칩(찬조·협찬 포함), 통합 목록, 추가 버튼 2개, 회비 중복 안내 | TODO | `feat/home-accounting-mobile-ledger` | API PR 이 `release/gathering-ha` 에 병합된 뒤 시작 |
 | HA-09 | 모바일 내역 추가 화면(수입/지출/찬조·협찬 세그먼트, 찬조 금액·수량 선택, 회원 선택/직접 입력, 사진·증빙) | TODO | `feat/home-accounting-mobile-ledger` | 기존 입력 코드 재사용 |
 | HA-10 | 모바일 행사별 장부·회원 회비(미납 금액)·영수증 탭·회원별 찬조 이력 | TODO | `feat/home-accounting-mobile-ledger` | 기존 영수증 저장·연결 유지 |
 | HA-11 | 모바일 홈 개편(올해 중심 대시보드, "회장단", 권한별 빠른 실행) | TODO | `feat/home-accounting-home` | |
 | HA-12 | 지난 기록 화면(홈·회계에서 진입, 연도 목록·인계 완료 배지, 읽기 전용 장부) | TODO | `feat/home-accounting-home` | 기록 없는 연도 미생성 |
 | HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | TODO | 각 PR | |
 | HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | TODO | — | D-13 |
+| REL | 출시: `release/gathering-ha` → `main` 승격 PR(merge commit) · Production 배포/HA 추가형 마이그레이션 운영 DB 적용 · vc17 AAB · Play 업로드 — **각 단계 사용자 승인**, 운영 데이터 무변경, EAS Update(#58) 제외 권장 | TODO | `release/gathering-ha` | 박스 `/workspace/jci-codex/prompts/release.md` |

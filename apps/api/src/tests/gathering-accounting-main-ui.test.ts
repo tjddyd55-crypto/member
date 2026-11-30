@@ -43,6 +43,23 @@ describe('회계 메인 화면 구조 (HA-08)', () => {
     );
     expect(mainSource).toContain('ledgerRequestSeq');
   });
+  it('장부 로드 effect는 연도·탭·필터만 의존하고 summary 객체 전체로 목록을 비우지 않는다', () => {
+    expect(pane).toContain('const financeYear = summary?.year');
+    expect(pane).toMatch(/\[groupId,\s*financeYear\]/);
+    expect(pane).toMatch(/\[\s*financeYear,\s*ledgerFilter,\s*loadLedger,\s*mainTab\s*\]/);
+    expect(pane).not.toMatch(
+      /useEffect\([\s\S]*?loadLedger\(ledgerFilter\)[\s\S]*?\],\s*\[[^\]]*\bsummary\s*,/,
+    );
+    expect(pane).not.toMatch(/const reloadLedger[\s\S]{0,400}setLedgerItems\(\[\]\)/);
+  });
+  it('영수증 탭은 조회·첨부 성공 시 이전 Notice를 지운다', () => {
+    const receiptsPane = mainSource.slice(
+      mainSource.indexOf('function ReceiptsTab'),
+      mainSource.indexOf('export function TransactionEditorModal'),
+    );
+    expect(receiptsPane).toMatch(/setMessage\(''\)[\s\S]*setStatus\('ready'\)/);
+    expect(receiptsPane).toMatch(/uploadPending\.current = true;[\s\S]*setMessage\(''\)/);
+  });
   it('거래 행 탭 시 수정 모달에 selected를 넘긴다', () => {
     expect(mainSource).toContain("entryType === 'TRANSACTION'");
     expect(mainSource).toContain('setSelectedTransaction');

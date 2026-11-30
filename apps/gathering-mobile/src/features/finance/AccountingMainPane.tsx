@@ -79,16 +79,18 @@ export function GroupFinancePane({
   const loadSummary = useRefreshLoad(readSummary);
   useInvalidatedRefresh(groupId, 'finance', loadSummary);
 
+  const financeYear = summary?.year;
+
   const loadLedger = useCallback(
     async (filter: LedgerFilterType, cursor?: string | null, append = false) => {
-      if (!summary) return;
+      if (financeYear === undefined) return;
       if (!append) {
         ledgerRequestSeq.current += 1;
       }
       const requestId = ledgerRequestSeq.current;
       setLedgerLoading(true);
       try {
-        const page = await api.financeLedger(groupId, summary.year, {
+        const page = await api.financeLedger(groupId, financeYear, {
           type: filter,
           cursor: cursor ?? undefined,
         });
@@ -104,22 +106,20 @@ export function GroupFinancePane({
         }
       }
     },
-    [groupId, summary],
+    [groupId, financeYear],
   );
 
   const reloadLedger = useCallback(() => {
-    if (!summary || mainTab !== 'all') return;
-    setLedgerItems([]);
+    if (financeYear === undefined || mainTab !== 'all') return;
     setLedgerCursor(null);
     void loadLedger(ledgerFilter);
-  }, [ledgerFilter, loadLedger, mainTab, summary]);
+  }, [financeYear, ledgerFilter, loadLedger, mainTab]);
 
   useEffect(() => {
-    if (!summary || mainTab !== 'all') return;
-    setLedgerItems([]);
+    if (financeYear === undefined || mainTab !== 'all') return;
     setLedgerCursor(null);
     void loadLedger(ledgerFilter);
-  }, [summary?.year, mainTab, ledgerFilter, loadLedger, summary]);
+  }, [financeYear, ledgerFilter, loadLedger, mainTab]);
 
   const closed = summary?.status === 'CLOSED';
   const writable = canWrite && !closed;
@@ -503,6 +503,7 @@ function ReceiptsTab({
           }),
       );
       setThumbs(Object.fromEntries(urls.filter((entry) => entry !== null)));
+      setMessage('');
       setStatus('ready');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '영수증을 불러오지 못했습니다.');
@@ -517,6 +518,7 @@ function ReceiptsTab({
   const attach = async (photos: boolean) => {
     if (uploadPending.current) return;
     uploadPending.current = true;
+    setMessage('');
     setAttaching(true);
     try {
       let files: Array<{ uri: string; mimeType: string; sizeBytes: number; originalName?: string }>;
@@ -585,6 +587,7 @@ function ReceiptsTab({
           <Pressable
             key={receipt.id}
             onPress={async () => {
+              setMessage('');
               try {
                 const file = thumbs[receipt.id]
                   ? { url: thumbs[receipt.id] }

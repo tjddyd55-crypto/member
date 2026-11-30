@@ -209,3 +209,10 @@
 |---|---|---|---|---|
 | 2026-11-30 | Bugbot 4건 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui gathering-fiscal-year-ui gathering-finance-amount-ui` | PASS | 38개 |
 | 2026-11-30 | 모바일 타입 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0 |
+
+## PR #81 Bugbot 수정 (develop 동기화)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-11-30 | Bugbot 2건 회귀 | `npm run test -w @member/api -- gathering-accounting-main-ui` | PASS | 14개 |
+| 2026-11-30 | 모바일 타입 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0 |

@@ -42,6 +42,27 @@ export function globalMenuNavigation() {
   return 'reset' as const;
 }
 
+export type GatheringGroupTab = 'home' | 'members' | 'schedule' | 'photos' | 'finance' | 'documents';
+
+export function gatheringGroupTab(view: unknown): GatheringGroupTab {
+  switch (view) {
+    case 'members':
+    case 'schedule':
+    case 'photos':
+    case 'finance':
+    case 'documents':
+      return view;
+    default:
+      return 'home';
+  }
+}
+
+/** Bottom tabs share one route. Back from a non-home tab must stay in that group. */
+export function shouldReturnToGroupHome(pathname: string, view: unknown): boolean {
+  const group = pathname.match(/^\/groups\/([^/]+)\/?$/);
+  return !!group && group[1] !== 'create' && gatheringGroupTab(view) !== 'home';
+}
+
 /** Menu resets have no back stack; Android back should still return to a parent screen. */
 export function hardwareBackDestination(pathname: string, canGoBack: boolean): string | null {
   const group = pathname.match(/^\/groups\/([^/]+)(?:\/|$)/);

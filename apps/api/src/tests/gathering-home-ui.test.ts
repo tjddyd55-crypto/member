@@ -16,10 +16,11 @@ describe('모바일 홈 화면 구조 (HA-11)', () => {
     expect(homePane).not.toMatch(/연도\s*선택/);
   });
 
-  it('문구 "회장단"을 사용하고 "임원단"을 쓰지 않는다', () => {
-    expect(homePane).toContain('올해 회장단');
-    expect(homePane).toContain('회장단');
-    expect(homeView).toContain('회장단');
+  it('문구 "집행부"를 사용하고 "회장단"·"임원단"을 쓰지 않는다', () => {
+    expect(homePane).toContain('올해 집행부');
+    expect(homeView).toContain('집행부');
+    expect(homePane).not.toContain('회장단');
+    expect(homeView).not.toContain('회장단');
     expect(homePane).not.toContain('임원단');
   });
 

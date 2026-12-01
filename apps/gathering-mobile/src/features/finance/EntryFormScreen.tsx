@@ -15,6 +15,7 @@ import {
   Screen,
   TextField,
 } from '../../design/ui';
+import { useAppAlert } from '../../design/dialog';
 import { useToast } from '../../design/toast';
 import { theme } from '../../theme';
 import { paidAtFromCalendarDate } from '../forms/values';
@@ -25,6 +26,7 @@ import { duesEntryNotice } from './ledger-view';
 import { fileName, receiptMime } from './receipt-mime';
 import {
   sponsorshipDraftToBody,
+  sponsorshipViewToDraft,
   type SponsorshipDraft,
   type SponsorshipKind,
 } from './sponsorship-form';
@@ -47,12 +49,16 @@ export function EntryFormScreen({
   groupId,
   initialSegment,
   initialEventId,
+  sponsorshipId,
 }: {
   groupId: string;
   initialSegment: EntrySegment;
   initialEventId?: string | null;
+  sponsorshipId?: string;
 }) {
   const toast = useToast();
+  const { alert } = useAppAlert();
+  const editingSponsorship = Boolean(sponsorshipId);
   const [segment, setSegment] = useState<EntrySegment>(initialSegment);
   const [summary, setSummary] = useState<GatheringFinanceSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -96,12 +102,23 @@ export function EntryFormScreen({
     try {
       const result = await api.finance(groupId);
       setSummary(result);
+      if (sponsorshipId) {
+        const page = await api.yearSponsorships(groupId, result.year);
+        const row = page.items.find((item) => item.id === sponsorshipId);
+        if (!row) {
+          setLoadError('찬조·협찬 기록을 찾을 수 없습니다.');
+          return;
+        }
+        setSponsorDraft(sponsorshipViewToDraft(row));
+        setProviderManual(!row.providerMembershipId);
+        setSegment('sponsorship');
+      }
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : '회계 정보를 불러오지 못했습니다.');
     } finally {
       setLoading(false);
     }
-  }, [groupId]);
+  }, [groupId, sponsorshipId]);
 
   useEffect(() => {
     void loadSummary();
@@ -266,8 +283,10 @@ export function EntryFormScreen({
     }
     setSaving(true);
     try {
-      const created = await api.createSponsorship(groupId, financeYear, built.body);
-      const upload = await uploadSponsorshipAttachments(created.id);
+      const savedId = sponsorshipId
+        ? (await api.updateSponsorship(groupId, sponsorshipId, built.body)).id
+        : (await api.createSponsorship(groupId, financeYear, built.body)).id;
+      const upload = await uploadSponsorshipAttachments(savedId);
       if (upload.failed > 0) {
         toast('저장되었으나 일부 증빙을 올리지 못했습니다.');
       } else {
@@ -279,6 +298,30 @@ export function EntryFormScreen({
     } finally {
       setSaving(false);
     }
+  };
+
+  const removeSponsorship = () => {
+    if (!sponsorshipId || saving) return;
+    alert('이 찬조·협찬 기록을 삭제할까요?', undefined, [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: () => {
+          setSaving(true);
+          void api
+            .deleteSponsorship(groupId, sponsorshipId)
+            .then(() => {
+              toast('삭제되었습니다.');
+              router.back();
+            })
+            .catch((error: unknown) =>
+              setFormError(error instanceof Error ? error.message : '삭제하지 못했습니다.'),
+            )
+            .finally(() => setSaving(false));
+        },
+      },
+    ]);
   };
 
   if (loading) {
@@ -301,8 +344,12 @@ export function EntryFormScreen({
   if (yearClosed) {
     return (
       <Screen scroll>
-        <Text style={styles.title}>내역 추가</Text>
-        <Notice>마감된 회계 연도에는 새 내역을 등록할 수 없습니다.</Notice>
+        <Text style={styles.title}>{editingSponsorship ? '찬조·협찬 수정' : '내역 추가'}</Text>
+        <Notice>
+          {editingSponsorship
+            ? '마감된 회계연도의 기록은 수정·삭제할 수 없습니다.'
+            : '마감된 회계 연도에는 새 내역을 등록할 수 없습니다.'}
+        </Notice>
         <Button label="돌아가기" variant="text" onPress={() => router.back()} />
       </Screen>
     );
@@ -310,7 +357,8 @@ export function EntryFormScreen({
 
   return (
     <Screen scroll>
-      <Text style={styles.title}>내역 추가</Text>
+      <Text style={styles.title}>{editingSponsorship ? '찬조·협찬 수정' : '내역 추가'}</Text>
+      {editingSponsorship ? null : (
       <View style={styles.segmentRow}>
         {(
           [
@@ -334,6 +382,7 @@ export function EntryFormScreen({
           </Pressable>
         ))}
       </View>
+      )}
 
       {segment === 'sponsorship' ? (
         <View
@@ -541,6 +590,17 @@ export function EntryFormScreen({
             maxLength={500}
           />
           <Button label="저장" loading={saving} onPress={() => void saveSponsorship()} />
+          {editingSponsorship ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="삭제"
+              disabled={saving}
+              onPress={removeSponsorship}
+              style={{ padding: 12, alignItems: 'center', opacity: saving ? 0.4 : 1 }}
+            >
+              <Text style={{ color: '#B42318', fontWeight: '600' }}>삭제</Text>
+            </Pressable>
+          ) : null}
         </View>
       )}
 

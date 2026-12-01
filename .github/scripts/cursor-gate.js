@@ -3,9 +3,11 @@
 // - cursor-ready 라벨이 붙으면 조건을 검사한다.
 // - 통과하면 cursor-ready 를 떼고 cursor-in-progress 를 붙인 뒤 Cursor Automation 웹훅을 호출한다.
 //   (Cursor 의 GitHub 라벨 트리거는 PR 라벨 전용이라 Issue 라벨에는 반응하지 않는다.)
-//   웹훅 호출이 실패하면 cursor-failed 로 바꾸고 사유를 남긴다.
+//   웹훅 호출이 실패하면 cursor-failed 로 바꾸고 사유를 남긴 뒤 대기열을 진행한다.
 // - 통과하지 못하면 개발을 시작하지 않고 사유를 Issue 댓글로 남긴다.
-// - 진행 중 작업이 끝나면(활성 라벨 제거·Issue 종료) 대기 중인 다음 Issue 를 검사한다.
+// - 진행 중 작업이 끝나면(활성 라벨 제거·Issue 종료·시간 초과) 대기 중인 다음 Issue 를 검사한다.
+// - 고위험/승인 필요 작업은 Issue 댓글(/cursor-approve)만으로 시작하지 않는다.
+//   GitHub Environment(cursor-approval) 검토 또는 같은 환경을 거치는 workflow_dispatch 만 승인으로 본다.
 //
 // 이 스크립트가 GITHUB_TOKEN 으로 바꾼 라벨·댓글은 GitHub 정책상 워크플로를 다시 실행하지 않는다.
 // 그래서 게이트가 자기 이벤트로 반복 실행되지 않는다.
@@ -14,10 +16,30 @@ const fs = require('fs');
 const path = require('path');
 
 const MARK = 'cursor-gate';
+const STATUS_LABEL = { PASS: 'cursor-review', FAIL: 'cursor-failed', BLOCKED: 'cursor-blocked' };
 
 function loadConfig(root) {
   const file = path.join(root || process.cwd(), '.github', 'cursor-automation.json');
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  return normalizeConfig(JSON.parse(fs.readFileSync(file, 'utf8')));
+}
+
+function normalizeConfig(raw) {
+  const cfg = Object.assign({}, raw);
+  const timeout = Number(cfg.stuck_timeout_minutes);
+  cfg.stuck_timeout_minutes = Number.isFinite(timeout) && timeout > 0 ? timeout : 90;
+  const envName = String(cfg.approval_environment || 'cursor-approval').trim();
+  cfg.approval_environment = envName || 'cursor-approval';
+  const max = Number(cfg.max_concurrent);
+  cfg.max_concurrent = Number.isFinite(max) && max > 0 ? max : 1;
+  return cfg;
+}
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function defaultNow() {
+  return Date.now();
 }
 
 // Issue 본문을 "### 제목" 단위로 나눈다. Issue Form 과 ISSUE_FORMAT.md 둘 다 같은 형식이다.
@@ -70,12 +92,26 @@ function ciEq(a, b) {
   return String(a).toLowerCase() === String(b).toLowerCase();
 }
 
+function excludeSet(exclude) {
+  if (exclude == null) return new Set();
+  return new Set(Array.isArray(exclude) ? exclude.map(Number) : [Number(exclude)]);
+}
+
+function approvalReasons(sections, labels, risk) {
+  const need = [];
+  if (risk === 'high') need.push('위험도 높음');
+  if (/^예/.test((sections['사용자 승인 필요 여부'] || '').trim())) need.push('사용자 승인 필요 = 예');
+  if (/운영/.test(sections['배포 허용 여부'] || '')) need.push('운영 배포 허용 요청');
+  if (labels.includes('approval-required')) need.push('approval-required 라벨');
+  return need;
+}
+
 async function addLabels(github, ctx, number, labels) {
   if (labels.length) await github.rest.issues.addLabels({ ...ctx, issue_number: number, labels });
 }
 
 async function removeLabel(github, ctx, number, name, current) {
-  if (!current.includes(name)) return;
+  if (current && !current.includes(name)) return;
   try {
     await github.rest.issues.removeLabel({ ...ctx, issue_number: number, name });
   } catch (e) {
@@ -87,15 +123,49 @@ async function comment(github, ctx, number, body) {
   await github.rest.issues.createComment({ ...ctx, issue_number: number, body });
 }
 
+async function fetchIssue(github, ctx, number) {
+  const { data } = await github.rest.issues.get({ ...ctx, issue_number: number });
+  return data;
+}
+
 async function activeIssues(github, ctx, cfg, exclude) {
   const seen = new Map();
+  const skip = excludeSet(exclude);
   for (const label of cfg.active_labels) {
     const items = await github.paginate(github.rest.issues.listForRepo, {
       ...ctx, state: 'open', labels: label, per_page: 100,
     });
-    for (const it of items) if (!it.pull_request && it.number !== exclude) seen.set(it.number, it);
+    for (const it of items) {
+      if (it.pull_request || skip.has(it.number)) continue;
+      seen.set(it.number, it);
+    }
   }
   return [...seen.values()];
+}
+
+// 목록 API 지연을 고려해 각 Issue 를 다시 읽고, 끝난 작업을 명시적으로 제외한다.
+async function listActiveFresh(github, ctx, cfg, exclude, clock) {
+  const skip = excludeSet(exclude);
+  const sleep = (clock && clock.sleep) || defaultSleep;
+  let last = [];
+  const retries = 3;
+  for (let i = 0; i < retries; i++) {
+    const listed = await activeIssues(github, ctx, cfg, [...skip]);
+    const confirmed = [];
+    for (const it of listed) {
+      if (skip.has(it.number)) continue;
+      const fresh = await fetchIssue(github, ctx, it.number);
+      const labels = labelNamesOf(fresh);
+      if (fresh.state === 'open' && !fresh.pull_request && cfg.active_labels.some((l) => labels.includes(l))) {
+        confirmed.push(fresh);
+      }
+    }
+    last = confirmed;
+    const stale = listed.length !== confirmed.length;
+    if (!stale || i === retries - 1) return confirmed;
+    await sleep(200 * (2 ** i));
+  }
+  return last;
 }
 
 async function hasApproval(github, ctx, cfg, number) {
@@ -103,8 +173,8 @@ async function hasApproval(github, ctx, cfg, number) {
     ...ctx, issue_number: number, per_page: 100,
   });
   return comments.some(
-    (c) => cfg.approvers.some((a) => ciEq(a, c.user.login)) &&
-      c.body.trim().startsWith(cfg.approve_command)
+    (c) => cfg.approvers.some((a) => ciEq(a, c.user && c.user.login)) &&
+      String(c.body || '').trim().startsWith(cfg.approve_command)
   );
 }
 
@@ -127,9 +197,48 @@ async function unmetPrerequisites(github, ctx, numbers) {
   return unmet;
 }
 
+// in-progress 를 먼저 붙인 뒤 실제 활성 수를 다시 읽어, 두 실행이 동시에 시작하지 않게 한다.
+async function claimStart(github, ctx, cfg, issue, labels, clock, exclude) {
+  const number = issue.number;
+  const fresh = await fetchIssue(github, ctx, number);
+  const fl = labelNamesOf(fresh);
+  if (fl.some((l) => cfg.active_labels.includes(l) || cfg.finished_labels.includes(l))) {
+    return 'duplicate';
+  }
+  if (!fl.includes(cfg.start_label)) {
+    await addLabels(github, ctx, number, [cfg.start_label]);
+    fl.push(cfg.start_label);
+    labels.push(cfg.start_label);
+  }
+  const active = await listActiveFresh(github, ctx, cfg, exclude, clock);
+  if (active.length <= cfg.max_concurrent) return 'claimed';
+  const ranked = active.slice().sort((a, b) => a.number - b.number || a.number);
+  const keep = new Set(ranked.slice(0, cfg.max_concurrent).map((i) => i.number));
+  if (!keep.has(number)) {
+    await removeLabel(github, ctx, number, cfg.start_label, fl);
+    const idx = labels.indexOf(cfg.start_label);
+    if (idx !== -1) labels.splice(idx, 1);
+    return 'queued';
+  }
+  return 'claimed';
+}
+
+async function failAndDequeue({ github, ctx, cfg, issue, labels, runUrl, runId, core, webhook, clock, exclude, reason, marker }) {
+  const number = issue.number;
+  const footer = `\n\n<sub>게이트 실행: [${runId}](${runUrl}) · Issue #${number}</sub>`;
+  const now = labels || labelNamesOf(issue);
+  await removeLabel(github, ctx, number, cfg.start_label, now);
+  await removeLabel(github, ctx, number, 'cursor-testing', now);
+  if (!now.includes('cursor-failed')) await addLabels(github, ctx, number, ['cursor-failed']);
+  await comment(github, ctx, number,
+    `<!-- ${MARK}:${marker} issue=${number} run=${runId} -->\n${reason}${footer}`);
+  await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [...(exclude || []), number] });
+  return 'failed';
+}
+
 // 한 Issue 를 검사하고 결과대로 라벨/댓글을 바꾼다.
-// 반환값: 'started' | 'queued' | 'blocked' | 'approval' | 'ignored' | 'paused'
-async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, runId, quietQueue, webhook }) {
+// 반환값: 'started' | 'queued' | 'blocked' | 'approval' | 'ignored' | 'paused' | 'webhook_failed' | 'duplicate'
+async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, runId, quietQueue, webhook, clock, excludeActive, humanApproved, core }) {
   const number = issue.number;
   const labels = labelNamesOf(issue);
   const full = `${ctx.owner}/${ctx.repo}`;
@@ -137,8 +246,8 @@ async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, run
 
   if (issue.pull_request) return 'ignored';
   if (issue.state !== 'open') return 'ignored';
-  // 1) 봇 자신의 이벤트는 무시 (자기 댓글·라벨로 반복 실행 방지)
-  if (actorType === 'Bot') return 'ignored';
+  // 1) 봇 자신의 이벤트는 무시 (자기 댓글·라벨로 반복 실행 방지). 사람이 승인한 시작 경로는 예외.
+  if (actorType === 'Bot' && !humanApproved) return 'ignored';
 
   if (!cfg.enabled) {
     await removeLabel(github, ctx, number, cfg.trigger_label, labels);
@@ -174,23 +283,28 @@ async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, run
     return 'blocked';
   }
 
-  // 7) 사용자 승인 필요 여부
+  // 7) 사용자 승인. 댓글 /cursor-approve 만으로는 부족하다. GitHub Environment 검토가 필요하다.
   const risk = riskOf(sections, labels);
-  const needApproval = [];
-  if (risk === 'high') needApproval.push('위험도 높음');
-  if (/^예/.test((sections['사용자 승인 필요 여부'] || '').trim())) needApproval.push('사용자 승인 필요 = 예');
-  if (/운영/.test(sections['배포 허용 여부'] || '')) needApproval.push('운영 배포 허용 요청');
-  if (labels.includes('approval-required')) needApproval.push('approval-required 라벨');
-  if (needApproval.length && !(await hasApproval(github, ctx, cfg, number))) {
+  const needApproval = approvalReasons(sections, labels, risk);
+  if (needApproval.length && !humanApproved) {
     await removeLabel(github, ctx, number, cfg.trigger_label, labels);
     await addLabels(github, ctx, number, ['approval-required']);
+    if (core && core.setOutput) {
+      core.setOutput('needs_approval', 'true');
+      core.setOutput('issue_number', String(number));
+    }
     await comment(github, ctx, number,
-      `<!-- ${MARK}:approval issue=${number} run=${runId} -->\n**[사용자 승인 대기 · 개발 시작 안 함]** 사유: ${needApproval.join(', ')}\n\n승인권자(${cfg.approvers.map((a) => '@' + a).join(', ')})가 이 Issue에 \`${cfg.approve_command}\` 댓글을 남긴 뒤 \`${cfg.trigger_label}\` 라벨을 다시 붙이면 진행합니다.${footer}`);
+      `<!-- ${MARK}:approval issue=${number} run=${runId} -->\n**[사용자 승인 대기 · 개발 시작 안 함]** 사유: ${needApproval.join(', ')}\n\n` +
+      `이 작업은 GitHub 에서 직접 승인해야 합니다. ChatGPT/GPT 는 승인하지 마세요. Issue 댓글 \`${cfg.approve_command || '/cursor-approve'}\` 만으로는 실행되지 않습니다.\n\n` +
+      `승인 방법 (택 1):\n` +
+      `1. 이 워크플로 실행의 **Review deployments** 에서 \`${cfg.approval_environment}\` 환경을 승인합니다 (GitHub 웹 또는 모바일).\n` +
+      `2. 저장소 **Actions → cursor-gate → Run workflow** 에서 \`approve_issue\` 에 \`${number}\` 를 넣고 실행한 뒤, 같은 환경 검토를 승인합니다.\n` +
+      `승인권자: ${cfg.approvers.map((a) => '@' + a).join(', ')}.${footer}`);
     return 'approval';
   }
 
-  // 8) 프로젝트당 동시 실행 제한 (대기열)
-  const running = await activeIssues(github, ctx, cfg, number);
+  // 8) 프로젝트당 동시 실행 제한 (대기열). 목록은 항상 다시 읽고, 방금 끝난 Issue 는 제외한다.
+  const running = await listActiveFresh(github, ctx, cfg, [number, ...(excludeActive || [])], clock);
   if (running.length >= cfg.max_concurrent) {
     if (!quietQueue) {
       await comment(github, ctx, number,
@@ -199,26 +313,39 @@ async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, run
     return 'queued';
   }
 
+  // 방금 끝난 Issue 만 제외한다. 자기 자신은 포함해야 동시 claim 을 감지한다.
+  const claim = await claimStart(github, ctx, cfg, issue, labels, clock, excludeActive || []);
+  if (claim === 'duplicate') {
+    return 'blocked';
+  }
+  if (claim === 'queued') {
+    if (!quietQueue) {
+      await comment(github, ctx, number,
+        `<!-- ${MARK}:queued issue=${number} run=${runId} -->\n**[대기열 등록]** 다른 실행이 먼저 시작되어 이 작업은 대기합니다. 앞 작업이 끝나면 자동으로 다시 검사합니다. \`${cfg.trigger_label}\` 라벨은 유지됩니다.${footer}`);
+    }
+    return 'queued';
+  }
+
   // 통과: 위험도 라벨 동기화 → 상태 전환 → Cursor Automation 웹훅 호출
-  // 웹훅은 여기(모든 조건 통과 직후)에서만 호출한다. 승인·중복·동시 제한을 우회하지 않는다.
   const add = [];
   if (risk && !labels.includes(`risk-${risk}`)) add.push(`risk-${risk}`);
   for (const l of ['cursor-draft', 'cursor-blocked', 'cursor-failed', 'approval-required', cfg.trigger_label]) {
     await removeLabel(github, ctx, number, l, labels);
   }
+  if (add.length) await addLabels(github, ctx, number, add);
   const executionId = `gate-${runId}-issue-${number}`;
   const baseBranch = String(cfg.base_branch || '').trim();
   await comment(github, ctx, number,
-    `<!-- ${MARK}:start issue=${number} run=${runId} -->\n**[게이트 통과 · Cursor 실행 요청]** 필수 항목, 요청자, 중복, 선행 작업, 승인, 동시 실행 조건을 모두 확인했습니다. 실행 ID: \`${executionId}\`. 위험도: ${risk || '미확인'}. 기준 브랜치: \`${baseBranch || '미설정'}\`.${footer}`);
-  await addLabels(github, ctx, number, [...add, cfg.start_label]);
+    `<!-- ${MARK}:start issue=${number} run=${runId} -->\n**[게이트 통과 · Cursor 실행 요청]** 필수 항목, 요청자, 중복, 선행 작업, 승인, 동시 실행 조건을 모두 확인했습니다. 실행 ID: \`${executionId}\`. 위험도: ${risk || '미확인'}. 기준 브랜치: \`${baseBranch || '미설정'}\`.${humanApproved ? ' 사용자 승인: GitHub Environment 검토.' : ''}${footer}`);
 
   const hook = await notifyCursor({ webhook, ctx, issue, runId, runUrl, executionId, risk, baseBranch });
   if (!hook.ok) {
-    const now = labelNamesOf((await github.rest.issues.get({ ...ctx, issue_number: number })).data);
+    const now = labelNamesOf(await fetchIssue(github, ctx, number));
     await removeLabel(github, ctx, number, cfg.start_label, now);
     await addLabels(github, ctx, number, ['cursor-failed']);
     await comment(github, ctx, number,
-      `<!-- ${MARK}:webhook-failed issue=${number} run=${runId} -->\n**[Cursor 호출 실패 · FAIL]** 게이트는 통과했지만 Cursor Automation 웹훅 호출에 실패해 개발이 시작되지 않았습니다. 사유: ${hook.reason}\n\n원인을 해결한 뒤 \`cursor-failed\` 를 떼고 \`${cfg.trigger_label}\` 를 다시 붙이세요.${footer}`);
+      `<!-- ${MARK}:webhook-failed issue=${number} run=${runId} -->\n**[Cursor 호출 실패 · FAIL]** 게이트는 통과했지만 Cursor Automation 웹훅 호출에 실패해 개발이 시작되지 않았습니다. 사유: ${hook.reason}\n\n이 Issue 는 자동으로 다시 실행하지 않습니다. 원인을 해결한 뒤 \`cursor-failed\` 를 떼고 \`${cfg.trigger_label}\` 를 다시 붙이세요.${footer}`);
+    await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [number] });
     return 'webhook_failed';
   }
   await comment(github, ctx, number,
@@ -298,33 +425,42 @@ async function labelActor(github, ctx, number, label) {
 }
 
 // 대기 중인 cursor-ready Issue 중 priority-high 우선, 오래된 순으로 하나씩 검사
-async function dequeue({ github, ctx, cfg, runUrl, runId, core, webhook }) {
+async function dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude }) {
   if (!cfg.enabled) return core.info('paused: dequeue skipped');
   const waiting = (await github.paginate(github.rest.issues.listForRepo, {
     ...ctx, state: 'open', labels: cfg.trigger_label, per_page: 100,
-  })).filter((it) => !it.pull_request);
+  })).filter((it) => !it.pull_request && !(excludeSet(exclude).has(it.number)));
   waiting.sort((a, b) => {
     const pa = labelNamesOf(a).includes('priority-high') ? 0 : 1;
     const pb = labelNamesOf(b).includes('priority-high') ? 0 : 1;
     return pa - pb || new Date(a.created_at) - new Date(b.created_at);
   });
   for (const issue of waiting) {
-    const who = await labelActor(github, ctx, issue.number, cfg.trigger_label);
-    const r = await evaluate({ github, ctx, cfg, issue, actor: who.login, actorType: who.type, runUrl, runId, quietQueue: true, webhook });
+    const live = await fetchIssue(github, ctx, issue.number);
+    const who = await labelActor(github, ctx, live.number, cfg.trigger_label);
+    const r = await evaluate({
+      github, ctx, cfg, issue: live, actor: who.login, actorType: who.type,
+      runUrl, runId, quietQueue: true, webhook, clock, excludeActive: exclude, core,
+    });
     core.info(`dequeue #${issue.number}: ${r}`);
-    if (r === 'started' || r === 'queued') break;
+    if (r === 'started' || r === 'queued' || r === 'approval') break;
   }
 }
 
-// ---------------------------------------------------------------------------
-// PR → Issue 상태 동기화
-// Cursor GitHub 앱 토큰은 Issue 쓰기 권한(issues: write)이 없어 Issue 댓글·라벨을 못 바꾼다.
-// 그래서 Cursor 가 PR 본문에 남긴 완료 보고(<!-- cursor-report issue=N -->)를
-// 이 워크플로가 Issue 댓글로 옮기고 라벨을 바꾼다. PR 코드는 체크아웃하지 않는다.
-const STATUS_LABEL = { PASS: 'cursor-review', FAIL: 'cursor-failed', BLOCKED: 'cursor-blocked' };
+async function startApproved({ github, ctx, cfg, issueNumber, runUrl, runId, core, webhook, clock }) {
+  const issue = await fetchIssue(github, ctx, issueNumber);
+  if (issue.pull_request || issue.state !== 'open') return 'ignored';
+  const who = await labelActor(github, ctx, issueNumber, cfg.trigger_label);
+  const actor = who.login;
+  const actorType = who.type || 'User';
+  const r = await evaluate({
+    github, ctx, cfg, issue, actor, actorType, runUrl, runId,
+    quietQueue: false, webhook, clock, humanApproved: true, core,
+  });
+  if (core && core.info) core.info(`startApproved #${issueNumber}: ${r}`);
+  return r;
+}
 
-// 게이트가 시작한 작업의 PR 만 처리한다: 완료 보고 표식이 있거나 브랜치가 cursor/issue-<번호> 인 경우.
-// (사용자가 직접 돌린 Cursor 작업의 기존 cursor/* PR 은 건드리지 않는다.)
 function issueFromPr(pr) {
   const body = pr.body || '';
   const m = body.match(/<!--\s*cursor-report\s+issue=(\d+)\s*-->/);
@@ -359,7 +495,99 @@ async function upsertSyncComment(github, ctx, issueNumber, prNumber, body) {
   return 'created';
 }
 
-async function syncPr({ github, ctx, cfg, pr, action, runUrl, runId, core, webhook }) {
+async function findCursorPrs(github, ctx, issueNumber) {
+  let refs = [];
+  try {
+    refs = await github.paginate(github.rest.git.listMatchingRefs, {
+      ...ctx, ref: `heads/cursor/issue-${issueNumber}`,
+    });
+  } catch (_) {
+    refs = [];
+  }
+  const names = refs.map((r) => String(r.ref || '').replace(/^refs\/heads\//, '')).filter(Boolean);
+  const found = [];
+  for (const branch of names) {
+    try {
+      const prs = await github.paginate(github.rest.pulls.list, {
+        ...ctx, state: 'all', head: `${ctx.owner}:${branch}`, per_page: 10,
+      });
+      found.push(...prs);
+    } catch (_) { /* 무시 */ }
+  }
+  return found;
+}
+
+async function issueStartedAt(github, ctx, issue) {
+  const comments = await github.paginate(github.rest.issues.listComments, {
+    ...ctx, issue_number: issue.number, per_page: 100,
+  });
+  const start = comments.filter((c) => c.body && new RegExp(`<!--\\s*${MARK}:start issue=${issue.number}\\b`).test(c.body)).pop();
+  if (start && start.created_at) {
+    const t = Date.parse(start.created_at);
+    if (!Number.isNaN(t)) return t;
+  }
+  const events = await github.paginate(github.rest.issues.listEvents, {
+    ...ctx, issue_number: issue.number, per_page: 100,
+  });
+  const lab = events.filter((e) => e.event === 'labeled' && e.label && e.label.name === 'cursor-in-progress').pop();
+  if (lab && lab.created_at) {
+    const t = Date.parse(lab.created_at);
+    if (!Number.isNaN(t)) return t;
+  }
+  return null;
+}
+
+async function hasLinkedCursorWork(github, ctx, issue) {
+  const comments = await github.paginate(github.rest.issues.listComments, {
+    ...ctx, issue_number: issue.number, per_page: 100,
+  });
+  if (comments.some((c) => c.body && /cursor-gate:pr-sync|<!--\s*cursor-report\s+issue=/.test(c.body))) return { ok: true, why: 'report' };
+  const prs = await findCursorPrs(github, ctx, issue.number);
+  const openOrReported = prs.filter((pr) => pr.state === 'open' || (pr.body && /<!--\s*cursor-report\s+issue=/.test(pr.body)));
+  if (openOrReported.length) return { ok: true, why: 'pr', prs: openOrReported };
+  return { ok: false, prs };
+}
+
+// 진행 중인데 PR/보고가 없이 시간 초과된 작업을 실패 처리하고 대기열을 연다. AI 를 호출하지 않는다.
+async function sweepStuck({ github, ctx, cfg, runUrl, runId, core, webhook, clock, timeoutMinutes }) {
+  const minutes = Number(timeoutMinutes);
+  const limitMin = Number.isFinite(minutes) && minutes >= 0 ? minutes : cfg.stuck_timeout_minutes;
+  const limitMs = limitMin * 60 * 1000;
+  const now = ((clock && clock.now) || defaultNow)();
+  const active = await listActiveFresh(github, ctx, cfg, [], clock);
+  if (!active.length) {
+    if (core && core.info) core.info('stuck-check: no in-progress, exit');
+    return { timedOut: [], skipped: 0 };
+  }
+  const timedOut = [];
+  for (const issue of active) {
+    const started = await issueStartedAt(github, ctx, issue);
+    if (started == null) {
+      if (core && core.info) core.info(`stuck-check #${issue.number}: no start time, skip`);
+      continue;
+    }
+    if (now - started < limitMs) continue;
+    const linked = await hasLinkedCursorWork(github, ctx, issue);
+    if (linked.ok) {
+      if (core && core.info) core.info(`stuck-check #${issue.number}: has ${linked.why}, skip`);
+      continue;
+    }
+    const labels = labelNamesOf(issue);
+    const footer = `\n\n<sub>게이트 실행: [${runId}](${runUrl}) · Issue #${issue.number}</sub>`;
+    await removeLabel(github, ctx, issue.number, cfg.start_label, labels);
+    await removeLabel(github, ctx, issue.number, 'cursor-testing', labels);
+    await addLabels(github, ctx, issue.number, ['cursor-failed']);
+    await comment(github, ctx, issue.number,
+      `<!-- ${MARK}:timeout issue=${issue.number} run=${runId} -->\n**[시간 초과 · PR 미생성 · FAIL]** 진행 상태로 ${limitMin}분이 지났지만 Cursor PR 이나 완료 보고가 없습니다. 이 Issue 는 자동으로 다시 실행하지 않습니다. 원인을 확인한 뒤 \`cursor-failed\` 를 떼고 \`cursor-ready\` 를 다시 붙이면 재요청할 수 있습니다.${footer}`);
+    timedOut.push(issue.number);
+  }
+  if (timedOut.length) {
+    await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: timedOut });
+  }
+  return { timedOut, skipped: active.length - timedOut.length };
+}
+
+async function syncPr({ github, ctx, cfg, pr, action, runUrl, runId, core, webhook, clock }) {
   const author = pr.user && pr.user.login;
   const allowedAuthors = cfg.pr_authors || ['cursor[bot]'];
   if (!allowedAuthors.some((a) => ciEq(a, author))) return core.info(`skip PR #${pr.number}: author ${author}`);
@@ -376,10 +604,16 @@ async function syncPr({ github, ctx, cfg, pr, action, runUrl, runId, core, webho
       await removeLabel(github, ctx, number, 'cursor-review', labels);
       await addLabels(github, ctx, number, ['cursor-done']);
       await comment(github, ctx, number, `<!-- ${MARK}:pr-merged pr=${pr.number} -->\n**[병합 완료]** PR #${pr.number} 이 \`${pr.base.ref}\` 에 병합되었습니다 (커밋 \`${(pr.merge_commit_sha || '').slice(0, 7)}\`). 운영 배포 여부는 별도로 확인합니다.${footer}`);
+      await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [number] });
       return 'merged';
     }
-    await removeLabel(github, ctx, number, 'cursor-review', labels);
-    await comment(github, ctx, number, `<!-- ${MARK}:pr-closed pr=${pr.number} -->\n**[PR 닫힘 · 미병합]** PR #${pr.number} 이 병합되지 않고 닫혔습니다.${footer}`);
+    const wasActive = labels.some((l) => cfg.active_labels.includes(l) || labels.includes('cursor-review'));
+    for (const l of [...cfg.active_labels, 'cursor-review']) {
+      await removeLabel(github, ctx, number, l, labels);
+    }
+    await addLabels(github, ctx, number, ['cursor-failed']);
+    await comment(github, ctx, number, `<!-- ${MARK}:pr-closed pr=${pr.number} -->\n**[PR 닫힘 · 미병합 · FAIL]** PR #${pr.number} 이 병합되지 않고 닫혔습니다. 이 Issue 는 자동으로 다시 실행하지 않습니다.${footer}`);
+    if (wasActive) await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [number] });
     return 'closed';
   }
 
@@ -401,12 +635,13 @@ async function syncPr({ github, ctx, cfg, pr, action, runUrl, runId, core, webho
   if (!labels.includes(target)) await addLabels(github, ctx, number, [target]);
   core.info(`sync PR #${pr.number} → issue #${number}: ${status} (${res})`);
   // GITHUB_TOKEN 으로 뗀 라벨은 워크플로를 다시 부르지 않으므로 대기열은 여기서 직접 진행한다.
-  if (wasActive) await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook });
+  if (wasActive) await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [number] });
   return status;
 }
 
-async function main({ github, context, core, root, fetchImpl }) {
+async function main({ github, context, core, root, fetchImpl, sleep, now, humanApproved, approveIssue }) {
   const cfg = loadConfig(root);
+  const clock = { sleep: sleep || defaultSleep, now: now || defaultNow };
   const webhook = {
     url: process.env.CURSOR_WEBHOOK_URL || '',
     token: process.env.CURSOR_WEBHOOK_TOKEN || '',
@@ -415,36 +650,68 @@ async function main({ github, context, core, root, fetchImpl }) {
   const ctx = { owner: context.repo.owner, repo: context.repo.repo };
   const runId = String(context.runId);
   const runUrl = `${context.serverUrl || 'https://github.com'}/${ctx.owner}/${ctx.repo}/actions/runs/${runId}`;
-  const p = context.payload;
+  const p = context.payload || {};
   const action = p.action;
+  if (core && core.setOutput) {
+    core.setOutput('needs_approval', 'false');
+    core.setOutput('issue_number', '');
+  }
+
+  const approveNo = Number(approveIssue || (p.inputs && p.inputs.approve_issue) || process.env.APPROVE_ISSUE || 0);
+  if (approveNo) {
+    return startApproved({
+      github, ctx, cfg, issueNumber: approveNo, runUrl, runId, core, webhook, clock,
+    });
+  }
+
+  const checkStuck = context.eventName === 'schedule'
+    || process.env.CHECK_STUCK === 'true'
+    || process.env.CHECK_STUCK === '1'
+    || (p.inputs && (p.inputs.check_stuck === true || p.inputs.check_stuck === 'true'));
+  if (context.eventName === 'schedule' || checkStuck) {
+    const overrideRaw = process.env.STUCK_TIMEOUT_OVERRIDE || (p.inputs && p.inputs.stuck_timeout_minutes) || '';
+    const override = overrideRaw === '' || overrideRaw == null ? undefined : Number(overrideRaw);
+    const result = await sweepStuck({ github, ctx, cfg, runUrl, runId, core, webhook, clock, timeoutMinutes: override });
+    if (!(result && result.timedOut && result.timedOut.length)) {
+      await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock });
+    }
+    return result;
+  }
 
   if (context.eventName === 'workflow_dispatch') {
     const prNum = Number((p.inputs && p.inputs.pr_number) || 0);
     if (prNum) {
       const { data: pr } = await github.rest.pulls.get({ ...ctx, pull_number: prNum });
-      return syncPr({ github, ctx, cfg, pr, action: pr.state === 'closed' ? 'closed' : 'opened', runUrl, runId, core, webhook });
+      return syncPr({ github, ctx, cfg, pr, action: pr.state === 'closed' ? 'closed' : 'opened', runUrl, runId, core, webhook, clock });
     }
-    return dequeue({ github, ctx, cfg, runUrl, runId, core, webhook });
+    return dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock });
   }
   if (context.eventName === 'pull_request_target' || context.eventName === 'pull_request') {
-    return syncPr({ github, ctx, cfg, pr: p.pull_request, action, runUrl, runId, core, webhook });
+    return syncPr({ github, ctx, cfg, pr: p.pull_request, action, runUrl, runId, core, webhook, clock });
   }
   if (context.eventName !== 'issues') return core.info(`skip event ${context.eventName}`);
 
   if (action === 'labeled' && p.label && p.label.name === cfg.trigger_label) {
     const r = await evaluate({
       github, ctx, cfg, issue: p.issue, actor: p.sender && p.sender.login,
-      actorType: p.sender && p.sender.type, runUrl, runId, quietQueue: false, webhook,
+      actorType: p.sender && p.sender.type, runUrl, runId, quietQueue: false, webhook, clock, core,
+      humanApproved: !!humanApproved,
     });
     core.info(`evaluate #${p.issue.number}: ${r}`);
     core.setOutput('result', r);
     return r;
   }
   if ((action === 'unlabeled' && p.label && cfg.active_labels.includes(p.label.name)) || action === 'closed') {
-    return dequeue({ github, ctx, cfg, runUrl, runId, core, webhook });
+    const finished = p.issue && p.issue.number;
+    return dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: finished ? [finished] : [] });
   }
   core.info(`skip issues.${action}`);
 }
 
 module.exports = main;
-module.exports._internal = { parseSections, isEmpty, riskOf, prerequisiteNumbers, evaluate, dequeue, notifyCursor, syncPr, reportFromPr, issueFromPr };
+module.exports._internal = {
+  parseSections, isEmpty, riskOf, prerequisiteNumbers, evaluate, dequeue, notifyCursor,
+  syncPr, reportFromPr, issueFromPr, loadConfig, normalizeConfig, approvalReasons,
+  listActiveFresh, claimStart, sweepStuck, startApproved, hasApproval, findCursorPrs,
+  hasLinkedCursorWork, issueStartedAt,
+};

@@ -44,15 +44,37 @@ flowchart LR
 3. 16개 필수 항목이 모두 채워졌는가
 4. 이미 진행 중/완료 라벨이 있는가 (중복 실행 방지)
 5. 선행 Issue 완료·선행 PR 병합 여부 (`#번호`)
-6. 저장소 안 진행 중 작업 수 < `max_concurrent`(기본 1). 넘으면 대기열에 두고, 앞 작업의 `cursor-in-progress`/`cursor-testing` 이 빠지거나 Issue 가 닫히면 `priority-high` → 오래된 순으로 다음 작업을 자동 검사
-7. 위험도 높음 / 사용자 승인 필요 = 예 / 운영 배포 요청 / `approval-required` 라벨이면 승인권자의 `/cursor-approve` 댓글이 있어야 진행
+6. 저장소 안 진행 중 작업 수 < `max_concurrent`(기본 1). 넘으면 대기열에 두고, 앞 작업의 `cursor-in-progress`/`cursor-testing` 이 빠지거나 Issue 가 닫히거나 시간 초과로 실패하면 `priority-high` → 오래된 순으로 다음 작업을 자동 검사. 끝난 Issue 는 목록에서 다시 읽고 명시적으로 제외한다.
+7. 위험도 높음 / 사용자 승인 필요 = 예 / 운영 배포 요청 / `approval-required` 라벨이면 **GitHub Environment `cursor-approval` 검토**가 필요하다. Issue 댓글 `/cursor-approve` 만으로는 실행되지 않는다. ChatGPT/GPT 는 승인하지 않는다.
 
-통과하면 `cursor-ready` 를 떼고 실행 ID(`gate-<run>-issue-<번호>`) 댓글을 남긴 뒤 `cursor-in-progress` 와 위험도 라벨을 붙이고, 그 직후 Cursor Automation 웹훅을 POST 합니다.
-웹훅은 이 경우(모든 조건 통과)에만 호출됩니다. 대기열에서 다음 작업이 시작될 때도 같은 방식으로 1회 호출됩니다.
+저위험 작업이 통과하면 `cursor-ready` 를 떼고 실행 ID(`gate-<run>-issue-<번호>`) 댓글을 남긴 뒤 `cursor-in-progress` 와 위험도 라벨을 붙이고, 그 직후 Cursor Automation 웹훅을 POST 합니다.
+웹훅은 이 경우(모든 조건 통과, 고위험은 환경 검토 후)에만 호출됩니다. 대기열에서 다음 작업이 시작될 때도 같은 방식으로 1회 호출됩니다.
 
 - 웹훅 본문(JSON): `context`(에이전트에게 전달되는 문자열: 저장소·Issue·run_id·위험도 + 지시문 원문), `repo`, `issue_number`, `issue_url`, `issue_title`, `run_id`, `execution_id`, `gate_run_url`, `risk`, `instructions`(지시문 원문)
 - 헤더: `Authorization: Bearer <시크릿>`, `Idempotency-Key: <execution_id>`
-- 응답 2xx: "Cursor 호출 완료" 댓글(에이전트 ID 포함). 실패(2xx 아님·미설정·네트워크 오류): `cursor-in-progress` 제거, `cursor-failed` 추가, 사유 댓글. 토큰은 댓글·로그에 쓰지 않습니다.
+- 응답 2xx: "Cursor 호출 완료" 댓글(에이전트 ID 포함). 실패(2xx 아님·미설정·네트워크 오류): `cursor-in-progress` 제거, `cursor-failed` 추가, 사유 댓글, 대기열 다음 작업 검사. 실패한 Issue 는 자동 재실행하지 않습니다. 토큰은 댓글·로그에 쓰지 않습니다.
+
+## 고위험 승인 (GPT가 대신할 수 없는 경로)
+
+ChatGPT GitHub 커넥터는 사용자 계정(`tjddyd55-crypto`)으로 Issue 댓글을 남길 수 있습니다. 그래서 `/cursor-approve` 댓글은 사용자 승인으로 보지 않습니다.
+
+필요한 절차:
+
+1. 게이트가 `approval-required` 라벨과 안내 댓글을 남기고, 같은 워크플로에 `cursor-approval` 환경 검토 대기 작업이 생깁니다.
+2. 저장소 소유자(`tjddyd55-crypto`)가 GitHub 웹 또는 모바일의 **Actions → 해당 cursor-gate 실행 → Review deployments** 에서 `cursor-approval` 을 승인합니다. 관리자 우회는 꺼 두었습니다.
+3. 대기 작업이 사라졌으면 **Actions → cursor-gate → Run workflow** 에서 `approve_issue` 에 Issue 번호를 넣고 실행한 뒤, 같은 환경 검토를 승인합니다.
+
+GPT는 승인 댓글을 달거나, 배포 검토를 API 로 승인하거나, 승인 워크플로를 실행하지 마세요.
+
+남은 위험: 커넥터가 사용자 토큰으로 GitHub 배포 검토 API(`pending_deployments`)를 호출할 수 있다면, 이론상 환경 승인도 자동화할 수 있습니다. 그때는 GitHub에서 해당 앱의 권한을 줄이거나 해당 호출을 쓰지 않으면 됩니다.
+
+## 멈춘 대기열 (시간 초과·PR 미생성)
+
+- 매시 20분 UTC(한국 시간 매시 20분, UTC+9)에 스케줄 워크플로가 진행 중 작업을 검사합니다. AI 를 호출하지 않습니다. 진행 중 작업이 없으면 짧게 종료합니다.
+- `cursor-automation.json` 의 `stuck_timeout_minutes`(기본 90분) 동안 `cursor-in-progress` 인데 Cursor PR 이나 완료 보고가 없으면 `cursor-failed` 로 바꾸고, "시간 초과/PR 미생성" 한국어 댓글을 남긴 뒤 대기열을 진행합니다. 해당 Issue 는 자동 재실행하지 않습니다.
+- PR 이 이미 있으면 시간 초과로 실패 처리하지 않습니다.
+- 웹훅 호출 실패(2xx 아님), PR 을 병합하지 않고 닫은 경우도 `cursor-failed` 후 대기열을 진행합니다.
+- 수동 검사: Actions → cursor-gate → Run workflow → `check_stuck`.
 
 ## PR → Issue 동기화
 
@@ -62,13 +84,15 @@ Cursor GitHub 앱 토큰은 Issue 쓰기 권한이 없어(HTTP 403) Issue 댓글
 - 작성자가 `pr_authors`(기본 `cursor[bot]`)이고 브랜치가 `cursor/` 로 시작하며, 본문에 `<!-- cursor-report issue=N -->` 가 있거나 브랜치가 `cursor/issue-N` 인 PR 만 처리(사용자가 직접 돌린 기존 Cursor PR 은 무시)
 - `<!-- cursor-report issue=N -->` 보고를 Issue 댓글로 옮김(PR 본문이 바뀌면 같은 댓글을 갱신)
 - 작업 상태에 따라 라벨 전환(PASS→`cursor-review`, FAIL→`cursor-failed`, BLOCKED→`cursor-blocked`), 진행 라벨 제거 후 대기열 다음 작업 시작
-- PR 병합 시 `cursor-done`, 미병합으로 닫히면 `cursor-review` 제거
+- PR 병합 시 `cursor-done`
+- 미병합으로 닫히면 `cursor-failed` 로 바꾸고 대기열 다음 작업을 검사합니다. 자동 재실행하지 않습니다.
 - 수동 재동기화: Actions → cursor-gate → Run workflow → `pr_number`
 
 ## 필요한 설정 (저장소별)
 
 - Actions 변수 `CURSOR_AUTOMATION_WEBHOOK_URL`: Automation 의 웹훅 URL
 - Actions 시크릿 `CURSOR_AUTOMATION_WEBHOOK_TOKEN`: Automation 에서 Generate auth header 로 만든 키에서 `Bearer ` 뒤의 토큰만
+- GitHub Environment `cursor-approval`: 필수 검토자 저장소 소유자, 관리자 우회 꺼짐. 고위험 작업 시작 전에 Review deployments 승인이 필요합니다.
 게이트가 GITHUB_TOKEN 으로 바꾼 라벨·댓글은 GitHub 정책상 워크플로를 다시 실행하지 않으므로 자기 이벤트로 반복되지 않습니다.
 
 ## 일시정지와 복구
@@ -86,4 +110,5 @@ Cursor GitHub 앱 토큰은 Issue 쓰기 권한이 없어(HTTP 403) Issue 댓글
 3. `.cursor/rules/cursor-issue-automation.mdc` 의 기준 브랜치를 그 저장소 정책(예: develop)에 맞춥니다.
 4. 라벨 13개를 만듭니다.
 5. 기본 브랜치에 들어가야 게이트가 동작하므로, 저장소 정책에 맞는 승격 절차(develop 검증 → main 반영)를 따릅니다.
-6. Cursor 대시보드에서 `AUTOMATION_PROMPT.md` 대로 Webhook Triggered Automation 을 만들고, 웹훅 URL 은 변수로, 토큰은 시크릿으로 등록합니다.
+6. 공개 저장소에서 Environment `cursor-approval` 을 만들고, 필수 검토자를 승인권자로 두며 관리자 우회는 끕니다.
+7. Cursor 대시보드에서 `AUTOMATION_PROMPT.md` 대로 Webhook Triggered Automation 을 만들고, 웹훅 URL 은 변수로, 토큰은 시크릿으로 등록합니다.

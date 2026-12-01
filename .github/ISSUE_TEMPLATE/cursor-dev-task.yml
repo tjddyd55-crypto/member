@@ -9,11 +9,13 @@ body:
         이 양식의 각 항목 제목(### 제목)은 자동화 게이트가 그대로 읽습니다. 제목을 바꾸지 마세요.
         API나 GPT로 Issue를 만들 때는 `.github/cursor/ISSUE_FORMAT.md`의 마크다운 형식을 그대로 사용하세요.
         해당 없는 항목은 비워 두지 말고 `없음`이라고 적습니다.
+        위험도 높음, 사용자 승인 필요, 운영 배포 요청은 GitHub Actions의 cursor-approval 환경 검토로만 승인합니다.
+        ChatGPT/GPT는 승인 댓글을 달거나 환경 검토를 승인하지 마세요. `/cursor-approve` 만으로는 실행되지 않습니다.
   - type: input
     id: project
     attributes:
       label: 프로젝트명
-      placeholder: 예) member
+      placeholder: 예) tech-asset-library
     validations:
       required: true
   - type: input

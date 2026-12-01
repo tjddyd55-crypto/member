@@ -1,0 +1,55 @@
+name: cursor-gate
+
+# GitHub Issue 기반 Cursor 자동 실행 사전 조건 게이트 (AI 미사용).
+# 설명: .github/cursor/README.md
+# issues 이벤트 워크플로는 기본 브랜치(main)에 있을 때만 실행된다.
+# 게이트 통과 시에만 Cursor Automation 웹훅을 POST 한다.
+
+on:
+  issues:
+    types: [labeled, unlabeled, closed]
+  # Cursor 가 만든 PR 의 완료 보고를 Issue 로 옮긴다. base 브랜치 코드만 실행하고 PR 코드는 체크아웃하지 않는다.
+  pull_request_target:
+    types: [opened, edited, reopened, ready_for_review, closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Issue 로 다시 동기화할 Cursor PR 번호 (비우면 대기열 재검사)"
+        required: false
+        default: 
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+# 저장소당 한 번에 하나만 실행해 동시 실행 판정이 겹치지 않게 한다.
+# 대기 중이던 실행이 취소되어도 cursor-ready 라벨은 남아 다음 dequeue 때 다시 검사된다.
+concurrency:
+  group: cursor-gate-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'cursor-ready') ||
+      (github.event.action == 'unlabeled' && (github.event.label.name == 'cursor-in-progress' || github.event.label.name == 'cursor-testing')) ||
+      github.event.action == 'closed' ||
+      (github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'cursor/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        env:
+          # Cursor Automation(Webhook Triggered) 호출용. 토큰은 저장소 시크릿에만 둔다.
+          CURSOR_WEBHOOK_URL: ${{ vars.CURSOR_AUTOMATION_WEBHOOK_URL }}
+          CURSOR_WEBHOOK_TOKEN: ${{ secrets.CURSOR_AUTOMATION_WEBHOOK_TOKEN }}
+        with:
+          script: |
+            const gate = require('./.github/scripts/cursor-gate.js');
+            await gate({ github, context, core, root: process.env.GITHUB_WORKSPACE });

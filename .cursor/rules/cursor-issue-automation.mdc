@@ -11,9 +11,9 @@ alwaysApply: false
 
 1. 개발 지시문 확인: Issue 본문을 원문 그대로 읽는다. 요약·재작성하지 않는다.
 2. 저장소 및 프로젝트 규칙 확인: AGENTS.md, README, `.cursor/rules`, `.github/cursor/README.md`.
-3. 최신 기준 브랜치 확인: 이 저장소의 작업 기준 브랜치는 `develop` 이다. `develop` 최신 커밋에서 시작한다.
+3. 최신 기준 브랜치 확인: 이 저장소의 작업 기준 브랜치는 `develop` 이다(`.github/cursor-automation.json` 의 `base_branch`, 웹훅 context 의 base_branch 와 동일). Cursor 환경 기본 브랜치가 `main` 이어도 `develop` 을 쓴다.
 4. 작업 범위 및 기존 작업 충돌 확인: "수정 허용 범위", "수정 금지 범위", 열린 PR 과의 충돌.
-5. 작업 전용 브랜치 생성: `cursor/issue-<번호>-<짧은-설명>`.
+5. 작업 전용 브랜치 생성: 아무 수정도 하기 전에 `git fetch origin develop && git checkout -b cursor/issue-<번호>-<짧은-설명> origin/develop`.
 6. 코드 개발 및 수정: 지시문 범위 안에서만.
 7. 자동 테스트 실행: 지시문의 "테스트 요구사항" + 저장소 기존 테스트.
 8. 빌드 및 타입 검사: 저장소에 있는 명령만 사용. 없으면 "해당 없음"으로 보고.

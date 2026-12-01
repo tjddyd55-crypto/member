@@ -866,7 +866,7 @@ export function TransactionEditorModal({
   onSaved: () => void;
 }) {
   const toast = useToast();
-  const { alert } = useAppAlert();
+  const { alert, dialog } = useAppAlert();
   const [label, setLabel] = useState(selected?.label ?? '');
   const [amount, setAmount] = useState(selected ? formatAmountInput(String(selected.amountWon)) : '');
   const [paidOn, setPaidOn] = useState(() =>
@@ -982,6 +982,7 @@ export function TransactionEditorModal({
           </Pressable>
         ) : null}
         <Button label="닫기" disabled={saving} variant="text" onPress={onClose} />
+        {dialog}
       </Screen>
     </Modal>
   );

@@ -57,7 +57,7 @@ export function EntryFormScreen({
   sponsorshipId?: string;
 }) {
   const toast = useToast();
-  const { alert } = useAppAlert();
+  const { alert, dialog } = useAppAlert();
   const editingSponsorship = Boolean(sponsorshipId);
   const [segment, setSegment] = useState<EntrySegment>(initialSegment);
   const [summary, setSummary] = useState<GatheringFinanceSummary | null>(null);
@@ -328,6 +328,7 @@ export function EntryFormScreen({
     return (
       <Screen>
         <LoadingState />
+        {dialog}
       </Screen>
     );
   }
@@ -337,6 +338,7 @@ export function EntryFormScreen({
       <Screen>
         <EmptyState title={loadError} />
         <Button label="다시 시도" onPress={() => void loadSummary()} />
+        {dialog}
       </Screen>
     );
   }
@@ -351,6 +353,7 @@ export function EntryFormScreen({
             : '마감된 회계 연도에는 새 내역을 등록할 수 없습니다.'}
         </Notice>
         <Button label="돌아가기" variant="text" onPress={() => router.back()} />
+        {dialog}
       </Screen>
     );
   }
@@ -623,6 +626,7 @@ export function EntryFormScreen({
           }
         }}
       />
+      {dialog}
     </Screen>
   );
 }

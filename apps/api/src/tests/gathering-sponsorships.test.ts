@@ -433,4 +433,95 @@ describe('찬조·협찬 API', () => {
       expect(res.json().error.code).toBe('FINANCE_YEAR_CLOSED');
     }
   });
+
+  it('열린 연도에서 재무 권한자는 찬조를 수정·삭제하고 일반 회원·집행부는 403이다', async () => {
+    const owner = await register('찬조수정회장');
+    const treasurer = await register('찬조수정재무');
+    const executive = await register('찬조수정임원');
+    const member = await register('찬조수정일반');
+    const token = owner.tokens.accessToken;
+    const group = await createGroup(token, '찬조 수정 모임');
+    const year = group.financeYear.year;
+    const base = `/api/gathering/groups/${group.id}`;
+    const paidAt = `${year}-07-01T03:00:00.000Z`;
+    for (const actor of [treasurer, executive, member]) {
+      await join(token, actor.tokens.accessToken, group.id);
+    }
+    await app.inject({
+      method: 'POST',
+      url: `${base}/officers`,
+      headers: auth(token),
+      payload: { userId: treasurer.user.id, role: 'TREASURER' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: `${base}/officers`,
+      headers: auth(token),
+      payload: { userId: executive.user.id, role: 'EXECUTIVE', title: '기획' },
+    });
+    const created = await app.inject({
+      method: 'POST',
+      url: `${base}/finance/years/${year}/sponsorships`,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: {
+        kind: 'CHANJO',
+        title: '수정 전 찬조',
+        providerName: '외부 업체',
+        occurredAt: paidAt,
+        valueWon: 10000,
+      },
+    });
+    expect(created.statusCode).toBe(200);
+    const sponsorshipId = created.json().id as string;
+    const patchPath = `${base}/sponsorships/${sponsorshipId}`;
+    const patchBody = {
+      kind: 'HYEOPCHAN' as const,
+      title: '수정 후 협찬',
+      providerName: '외부 업체',
+      occurredAt: paidAt,
+      valueWon: 20000,
+    };
+    for (const who of [member, executive]) {
+      const denied = await app.inject({
+        method: 'PATCH',
+        url: patchPath,
+        headers: auth(who.tokens.accessToken),
+        payload: patchBody,
+      });
+      expect(denied.statusCode).toBe(403);
+      const deniedDelete = await app.inject({
+        method: 'DELETE',
+        url: patchPath,
+        headers: auth(who.tokens.accessToken),
+      });
+      expect(deniedDelete.statusCode).toBe(403);
+    }
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: patchPath,
+      headers: auth(treasurer.tokens.accessToken),
+      payload: patchBody,
+    });
+    expect(patched.statusCode).toBe(200);
+    expect(patched.json()).toMatchObject({
+      id: sponsorshipId,
+      kind: 'HYEOPCHAN',
+      title: '수정 후 협찬',
+      valueWon: 20000,
+    });
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: patchPath,
+      headers: auth(owner.tokens.accessToken),
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ ok: true });
+    const listed = await app.inject({
+      method: 'GET',
+      url: `${base}/finance/years/${year}/sponsorships`,
+      headers: auth(member.tokens.accessToken),
+    });
+    expect(listed.statusCode).toBe(200);
+    expect(listed.json().items.some((row: { id: string }) => row.id === sponsorshipId)).toBe(false);
+  });
 });

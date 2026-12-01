@@ -53,7 +53,7 @@ export function featuredEventSection(
 
 export function officersBoardSubtitle(yearLabel: string | null | undefined, count: number): string {
   const label = yearLabel ?? '올해';
-  return `${label} 회장단 · ${count}명`;
+  return `${label} 집행부 · ${count}명`;
 }
 
 export function quickActionNav(

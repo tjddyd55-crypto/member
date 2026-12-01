@@ -19,6 +19,7 @@ import {
 import { theme } from '../../theme';
 import { formatWon } from './amount';
 import { AccountingLedgerRow } from './AccountingLedgerRow';
+import { canOpenSponsorshipEditor, sponsorshipEditHref } from './sponsorship-edit';
 import { EVENT_SPONSORSHIP_NOTICE } from './event-ledger-view';
 import { formatLedgerDate } from './ledger-view';
 import { TransactionEditorModal } from './AccountingMainPane';
@@ -165,9 +166,23 @@ export function EventLedgerDetailPane({
         </Text>
         <Notice>{EVENT_SPONSORSHIP_NOTICE}</Notice>
         {sponsorItems.length === 0 ? <EmptyState title="찬조·협찬 기록이 없습니다" /> : null}
-        {sponsorItems.map((item) => (
-          <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />
-        ))}
+        {sponsorItems.map((item) => {
+          const sponsorshipId = item.sponsorshipId ?? item.sponsorship?.id;
+          const canEdit = canOpenSponsorshipEditor(writable) && Boolean(sponsorshipId);
+          if (!canEdit) {
+            return <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />;
+          }
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel="찬조·협찬 수정"
+              onPress={() => router.push(sponsorshipEditHref(groupId, sponsorshipId!))}
+            >
+              <AccountingLedgerRow item={item} eventTitles={eventTitles} />
+            </Pressable>
+          );
+        })}
 
         {writable ? (
           <View style={styles.actionRow}>

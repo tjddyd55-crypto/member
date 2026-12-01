@@ -14,9 +14,11 @@ export default function FinanceAddScreen() {
     sponsorship?: string;
     type?: string;
     eventId?: string;
+    sponsorshipId?: string;
   }>();
   const groupId = typeof params.groupId === 'string' ? params.groupId : '';
   const initialEventId = typeof params.eventId === 'string' ? params.eventId : undefined;
+  const sponsorshipId = typeof params.sponsorshipId === 'string' ? params.sponsorshipId : undefined;
 
   if (!groupId) {
     return (
@@ -36,6 +38,7 @@ export default function FinanceAddScreen() {
       groupId={groupId}
       initialSegment={initialSegment}
       initialEventId={initialEventId}
+      sponsorshipId={sponsorshipId}
     />
   );
 }

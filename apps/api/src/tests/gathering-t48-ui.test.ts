@@ -17,14 +17,14 @@ describe('t48 화면 구조', () => {
     expect(screen.indexOf('{footer}')).toBeLessThan(screen.indexOf('</SafeAreaView>'));
     expect(screen).toContain("['left', 'right', 'bottom']");
   });
-  it('홈은 GET /home 요약으로 회장단과 다음(또는 최근) 행사를 표시한다', () => {
+  it('홈은 GET /home 요약으로 집행부와 다음(또는 최근) 행사를 표시한다', () => {
     const home = source('src/features/group/HomePane.tsx');
     const view = source('src/features/group/home-view.ts');
     expect(group).toContain('<HomePane group={group} />');
     expect(group).not.toContain('function HomePane');
     for (const text of [
       'api.home(group.id)',
-      '올해 회장단',
+      '올해 집행부',
       'presidentHeadline',
       'featuredEventSection',
     ])
@@ -33,7 +33,7 @@ describe('t48 화면 구조', () => {
     expect(view).toContain('다가오는 행사');
     expect(view).toContain('최근 행사');
     expect(home).toContain('등록된 행사가 없습니다');
-    for (const text of ['내 역할', '최근 사진', '재무 요약', 'api.finance', '집행부'])
+    for (const text of ['내 역할', '최근 사진', '재무 요약', 'api.finance'])
       expect(home).not.toContain(text);
     expect(home).not.toContain('eventsTimeline');
     expect(source('src/features/group/app-menu.ts')).toContain("label: '모임 설정'");

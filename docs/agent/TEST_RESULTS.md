@@ -19,6 +19,7 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 |---|---|---|---|---|
 | 2026-12-01 00:25 | [#82](https://github.com/tjddyd55-crypto/member/pull/82) | `c23e2ac` | NOT_RUN | 이전 커밋 `e5d0a94`에는 자동 Bugbot이 달렸으나, 최종 커밋 `c23e2ac`은 대기(queued) 후 CI(`verify` PASS, run 46445237755)만 확인하고 병합됨. 해당 SHA에는 Cursor Bugbot 체크가 없음 |
 | 2026-12-01 00:43 | [#83](https://github.com/tjddyd55-crypto/member/pull/83) | `b7f4877` | RUN(once) | 단순 UI·문구·스타일 PR이 아님. 찬조 폼 검증(`sponsorship-form.ts`), 클라이언트 회계 쓰기·첨부 업로드, finance 무효화가 포함되어 정책상 1회 검사가 필요하다. 서버 런타임·스키마는 변경 없음. Bugbot이 병합 커밋 `b7f4877`을 1회 검토함(체크 `Cursor Bugbot` conclusion `neutral`, 이슈 5건, Autofix OFF). 이 실행은 High effort였음. 이후 기본은 Low/Default |
+| 2026-12-01 22:15 | Issue #106 Draft PR | `cursor/issue-106-session-recovery` | NOT_RUN | 인증 변경이라 D-21상 코드 안정 후 1회가 필요하다. 이번 에이전트는 `bugbot run`을 게시하지 않았다(봇이 달면 Bugbot이 무시함, 수동 정책 유지, Autofix 없음). 사용자가 최종 커밋에서 1회 실행 |
 
 ## 기준선 (PHASE 0)
 | 날짜 | 대상 | 방법 | 결과 | 증빙 |
@@ -438,3 +439,17 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 02:29 KST | 비로그인 GET 스모크 | `/api/gathering/groups`, `/home`, `/finance`, `/finance/archive`, `/finance/years/2026/ledger`, `ledger?type=sponsorship`, `/sponsorships` | PASS | 모두 401 `UNAUTHORIZED` (`인증이 필요합니다.`). 쓰기 요청 없음 |
 | 2026-12-01 | 인증 GET 스모크(`/home`, finance 요약, ledger, archive) | 기존 Dev 테스트 계정 | BLOCKED | 박스에 기존 Dev 모임 테스트 계정 자격증명 없음. 신규 계정 미생성(쓰기 금지). Prod 심사용 계정 미사용 |
 | 2026-12-01 | production `gathering-api` 배포 설정(REL용, 읽기 전용) | describe-service (production env, 설정만) | 확인 | preDeployCommand `npm run db:migrate:deploy`(스크립트는 `prisma migrate deploy --schema prisma/schema.prisma`), startCommand `npm run start -w @member/api`, branch `main`, healthcheck `/health`. 설정·배포·DB 변경 없음. 최근 production 배포는 2026-11-28 17:37 KST SUCCESS(이번 작업에서 미접촉) |
+
+## AUTH-106 — 모임 앱 로그인 세션 복구 (2026-12-01)
+
+서버 계약: refresh는 `401 INVALID_REFRESH`(없음·만료·폐기·재사용)와 `403 USER_BLOCKED`만 세션 종료. 갱신으로 받은 액세스 토큰이 다시 `401 UNAUTHORIZED`이면 종료. 그 외 HTTP와 전송 실패는 토큰을 유지한다. 일반 403은 세션 무효가 아니다.
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 22:15 | 세션 복구·요청 헤더 | `npm run test -w @member/api -- src/tests/gathering-session-recovery.test.ts src/tests/gathering-client-headers.test.ts` | PASS | 2 files / 27 tests. 부팅 성공, 네트워크·시간 초과·5xx·429·일반 403 후 재시도, 401 후 refresh 성공, refresh 일시 실패 후 복구, 만료·차단·누락, 갱신 후 401, 로그인 실패 유지, 동시 갱신 1회, 계정 전환·로그아웃 경합, 화면 게이트 |
+| 2026-12-01 22:15 | 도메인 테스트(SharedRefreshGate 포함) | `npm run test -w @member/gathering-domain` | PASS | 18 files / 279 tests. `session-gate.test.ts` 2개 포함 |
+| 2026-12-01 22:15 | 패키지·API 빌드 | `npx prisma generate --schema prisma/schema.prisma`, `npm run build` | PASS | shared, contracts, gathering-domain, api. 종료 코드 0 |
+| 2026-12-01 22:15 | 모임 앱 타입 검사 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0. 이 패키지 lint는 같은 tsc |
+| 2026-12-01 22:15 | 전체 `npm test` | Postgres | NOT_RUN | 로컬 5432·55432 닫힘, Docker 없음. DB 통합 모임 회귀는 이 환경에서 실행하지 못함. 변경은 모임 앱 클라이언트 인증 경로뿐이며 API 테스트 소스는 세션 복구 테스트만 추가 |
+| 2026-12-01 22:15 | 실기기 부팅·비행기 모드·계정 전환 | — | NOT_RUN | 기기 없음 |
+| 2026-12-01 22:15 | Cursor Bugbot | 수동 1회 | NOT_RUN | D-21. 에이전트가 `bugbot run`을 달지 않음. Autofix 없음 |

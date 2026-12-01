@@ -5,6 +5,11 @@
 
 재개 절차: `git fetch` → develop/main·`release/gathering-ha` 최신 커밋·열린 PR 확인 → 이 파일 → `TASK_QUEUE.md` → `BLOCKERS.md` → Cursor CLI(`cursor-agent status`) 인증·Composer 사용 가능 여부 확인 → IN_PROGRESS/WAITING_QUOTA 작업부터. 고급·프리미엄 모델로 우회하지 말 것(D-19).
 
+## AUTH-106 (2026-12-01 22:15 KST) — 모임 앱 세션 복구, REVIEW
+- Issue #106. 일시적 네트워크·서버 오류에서 로그인 토큰을 지우지 않고 다시 시도 화면을 보인다. 서버·DB 변경 없음.
+- 상태 REVIEW. DONE이 아니다. 같은 작업을 다시 구현하지 않는다. JCI-6·PR #104 완료로 바꾸지 않는다.
+- 상세는 `TASK_QUEUE.md` AUTH-106, `PROGRESS.md`, `TEST_RESULTS.md`.
+
 ## ⚠ 우선순위 변경 (2026-11-30, D-16·D-17·D-18·D-19) — 아래 내용보다 우선
 - **모임 기능(JCI-6 홈·회계 개편) 먼저 → main → vc17 빌드 → Play 출시. 로컬·회원수첩(JCI-5 P1-09b/P1-09/P1-10 이후)은 출시 뒤 업데이트로.** 12/1 빌드는 연기.
 - 운영 데이터(운영 DB 행·R2 사진/영상·파일) 변경 절대 금지. Production·main·운영 DB 는 단계별 사용자 승인.

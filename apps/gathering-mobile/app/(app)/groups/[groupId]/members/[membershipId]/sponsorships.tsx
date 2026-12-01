@@ -14,6 +14,7 @@ import {
 } from '../../../../../../src/design/ui';
 import { theme } from '../../../../../../src/theme';
 import { AccountingLedgerRow } from '../../../../../../src/features/finance/AccountingLedgerRow';
+import { canOpenSponsorshipEditor, sponsorshipEditHref } from '../../../../../../src/features/finance/sponsorship-edit';
 import { formatWon } from '../../../../../../src/features/finance/amount';
 import type { GatheringLedgerItem } from '@member/contracts';
 
@@ -40,6 +41,7 @@ export default function MemberSponsorshipsScreen() {
   const [year, setYear] = useState<number | null>(null);
   const [items, setItems] = useState<GatheringSponsorshipView[]>([]);
   const [memberName, setMemberName] = useState('회원');
+  const [canWrite, setCanWrite] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
 
@@ -53,11 +55,13 @@ export default function MemberSponsorshipsScreen() {
     setStatus('loading');
     setMessage('');
     try {
-      const [summary, page, members] = await Promise.all([
+      const [summary, page, members, group] = await Promise.all([
         api.finance(groupId),
         api.memberSponsorships(groupId, membershipId, year ?? undefined),
         api.members(groupId),
+        api.group(groupId),
       ]);
+      setCanWrite(group.permissions.includes('FINANCE_WRITE'));
       const member = members.items.find((row) => row.membershipId === membershipId);
       setMemberName(member?.displayName ?? '회원');
       setFinanceSummary(summary);
@@ -115,9 +119,27 @@ export default function MemberSponsorshipsScreen() {
         <EmptyState title="이 연도에 찬조·협찬 기록이 없습니다" />
       ) : null}
       {status === 'ready'
-        ? items.map((row) => (
-            <AccountingLedgerRow key={row.id} item={toLedgerItem(row)} eventTitles={eventTitles} />
-          ))
+        ? items.map((row) => {
+            const selectedYear = year ?? financeSummary?.year;
+            const yearStatus =
+              financeSummary?.years.find((row) => row.year === selectedYear)?.status ??
+              financeSummary?.status;
+            const writable = canOpenSponsorshipEditor(canWrite && yearStatus !== 'CLOSED');
+            const item = toLedgerItem(row);
+            if (!writable) {
+              return <AccountingLedgerRow key={row.id} item={item} eventTitles={eventTitles} />;
+            }
+            return (
+              <Pressable
+                key={row.id}
+                accessibilityRole="button"
+                accessibilityLabel="찬조·협찬 수정"
+                onPress={() => router.push(sponsorshipEditHref(groupId, row.id))}
+              >
+                <AccountingLedgerRow item={item} eventTitles={eventTitles} />
+              </Pressable>
+            );
+          })
         : null}
       {status === 'ready' && items.length > 0 ? (
         <Body>

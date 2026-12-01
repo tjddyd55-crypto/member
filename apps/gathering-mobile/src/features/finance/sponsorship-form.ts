@@ -1,7 +1,7 @@
 import type { z } from 'zod';
-import { gatheringSponsorshipBodySchema } from '@member/contracts';
-import { paidAtFromCalendarDate } from '../forms/values';
-import { parseAmountInput } from './amount';
+import { gatheringSponsorshipBodySchema, type GatheringSponsorshipView } from '@member/contracts';
+import { calendarDateFromPaidAt, paidAtFromCalendarDate } from '../forms/values';
+import { formatAmountInput, parseAmountInput } from './amount';
 
 export type SponsorshipKind = 'CHANJO' | 'HYEOPCHAN';
 
@@ -94,5 +94,19 @@ export function sponsorshipDraftToBody(
       providerMembershipId: memberId,
       providerName: memberId ? null : name || null,
     },
+  };
+}
+export function sponsorshipViewToDraft(row: GatheringSponsorshipView): SponsorshipDraft {
+  return {
+    kind: row.kind,
+    title: row.title,
+    description: row.description ?? '',
+    note: row.note ?? '',
+    quantity: row.quantity ?? '',
+    valueAmount: row.valueWon != null && row.valueWon > 0 ? formatAmountInput(String(row.valueWon)) : '',
+    providerMembershipId: row.providerMembershipId,
+    providerName: row.providerMembershipId ? '' : (row.providerName ?? ''),
+    occurredOn: calendarDateFromPaidAt(row.occurredAt),
+    eventId: row.eventId,
   };
 }

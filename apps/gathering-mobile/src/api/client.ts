@@ -649,6 +649,17 @@ export const api = {
       { method: 'PATCH', body: JSON.stringify(body) },
     );
   },
+  deleteSponsorship(groupId: string, sponsorshipId: string) {
+    return request<{ ok: true }>(
+      `/api/gathering/groups/${groupId}/sponsorships/${sponsorshipId}`,
+      { method: 'DELETE' },
+    );
+  },
+  yearSponsorships(groupId: string, year: number) {
+    return request<{ items: GatheringSponsorshipView[] }>(
+      `/api/gathering/groups/${groupId}/finance/years/${year}/sponsorships`,
+    );
+  },
   createSponsorshipAttachmentUploads(
     groupId: string,
     sponsorshipId: string,

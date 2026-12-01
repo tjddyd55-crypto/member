@@ -35,6 +35,7 @@ import { dueOutstandingWon, formatEventCardMeta, receiptLinkCandidates, sumDueOu
 import { fiscalRange } from './fiscal-year';
 import { formatLedgerDate } from './ledger-view';
 import { AccountingLedgerRow } from './AccountingLedgerRow';
+import { canOpenSponsorshipEditor, sponsorshipEditHref } from './sponsorship-edit';
 import {
   duesEntryNotice,
   financeYearStatusLabel,
@@ -345,6 +346,23 @@ function AllLedgerTab({
           item.entryType === 'TRANSACTION' &&
           item.transaction &&
           !item.transaction.locked;
+        const canEditSponsorship =
+          canOpenSponsorshipEditor(writable) &&
+          item.entryType === 'SPONSORSHIP' &&
+          Boolean(item.sponsorshipId ?? item.sponsorship?.id);
+        if (canEditSponsorship) {
+          const sponsorshipId = item.sponsorshipId ?? item.sponsorship!.id;
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel="찬조·협찬 수정"
+              onPress={() => router.push(sponsorshipEditHref(groupId, sponsorshipId))}
+            >
+              <AccountingLedgerRow item={item} eventTitles={eventTitles} />
+            </Pressable>
+          );
+        }
         if (!canEditTransaction) {
           return <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />;
         }

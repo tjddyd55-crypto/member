@@ -7,10 +7,16 @@ import type {
   GatheringAlbumItem,
   GatheringAlbumYear,
   GatheringEventView,
+  GatheringEventYearLedger,
+  GatheringFinanceArchiveItem,
   GatheringFinanceSummary,
+  GatheringLedgerPage,
+  GatheringMemberSponsorshipPage,
   GatheringReceiptView,
+  GatheringSponsorshipView,
   GatheringTransactionView,
   GatheringGroupDetail,
+  GatheringHomeSummary,
   GatheringGroupSummary,
   GatheringInviteCreated,
   GatheringInviteView,
@@ -213,6 +219,9 @@ export const api = {
   },
   group(groupId: string) {
     return request<GatheringGroupDetail>(`/api/gathering/groups/${groupId}`);
+  },
+  home(groupId: string) {
+    return request<GatheringHomeSummary>(`/api/gathering/groups/${groupId}/home`);
   },
   updateGroup(
     groupId: string,
@@ -551,6 +560,42 @@ export const api = {
     const query = year ? `?year=${year}` : '';
     return request<GatheringFinanceSummary>(`/api/gathering/groups/${groupId}/finance${query}`);
   },
+  financeArchive(groupId: string) {
+    return request<{ items: GatheringFinanceArchiveItem[] }>(
+      `/api/gathering/groups/${groupId}/finance/archive`,
+    );
+  },
+  eventYearLedger(groupId: string, year: number, eventId: string) {
+    return request<GatheringEventYearLedger>(
+      `/api/gathering/groups/${groupId}/finance/years/${year}/events/${eventId}/ledger`,
+    );
+  },
+  memberSponsorships(groupId: string, membershipId: string, year?: number) {
+    const query = year != null ? `?year=${year}` : '';
+    return request<GatheringMemberSponsorshipPage>(
+      `/api/gathering/groups/${groupId}/members/${membershipId}/sponsorships${query}`,
+    );
+  },
+  linkReceiptTransaction(groupId: string, receiptId: string, transactionId: string | null) {
+    return request<GatheringReceiptView>(`/api/gathering/groups/${groupId}/receipts/${receiptId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ transactionId }),
+    });
+  },
+  financeLedger(
+    groupId: string,
+    year: number,
+    query?: { type?: 'all' | 'income' | 'expense' | 'sponsorship'; cursor?: string; limit?: number },
+  ) {
+    const params = new URLSearchParams();
+    if (query?.type && query.type !== 'all') params.set('type', query.type);
+    if (query?.cursor) params.set('cursor', query.cursor);
+    if (query?.limit) params.set('limit', String(query.limit));
+    const suffix = params.toString() ? `?${params}` : '';
+    return request<GatheringLedgerPage>(
+      `/api/gathering/groups/${groupId}/finance/years/${year}/ledger${suffix}`,
+    );
+  },
   deleteEventMedia(groupId: string, eventId: string, assetIds: string[]) {
     return request<{ ok: boolean; deleted: number }>(
       `/api/gathering/groups/${groupId}/events/${eventId}/media/delete`,
@@ -590,6 +635,41 @@ export const api = {
     return request<GatheringTransactionView>(
       `/api/gathering/groups/${groupId}/finance/general-transactions`,
       { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  createSponsorship(groupId: string, year: number, body: unknown) {
+    return request<GatheringSponsorshipView>(
+      `/api/gathering/groups/${groupId}/finance/years/${year}/sponsorships`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  updateSponsorship(groupId: string, sponsorshipId: string, body: unknown) {
+    return request<GatheringSponsorshipView>(
+      `/api/gathering/groups/${groupId}/sponsorships/${sponsorshipId}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    );
+  },
+  createSponsorshipAttachmentUploads(
+    groupId: string,
+    sponsorshipId: string,
+    items: Array<{ mimeType: string; sizeBytes: number; originalName?: string }>,
+  ) {
+    return request<{
+      items: Array<{ id: string; uploadUrl: string; headers: Record<string, string> }>;
+    }>(`/api/gathering/groups/${groupId}/sponsorships/${sponsorshipId}/attachments/uploads`, {
+      method: 'POST',
+      body: JSON.stringify({ items }),
+    });
+  },
+  completeSponsorshipAttachment(
+    groupId: string,
+    sponsorshipId: string,
+    attachmentId: string,
+    sizeBytes: number,
+  ) {
+    return request<{ id: string }>(
+      `/api/gathering/groups/${groupId}/sponsorships/${sponsorshipId}/attachments/${attachmentId}/complete`,
+      { method: 'POST', body: JSON.stringify({ sizeBytes }) },
     );
   },
   saveDue(groupId: string, body: unknown) {

@@ -115,6 +115,54 @@ export async function downloadReceipt(userId: string, groupId: string, receiptId
   return { url: target.url, expiresAt: target.expiresAt, mimeType: receipt.mimeType };
 }
 
+export async function linkReceiptTransaction(
+  userId: string,
+  groupId: string,
+  receiptId: string,
+  transactionId: string | null,
+) {
+  const access = await requireGroupMember(userId, groupId);
+  assertPermission(access, 'RECEIPT_WRITE');
+  const updated = await prisma.$transaction(async (tx) => {
+    await lockGroup(tx, groupId);
+    await assertGatheringWritable(tx, groupId);
+    const receipt = await tx.gatheringReceiptAsset.findFirst({
+      where: { id: receiptId, groupId, deletedAt: null, status: 'READY' },
+    });
+    if (!receipt) throw new AppError(404, 'RECEIPT_NOT_FOUND', '영수증을 찾을 수 없습니다.');
+    await lockFinanceYear(tx, receipt.financeYearId);
+    const year = await tx.gatheringFinanceYear.findUniqueOrThrow({ where: { id: receipt.financeYearId } });
+    if (year.status !== 'OPEN') {
+      throw new AppError(409, 'FINANCE_YEAR_CLOSED', '마감된 회계연도는 수정할 수 없습니다.');
+    }
+    if (transactionId) {
+      const transaction = await tx.gatheringFinanceTransaction.findFirst({
+        where: { id: transactionId, groupId, financeYearId: receipt.financeYearId },
+      });
+      if (!transaction) {
+        throw new AppError(404, 'TRANSACTION_NOT_FOUND', '같은 연도의 장부 항목을 찾을 수 없습니다.');
+      }
+      if (receipt.eventId != null && transaction.eventId !== receipt.eventId) {
+        throw new AppError(400, 'RECEIPT_EVENT_MISMATCH', '영수증과 거래의 행사가 일치하지 않습니다.');
+      }
+    }
+    const row = await tx.gatheringReceiptAsset.update({
+      where: { id: receipt.id },
+      data: { transactionId },
+    });
+    await writeGatheringAudit(tx, {
+      groupId,
+      actorUserId: access.userId,
+      action: GatheringAuditAction.RECEIPT_UPLOAD,
+      targetType: 'GatheringReceiptAsset',
+      targetId: row.id,
+      meta: { transactionId },
+    });
+    return row;
+  });
+  return presentReceipt(updated);
+}
+
 export async function deleteReceipt(userId: string, groupId: string, receiptId: string) {
   const access = await requireGroupMember(userId, groupId);
   const receipt = await prisma.gatheringReceiptAsset.findFirst({
@@ -324,6 +372,7 @@ function presentReceipt(row: {
   originalName: string | null;
   immutable: boolean;
   createdAt: Date;
+  transactionId?: string | null;
 }) {
   return {
     id: row.id,
@@ -331,6 +380,7 @@ function presentReceipt(row: {
     sizeBytes: Number(row.sizeBytes),
     originalName: row.originalName,
     immutable: row.immutable,
+    transactionId: row.transactionId ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }

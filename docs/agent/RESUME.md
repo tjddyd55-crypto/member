@@ -1,0 +1,64 @@
+# RESUME — 작업 재개용 (가장 먼저 읽을 파일)
+
+## 재개 지시문 (매 실행 시작 시 그대로 수행)
+"JCI KOREA 프로젝트의 최신 저장소 상태와 docs/agent 문서를 확인하라. 마지막 완료 작업과 미완료 작업을 대조하고, Codex 사용량이 이용 가능한 상태라면 중단된 개발 작업부터 재개하라. 이미 완료한 기능을 다시 만들지 말고 테스트 및 PR 상태를 검증한 후 다음 작업을 진행하라. Production은 변경하지 말라."
+
+재개 절차: `git fetch` → develop/main·`release/gathering-ha` 최신 커밋·열린 PR 확인 → 이 파일 → `TASK_QUEUE.md` → `BLOCKERS.md` → Cursor CLI(`cursor-agent status`) 인증·Composer 사용 가능 여부 확인 → IN_PROGRESS/WAITING_QUOTA 작업부터. 고급·프리미엄 모델로 우회하지 말 것(D-19).
+
+## ⚠ 우선순위 변경 (2026-11-30, D-16·D-17·D-18·D-19) — 아래 내용보다 우선
+- **모임 기능(JCI-6 홈·회계 개편) 먼저 → main → vc17 빌드 → Play 출시. 로컬·회원수첩(JCI-5 P1-09b/P1-09/P1-10 이후)은 출시 뒤 업데이트로.** 12/1 빌드는 연기.
+- 운영 데이터(운영 DB 행·R2 사진/영상·파일) 변경 절대 금지. Production·main·운영 DB 는 단계별 사용자 승인.
+- 기준 브랜치 `release/gathering-ha`(main `1a63143` + EAS Update #58 cherry-pick `48925ef` + develop `docs/` 만). 로컬 서버·관리자 코드와 로컬 마이그레이션 `20261129*` 는 포함하지 않음. HA PR → `release/gathering-ha` → 병합마다 `develop` 동기화 PR.
+- **즉시 재개(2026-11-30 20:53 KST, t134u)**: 12/3 Codex 한도 대기를 기다리지 않는다. 코드 작성은 Cursor Composer 2.5(`cursor-agent --model composer-2.5`, D-19). B-009 RESOLVED(2026-11-30 21:04 KST 인증, PR #75 develop 병합). 순서: **HA-04**~07 → HA-08~10 → HA-11~12 → HA-13 → HA-14(Dev 확인) → REL → JCI-5 재개(사용자 지시 시).
+- 확정: EAS Update(#58) 이번 출시 포함(t133u). 출시 전 실기기 OTA 검증. 남은 사용자 승인: HA-04 추가형 마이그레이션의 운영 DB 적용(출시 시점, SQL 첨부 보고), main 승격·Production·vc17 빌드·Play 업로드(각 단계 go).
+- 박스 프롬프트: `/workspace/jci-codex/prompts/{ha-03…ha-14,release}.md`. 코드는 `cursor-agent`(Composer). 고급·프리미엄 모델 기본 사용 금지. `p1-*` 는 보류 표시.
+
+## 현재 상태 (2026-11-29 KST)
+- PHASE 1. P1-01~P1-04 DONE(develop에 병합, PR #62~#64). P1-05~P1-06은 develop에 병합됨(PR #66, `60a497b`). P1-07 DONE(PR #67, `4835bb8`, CI PASS, Codex 자동리뷰 지적 0). P1-08 DONE(PR #69, `c12d4ae`, CI PASS, ADD-ONLY 마이그레이션 `20261129045855_local_owner_assignment`, Codex 자동리뷰 P2 1건(후보 50건 제한) 반영). Dev 배포 SUCCESS·마이그레이션 적용 확인. **P1-09는 WAITING_QUOTA**(Codex 한도, 코드 변경 없음).
+- 내 로컬 상태는 모임 로그인과 가장 최근의 현재 소속을 기준으로 조회한다. 가입 요청은 사용자가 직접 제출할 때만 생성되며 대기 중에는 로컬 데이터 접근이 차단된다.
+- 가입 요청과 취소는 기존 프로세스 메모리 레이트리미터를 공유하며 계정당 분당 30회로 제한한다.
+- 취소한 요청은 다시 제출할 수 있다. 거절 후 재요청은 **허용으로 확정**(D-14, P1-09b에서 코드 변경 예정, 현재 서버는 아직 `409 LOCAL_REQUEST_REJECTED`). 검증 결과는 `TEST_RESULTS.md` 참고.
+- 사용량: Codex는 2026-12-03 13:48 KST까지 한도. JCI-6는 2026-11-30 20:53 KST(t134u)부터 Cursor 기본 Composer로 재개(D-19). 고급 모델 우회 금지.
+- P8-05 휴대폰 본인 확인은 유료 연동 승인 대기. 별도 트랙 JCI-4(12/1 09:00 KST) 유지.
+- 로컬 관리자의 명시적 본인 확인과 메모를 받아 기존 프로필을 앱 계정에 연결한다. 후보는 이름·회원번호로 찾을 수 있으며 연결과 해제는 감사로그와 이력에 기록한다(D-8).
+
+## ⏸ 보류: JCI-5 다음 작업 (P1-09b → P1-09 → P1-10 — 모임 기능 출시 후 사용자 재개 지시 시, develop 기준)
+
+- **먼저 P1-09b(재가입 허용, D-14)**: 서버 변경 — 거절된 요청이 있어도 새 PENDING 요청 생성 허용(거절 이력·감사 로그 유지, 중복 PENDING은 새 행을 만들지 않음 — 현재 서버는 200 `{created:false}` 멱등 응답이므로 응답 형태 유지, 테스트 포함). 브랜치 `feat/local-p1-09b`, develop PR, CI 통과 후 병합. 상세는 TASK_QUEUE P1-09b. 모바일 P1-09 화면은 그 뒤.
+- 확정: 수첩 둘째 날짜(결혼기념일)는 앱에서 수집하지 않는다(D-15). 필드 추가 없음, 질문 종결.
+
+- 브랜치: develop 최신(`c12d4ae` 이후)에서 `feat/local-p1-09` 새로 생성(이전 시도는 탐색만 하고 커밋 없음 → 원격 브랜치 없음).
+- Codex 지시문 초안: 박스 `/workspace/jci-codex/codex-prompt-p109.md` (Figma 01 기준 이미지 `/workspace/jci-codex/figma/01-local-home.png`). 그대로 `codex exec` 실행.
+- 내용: gathering-mobile 드로어 전역 메뉴(`app-menu.ts` `GLOBAL_MENU_ROUTES`) 맨 앞에 "내 로컬" 항목 추가(정정: 현재 앱에는 전역 하단 탭 바가 없음. 새 하단 탭 바를 만들지 않고 기존 메뉴 라벨·경로·기본 진입 화면·`GATHERING_TABS`는 그대로, 기존 UI 테스트는 기대값 추가만), `GET /api/local/me` 상태별 화면 A(SERVICE_NOT_ENABLED)/B(미요청: 가입 요청)/C(대기: 취소)/D(승인: Figma 01 배치, 타일은 "준비 중"만). 거절 후 재요청은 D-14 확정에 따라 B 화면의 가입 요청 버튼을 다시 보여 준다(P1-09b 서버 변경 후).
+- 완료 기준: lint·typecheck·전체 테스트 PASS, preview 하네스로 A~D 390폭 캡처 후 Figma 대조, PR → CI → 병합, docs 갱신.
+- 그다음 P1-10(PHASE 1 권한 통합 테스트 + 모임 회귀). 반드시 포함: 본사 서비스 활성화 → 최초 관리자 지정 → 로컬 관리자 가입 승인/거절 → YB/OB 전환까지 HTTP 단일 흐름 테스트(Dev에서 관리자 성공 경로를 못 본 부분의 대체 검증).
+- PHASE 1 끝에서 멈춘다. PHASE 2 시작 금지.
+
+## 별도 워크스트림 JCI-6 — 모임 홈·회계 개편 (2026-11-30 추가)
+- 지시: 사용자 지시문(2026-11-30). 설계 `docs/gathering/19-home-accounting-plan.md`, 작업 `TASK_QUEUE.md` 「홈·회계 개편 (JCI-6)」 HA-01~HA-14, 결정 `DECISIONS.md` HA-D1~HA-D12.
+- 완료: HA-01(분석·설계 문서, docs PR `docs/home-accounting-plan`), HA-02(Figma 확정본: 회계 메인 node `5:2`, 내역 추가 찬조·협찬 node `5:74`). 코드 변경 없음.
+- **HA-03 REVIEW(2026-11-30, Composer 2.5)**: `presentYearTotals`·`ledgerLines`·도메인 테스트(S1·S2·S3·S5·S7·P 200). 브랜치 `feat/home-accounting-api`, push·PR은 상위 에이전트.
+- **HA-04 REVIEW(2026-11-30, Composer)**: 찬조·협찬 테이블, 거래·영수증 추가 컬럼, 부분 유니크 이월 인덱스, `gathering-migration-additive.test.ts`. 마이그레이션 `20261204090000_gathering_sponsorship_carry_over`.
+- **HA-05 REVIEW(2026-11-30, Composer)**: 찬조·협찬 CRUD·첨부·회원별 조회·권한·마감 409·감사로그. `gathering-sponsorships.test.ts`(S5·S8). 전체 393 API 테스트 PASS.
+- **HA-06 REVIEW(2026-11-30, Composer)**: 이월(CARRY_OVER) 검증·통합 장부·행사별 장부·지난 기록(`GET /finance/archive`)·요약 `presentTotals`·`sponsorshipSummary`·영수증-거래 PATCH. `gathering-ledger-present.test.ts`(S1~S8·P). 전체 403 API 테스트 PASS.
+- **HA-07 REVIEW(2026-11-30, Composer 2.5)**: `GET /api/gathering/groups/:groupId/home`(연도·회장단·집계·잔액·행사·권한별 quickActions). `gathering-home-summary.test.ts`(S1·S6·권한·접근). 전체 407 API 테스트 PASS.
+- **PR #77 Bugbot 수정(2026-11-30, Composer)**: 영수증 이중 집계·찬조 첨부 고아·홈 `recentEvent` 연도 상한. `gathering-ledger-present`·`gathering-sponsorships`·`gathering-home-summary` 19 PASS. 커밋만, push 없음.
+- **PR #78 Bugbot 수정(2026-11-30, Composer)**: 이월 `kind` PATCH 불변·영수증 행사 일치·링크 writable 검사. 브랜치 `fix/ha-api-review-followup`, 55 PASS. 커밋만, push 없음.
+- **HA-08 REVIEW(2026-11-30, Composer 2.5)**: 모바일 회계 메인(Figma `5:2`). `presentTotals` 요약·4탭·필터·통합 장부·지난 기록 라우트. lint·typecheck·npm test(419)·build PASS. 커밋만, push 없음.
+- **PR #80 Bugbot(2026-11-30, Composer)**: 장부 미로드 루프 제거·요청 세대·거래 수정·삭제·`receipt-mime.ts`. UI 테스트 12·typecheck PASS. 커밋만, push 없음.
+- **PR #81 Bugbot(2026-11-30, Composer)**: 장부 `financeYear` 의존·reload 시 목록 유지·영수증 `setMessage('')`. UI 테스트 14·typecheck PASS. 커밋만, push 없음.
+- **HA-09 REVIEW(2026-12-01, Composer 2.5)**: 모바일 내역 추가(수입·지출·찬조 세그먼트, `EntryFormScreen`, 찬조 증빙 업로드·API 클라이언트). UI·폼 단위 테스트 32 PASS. 브랜치 `feat/home-accounting-entry-form`.
+- **HA-10 REVIEW(2026-12-01, Composer 2.5)**: 행사별 장부 상세·회비 미납·영수증 거래 연결·회원 찬조 이력 라우트. 브랜치 `feat/home-accounting-event-ledger`.
+- **참고(t141u)**: PR #83(HA-09)은 t141u 전에 병합되어 실행기 코드 리뷰+테스트만 있음(Bugbot 없음).
+- **HA-11 REVIEW(2026-12-01, Composer 2.5)**: 모바일 홈 개편(올해 중심 대시보드, Figma `14:75`). `HomePane`·`home-view`·`api.home`. 브랜치 `feat/home-accounting-home`.
+- **HA-12 REVIEW(2026-12-01, Composer 2.5)**: 지난 기록 목록·읽기 전용 장부·행사 `year` 전달. 브랜치 `feat/home-accounting-archive`.
+- **HA-13 REVIEW(2026-12-01, Composer 2.5)**: 홈·회계 §4.9 테스트 묶음·S1~S8·P 커버리지 고정(`fixtures/accounting.ts`, `gathering-accounting-fixtures-coverage.test.ts`). HA-05/06/07 API 테스트가 공용 헬퍼 공유. DB 통합·preview·실기기는 VM 한계로 NOT_RUN/BLOCKED. 브랜치 `test/home-accounting-suite`.
+- **다음 작업: HA-14** — Dev 배포·Dev DB 마이그레이션 확인(Production/main·운영 DB 변경은 사용자 승인 전 금지, D-13).
+- **재개 순서(2026-11-30 변경, D-16)**: ① HA-04~HA-07(`feat/home-accounting-api` → PR `release/gathering-ha`) → ② HA-08~HA-10 → ③ HA-11~HA-12 → ④ HA-13·HA-14 → ⑤ REL → ⑥ JCI-5 재개. 한 번에 하나만 IN_PROGRESS.
+- 병합 규칙(D-18): HA 는 `release/gathering-ha` 기준. 마이그레이션은 생성 시각 타임스탬프(develop 로컬 마이그레이션 `20261129*` 보다 늦음), 로컬 테이블 비참조, 데이터 변경문 금지. 각 HA PR 병합 뒤 `release/gathering-ha` → `develop` 동기화 PR(merge commit, 충돌 시 양쪽 유지). `AppChrome.tsx`·`app/(app)/_layout.tsx`·`app-menu.ts`·`apps/api/src/modules/local/*`·인증 코드는 HA에서 수정 금지. 겹치는 파일(`src/api/client.ts`, 계약 타입, `prisma/schema.prisma`의 `User` 역관계, docs/agent)은 추가만 하고 PR 직전 리베이스.
+- **프롬프트 준비 완료**: 작업 박스의 `/workspace/jci-codex/prompts/`에 `ha-03`~`ha-14`·`release` 및 보류된 `p1-*` 가 있다(저장소 미포함). JCI-6는 `cursor-agent`(Composer, D-19)에 이 프롬프트를 입력해 순서대로 실행한다. 기준 브랜치 `release/gathering-ha`에는 #58이 이미 포함되어 있으며, 로컬 코드는 가져오지 않는다.
+- **Figma 확정 화면 2차(2026-11-30)**: 홈(올해 중심) `14:75`, 행사별 장부 상세 `14:145`, 지난 기록 목록 `14:211`, 지난 연도 장부 읽기 전용 `14:271`, 빠른 실행 컴포넌트 `15:153`. 원본 01~04와 1차 확정본 `5:2`·`5:74`는 보존. 예시 이름·금액은 가상.
+- 핵심 불변식: 현재 잔액 = 기존 `balanceWon`(인계 이월을 수입 줄로 보여도 숫자 동일), 찬조·협찬은 어떤 합계에도 안 들어감, 인계 로직·스냅샷 해시 무변경, 기존 `openingBalanceWon` 삭제·수정 금지.
+
+## Dev 스모크 메모
+- Dev 관리자 성공 경로(본사 지정, 로컬 관리자 승인/거절, YB/OB)는 **BLOCKED**: Dev SUPER_ADMIN 자격증명이 박스에 없고 Dev DB는 외부 접근 불가(`railway ssh` 연결 종료). 필요 시 사용자에게 Dev 전용 SUPER_ADMIN 테스트 계정 제공 여부 확인.

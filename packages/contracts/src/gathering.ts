@@ -299,6 +299,21 @@ export const gatheringTransactionSchema = z.object({
   paidAt: z.string().datetime({ offset: true }),
   note: z.string().trim().max(500).nullable().optional(),
   adjustment: z.boolean().optional(),
+  kind: z.enum(['GENERAL', 'CARRY_OVER']).optional(),
+  carryOverSourceYear: z.number().int().min(2000).max(2100).optional(),
+  relatedMembershipId: z.string().min(1).nullable().optional(),
+  counterpartyName: z.string().trim().min(1).max(60).nullable().optional(),
+});
+
+export const gatheringLedgerQuerySchema = z.object({
+  type: z.enum(['all', 'income', 'expense', 'sponsorship']).optional().default('all'),
+  eventId: z.string().min(1).optional(),
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export const gatheringReceiptLinkSchema = z.object({
+  transactionId: z.string().min(1).nullable(),
 });
 
 export const gatheringDueSchema = z.object({
@@ -320,6 +335,41 @@ export const gatheringReceiptItemSchema = z.object({
 
 export const gatheringReceiptUploadSchema = z.object({
   items: z.array(gatheringReceiptItemSchema).min(1).max(10),
+});
+
+export const gatheringSponsorshipKindSchema = z.enum(['CHANJO', 'HYEOPCHAN']);
+
+export const gatheringSponsorshipBodySchema = z
+  .object({
+    kind: gatheringSponsorshipKindSchema,
+    title: z.string().trim().min(1).max(80),
+    description: z.string().trim().max(500).nullable().optional(),
+    valueWon: z.number().int().min(0).nullable().optional(),
+    quantity: z.string().trim().max(40).nullable().optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+    occurredAt: z.string().datetime({ offset: true }),
+    eventId: z.string().min(1).nullable().optional(),
+    providerMembershipId: z.string().min(1).nullable().optional(),
+    providerName: z.string().trim().min(1).max(60).nullable().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.providerMembershipId && !value.providerName?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: '제공자는 회원 선택 또는 이름 입력 중 하나가 필요합니다.',
+        path: ['providerMembershipId'],
+      });
+    }
+  });
+
+export const gatheringSponsorshipQuerySchema = z.object({
+  eventId: z.string().min(1).optional(),
+  membershipId: z.string().min(1).optional(),
+  kind: gatheringSponsorshipKindSchema.optional(),
+});
+
+export const gatheringMemberSponsorshipQuerySchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
 });
 
 export const gatheringFinanceQuerySchema = z.object({
@@ -586,6 +636,7 @@ export type GatheringReceiptView = {
   sizeBytes: number;
   originalName: string | null;
   immutable: boolean;
+  transactionId?: string | null;
   createdAt: string;
 };
 
@@ -598,6 +649,134 @@ export type GatheringDueView = {
   paidAmountWon: number;
   paidAt: string | null;
   status: string;
+};
+
+export type GatheringHomeEventRef = {
+  id: string;
+  title: string;
+  startsAt: string;
+  place: string | null;
+};
+
+export type GatheringHomeSummary = {
+  group: { id: string; name: string };
+  year: {
+    id: number;
+    label: string;
+    status: string;
+    startsOn: string;
+    endsOn: string;
+  } | null;
+  hasArchive: boolean;
+  officers: {
+    presidentName: string | null;
+    title: string | null;
+    count: number;
+  };
+  counts: {
+    activeMembers: number;
+    eventsThisYear: number;
+    photosThisYear: number;
+  };
+  balanceWon: number | null;
+  nextEvent: GatheringHomeEventRef | null;
+  recentEvent: GatheringHomeEventRef | null;
+  quickActions: string[];
+};
+
+export type GatheringPresentYearTotals = {
+  carryOverIncomeWon: number;
+  deficitCarryOverWon: number;
+  incomeWon: number;
+  expenseWon: number;
+  duesWon: number;
+  totalIncomeWon: number;
+  totalExpenseWon: number;
+  balanceWon: number;
+};
+
+export type GatheringSponsorshipSummary = {
+  count: number;
+  valuedCount: number;
+  valuedSumWon: number;
+};
+
+export type GatheringLedgerEntryType =
+  | 'TRANSACTION'
+  | 'SPONSORSHIP'
+  | 'CARRY_OVER_HANDOVER'
+  | 'DEFICIT_CARRY_OVER'
+  | 'DUES_TOTAL';
+
+export type GatheringEventYearLedger = {
+  year: number;
+  event: {
+    id: string;
+    title: string;
+    startsAt: string;
+    place: string | null;
+  };
+  incomeWon: number;
+  expenseWon: number;
+  balanceWon: number;
+  transactions: GatheringTransactionView[];
+  sponsorships: GatheringSponsorshipView[];
+  sponsorshipSummary: GatheringSponsorshipSummary;
+  receiptCount: number;
+};
+
+export type GatheringMemberSponsorshipPage = {
+  year: number;
+  items: GatheringSponsorshipView[];
+};
+
+export type GatheringSponsorshipView = {
+  id: string;
+  kind: 'CHANJO' | 'HYEOPCHAN';
+  title: string;
+  description: string | null;
+  valueWon: number | null;
+  quantity: string | null;
+  note: string | null;
+  occurredAt: string;
+  eventId: string | null;
+  providerMembershipId: string | null;
+  providerUserId: string | null;
+  providerName: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GatheringLedgerItem = {
+  id: string;
+  entryType: GatheringLedgerEntryType;
+  affectsBalance: boolean;
+  direction: 'INCOME' | 'EXPENSE';
+  amountWon: number;
+  occurredAt: string;
+  label: string;
+  eventId?: string | null;
+  kind?: 'GENERAL' | 'CARRY_OVER';
+  transactionId?: string;
+  sponsorshipId?: string;
+  transaction?: GatheringTransactionView;
+  sponsorship?: GatheringSponsorshipView;
+};
+
+export type GatheringLedgerPage = {
+  year: number;
+  presentTotals: GatheringPresentYearTotals;
+  items: GatheringLedgerItem[];
+  nextCursor: string | null;
+};
+
+export type GatheringFinanceArchiveItem = {
+  yearId: number;
+  label: string;
+  startsOn: string;
+  endsOn: string;
+  closedAt: string | null;
+  finalBalanceWon: number;
 };
 
 export type GatheringFinanceSummary = {
@@ -614,6 +793,8 @@ export type GatheringFinanceSummary = {
   generalExpenseWon: number;
   general: { incomeWon: number; expenseWon: number; netWon: number; items: GatheringTransactionView[] };
   duesWon: number;
+  presentTotals: GatheringPresentYearTotals;
+  sponsorshipSummary: GatheringSponsorshipSummary;
   years: Array<{ year: number; status: string; startsAt: string; endsAt: string }>;
   dues: GatheringDueView[];
   events: Array<{
@@ -622,6 +803,9 @@ export type GatheringFinanceSummary = {
     incomeWon: number;
     expenseWon: number;
     netWon: number;
+    startsAt?: string;
+    sponsorshipCount?: number;
+    receiptCount?: number;
   }>;
 };
 

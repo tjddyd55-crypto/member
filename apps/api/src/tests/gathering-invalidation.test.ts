@@ -37,6 +37,8 @@ describe('모임 데이터 무효화', () => {
     ['events/e/transactions', 'POST', 'finance'],
     ['finance/dues', 'POST', 'finance'],
     ['events/e/receipts/r/complete', 'POST', 'finance'],
+    ['receipts/r', 'PATCH', 'finance'],
+    ['receipts/r', 'DELETE', 'finance'],
   ] as const)('%s %s 성공 경로', (resource, method, kind) => {
     const before = dataVersion('paths', kind);
     invalidateMutation(`/api/gathering/groups/paths/${resource}`, method);
@@ -80,7 +82,7 @@ describe('모임 데이터 무효화', () => {
     expect(events).not.toContain('⋯');
     expect(events).not.toContain('confirmDeleteFolder');
     expect(albums).toContain('folder.canManage ?');
-    expect(source('app/(app)/groups/[groupId]/index.tsx')).toContain(
+    expect(source('src/features/group/HomePane.tsx')).toContain(
       "useInvalidatedRefresh(group.id, 'all', refreshHome)",
     );
   });

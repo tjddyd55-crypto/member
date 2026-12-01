@@ -1,0 +1,132 @@
+# TASK QUEUE
+
+상태: `TODO` · `IN_PROGRESS` · `REVIEW` · `DONE` · `BLOCKED` · `WAITING_QUOTA`
+규칙: 한 번에 하나만 IN_PROGRESS. DONE은 PR·CI·테스트 증빙(`PROGRESS.md`, `TEST_RESULTS.md`)이 있을 때만.
+작업 브랜치 `feat/local-<id>` → PR → `develop`.
+
+## PHASE 0 — 분석
+| ID | 작업 | 상태 | 비고 |
+|---|---|---|---|
+| P0-01 | 저장소·PR·CI·배포 환경 확인 | DONE | PHASE0_ANALYSIS §1–2 |
+| P0-02 | Figma 6화면 구조·토큰 확인 | DONE | §3 |
+| P0-03 | 종이 수첩 PDF 6개 구조 확인 | DONE | 재첨부 후 분석, PHASE0_ANALYSIS §10 (구조만 기록) |
+| P0-04 | 데이터 모델·권한 매핑 | DONE | §4–5 |
+| P0-05 | docs/agent 상태 파일 작성 | DONE | PR #60 |
+| P0-06 | 사용자 확정(t122) 반영, 수첩 PDF 구조 기록 | REVIEW | 이 PR |
+
+## PHASE 1 — 공통 계정·로컬 권한 통합
+| ID | 작업 | 상태 | 의존 |
+|---|---|---|---|
+| P1-01 | 로컬 권한 guard: 기존 모임 세션(휴대폰+비밀번호 로그인) 기반 `requireLocalMember(localId)`(해당 로컬 LocalMembership ACTIVE만 통과, 매 요청 DB 검사), `requireLocalPermission(key)`; 다른 로컬/대기/거절/정지/탈퇴/모임 전용/비로그인 거부 API 테스트. 전화번호만으로 관리자 권한·기존 회원 자동 연결 금지(D-8) | DONE | D-7, D-8 |
+| P1-02 | `Local` **서비스 활성화 상태** 별도 필드(추가형 마이그레이션, 기본 비활성; `Local.isActive`와 별개) + 본사 최고관리자 웹 토글 + 감사로그 | DONE | P1-01, D-10 |
+| P1-03 | 내 로컬 상태 API `GET /api/local/me`: A 미활성 / B 미요청 / C 대기 / D 승인 (소속은 GatheringLocalAffiliation 기준) | DONE | P1-02 |
+| P1-04 | 가입 승인 요청 `POST` (버튼 누를 때만 생성, 중복 방지) + 취소 | DONE | P1-03 |
+| P1-05 | 로컬 관리자 승인/거절 API (관리자 확인 필수, 사유, 감사로그, 승인 시 YB/OB 지정) | REVIEW | P1-04 |
+| P1-06 | YB/OB 고정 분류(enum) — 로컬 소속정보(LocalMembership) 연결 + 관리자 수동 YB→OB 전환·되돌리기 + 전환 이력(변경자·일시·사유) | REVIEW | D-9 |
+| P1-07 | 앱 미사용 회원 ↔ 앱 계정 연결: **관리자가 본인 여부 확인 후에만** link, 전화번호 일치만으로 자동 연결 금지, 과거 이력·사진 재생성 금지 | DONE | P1-05, D-8 |
+| P1-08 | 본사 최고관리자 웹에서 최초 로컬 관리자(회장 등) 지정(LOCAL_OWNER, 감사로그). 이후 로컬 회장이 사무국장 지정·권한 부여는 PHASE 5 | DONE | P1-02, D-10 |
+| P1-09 | gathering-mobile "내 로컬" 진입(드로어 전역 메뉴 맨 앞 추가 — 전역 하단 탭 바 없음) + A/B/C/D 상태 화면, 거절 시 "다시 가입 요청" (Figma 01 본문·토큰) | PAUSED (D-16: 모임 기능 출시 후) | P1-03 |
+| P1-09b | **재가입 허용(D-14)**: 거절(REJECTED)된 요청이 있어도 사용자가 다시 요청하면 새 PENDING 요청 생성(거절 이력·감사 로그는 삭제·덮어쓰기 없이 유지, 거절 사유 이력 보존), 중복 PENDING은 계속 방지(현재 200 `{created:false}` 멱등 응답 유지), 취소(WITHDRAWN) 재요청 유지, 레이트리미터 유지. `LOCAL_REQUEST_REJECTED` 거절 제거. 현재 `LocalMembership`은 (userId, localId) 유니크 한 행이므로 거절 이력은 감사 로그/`AuditLog`에 남기고 필요하면 추가형 이력 테이블로 보강(추가만). 테스트: 거절→재요청 성공, 거절 감사 로그 보존, 중복 PENDING 409, 다른 로컬 영향 없음, 재요청 후 승인/재거절, 접근은 PENDING 동안 차단. P1-09 모바일 화면보다 먼저 서버 변경 | PAUSED (D-16: 모임 기능 출시 후) | P1-04, P1-05, D-14 |
+| P1-10 | PHASE 1 권한 통합 테스트 묶음 + 모임 회귀 | PAUSED (D-16: 모임 기능 출시 후) | P1-01..09 |
+
+## PHASE 2 — 회원수첩·내 정보
+| ID | 작업 | 상태 |
+|---|---|---|
+| P2-01 | MemberProfile 확장(주소 구조화·수령지 구분, 사진 원본/크롭 메타) 추가형 마이그레이션. 스키마 갭 목록에 결혼기념일·배우자 생일 필드는 넣지 않는다(D-15, 수집 안 함) | TODO |
+| P2-02 | 증명사진 업로드(비공개 R2, 원본 보관, 3:4 크롭 좌표, 서명 URL 권한 검증) | TODO |
+| P2-03 | 무료 도로명주소 검색(행안부 juso.go.kr 등; API 키가 필요하면 무료 키 신청 여부만 사용자에게 확인, 유료 금지). 자택·직장·우편물 수신지·선물 수신지를 각각 우편번호/도로명/상세로 관리 | TODO |
+| P2-04 | 가족(배우자·자녀, 결혼기념일은 수집 안 함 D-15) 선택 입력 + 동의 기록 + 삭제 | TODO |
+| P2-05 | 복수 사업체 + 대표 지정 + 업종/사업분야/소개 | TODO |
+| P2-06 | 사업 소개·제공 서비스·도움 줄/받을 분야 | TODO |
+| P2-07 | 내 정보 수정 API (회원번호·인증 휴대폰 등 보호 필드 잠금) + 수정 이력 | TODO |
+| P2-08 | 회원 검색(이름·회사·업종·서비스·분야·직책·YB/OB), 로컬 범위 강제 | TODO |
+| P2-09 | 관리자 회원 직접 등록 + CSV/엑셀 대량 등록(미리보기·중복 확인) | TODO |
+| P2-10 | 중복 후보 탐지(이름·회원번호·연락처)·병합 없이 연결(관리자 확인) | TODO |
+| P2-11 | 수첩 필드 갭 반영(PHASE0_ANALYSIS §10.6): 직장·자택 전화/팩스 구분, 자녀 이름 목록, 회원 소개 문구 등 추가형 컬럼. 결혼기념일·배우자 생일 컬럼은 추가하지 않음(D-15) | TODO |
+
+## PHASE 3 — Figma 기반 로컬 UI (gathering-mobile)
+| ID | 작업 | 상태 |
+|---|---|---|
+| P3-01 | 디자인 토큰·`IdPhoto3x4` 컴포넌트(빈 자리 실루엣) | TODO |
+| P3-02 | 01 내 로컬 홈 | TODO |
+| P3-03 | 02 회원수첩 목록 + 회원 상세 | TODO |
+| P3-04 | 03 현역 역대회장 / 04 특우 역대회장 4열 | TODO |
+| P3-05 | 내 정보 상세 편집 화면들 | TODO |
+| P3-06 | Figma 스크린샷 대조(360/390/430 폭) | TODO |
+
+## PHASE 4 — 회장단·직책 관리
+| ID | 작업 | 상태 |
+|---|---|---|
+| P4-01 | 연도별 직책 구조(조직: 현역/특우, 분류: 회장단/사무국/임원, 정원, 순서, 비활성) — PositionMaster 확장 | TODO |
+| P4-02 | 기본 직책 자동 생성(회장·직전회장·상임/내무/외무부회장·감사1·2, 사무국장) | TODO |
+| P4-03 | 직책 배정/변경/공석, 복수 직책, 직전회장 후보 제안 | TODO |
+| P4-04 | 연도 복사, 직책 변경 이력 | TODO |
+| P4-05 | 역대회장 대수(연임 범위) + 03/04 화면 데이터 연결 | TODO |
+| P4-06 | 회원 상세 직책 이력, 연도별 명부 조회 | TODO |
+| P4-07 | 관리자 화면(Figma 06 메뉴) | TODO |
+
+## PHASE 5 — 인계
+| ID | 작업 | 상태 |
+|---|---|---|
+| P5-01 | 권한 부여 기록 테이블(권한 키, 부여자, 기간) | TODO |
+| P5-02 | 차기 회장 지정→수락→차기 회장단 사전 구성 | TODO |
+| P5-03 | 사무국장 지정, 명부 확정(확정 권한 설정 가능: D-OPEN-1) | TODO |
+| P5-04 | 효력일 기준 권한 전환·이전 권한 종료(스케줄/요청 시 평가) | TODO |
+| P5-05 | 실패·취소 시 기존 권한 보존, 비상 인계(본사 승인·감사로그) | TODO |
+
+## PHASE 6 — 정관·소통
+| ID | 작업 | 상태 |
+|---|---|---|
+| P6-01 | 정관(현역/특우) 장·조·항 구조, 개정/시행일, 버전 | TODO |
+| P6-02 | PDF 텍스트 추출 → 검수 대기 → 게시 (원본 페이지와 비교). 수첩 PDF는 텍스트 추출 가능(정관 134개 조 제목 인식됨)이나 개인정보 포함 → 정관 구간만 비공개 폴더에서 추출, 저장소엔 구조 규칙만 | TODO |
+| P6-03 | 조항 검색 + 05 화면 | TODO |
+| P6-04 | 로컬 공지 | TODO |
+| P6-05 | 로컬 일정 + 전체 일정 통합(로컬+모임) | TODO |
+| P6-06 | 로컬 자료실(권한 다운로드) | TODO |
+| P6-07 | 문자: 대상·예약·이력·수신동의 구조 + mock provider (실발송 비활성) | TODO |
+
+## PHASE 7 — 통합
+| ID | 작업 | 상태 |
+|---|---|---|
+| P7-01 | 하단 탭 로컬/모임/전체 일정/내 정보 재구성(모임 기능 무변경) | TODO |
+| P7-02 | 통합 내 정보, 로컬·모임 권한 충돌 테스트 | TODO |
+| P7-03 | Android/iOS 빌드 검증(EAS 한도·승인 필요) | TODO |
+
+## PHASE 8 — 검증·출시 준비
+| ID | 작업 | 상태 |
+|---|---|---|
+| P8-01 | 전체 회귀·권한·개인정보 테스트 | TODO |
+| P8-02 | 운영 마이그레이션 리허설(복제 DB, 추가형 확인) | TODO |
+| P8-03 | Android·iOS 실기기 QA | TODO |
+| P8-04 | 배포 준비 보고서 (출시는 사용자 승인) | TODO |
+| P8-05 | 휴대폰 본인 확인(최종 요구사항, 유료 문자/인증 서비스 별도 승인 후 연동; 그 전에는 mock/미구현으로 명시) | BLOCKED (사용자 승인 필요, B-003) |
+
+## 별도 트랙 (기존 약속, 이 큐와 독립)
+| ID | 작업 | 상태 |
+|---|---|---|
+| JCI-4 | vc17 AAB 빌드 → Play 업로드: **연기(D-16)** — HA 출시 단계(REL)에서 `release/gathering-ha` 승격 후 main 기준으로 빌드 | POSTPONED |
+| JCI-6 | 모임 홈·회계 UI/UX 개편 — 아래 「홈·회계 개편 (JCI-6)」 HA-01~HA-14 | IN_PROGRESS — 최우선(D-16, D-19) (HA-01·HA-02 DONE, `release/gathering-ha`=`1a63143`+#58 `48925ef`, 코드는 Composer) |
+
+## 홈·회계 개편 (JCI-6, 별도 워크스트림)
+기준: 사용자 지시문(2026-11-30) · 설계 `docs/gathering/19-home-accounting-plan.md` · 결정 `DECISIONS.md` HA-D1~HA-D12 · Figma `ZoATym2M1Kn3NwQjCFqj0n`(확정본 node `5:2` 회계 메인, `5:74` 내역 추가, `14:75` 홈, `14:145` 행사별 장부 상세, `14:211` 지난 기록 목록, `14:271` 지난 연도 장부 읽기 전용).
+브랜치 `feat/home-accounting-<단계>` → PR → **`release/gathering-ha`**(main `1a63143` 기준, D-18) → 병합마다 `develop` 동기화. 병합 순서는 설계 문서 §3.1. 마이그레이션은 추가형만, 운영 DB·Production은 사용자 승인 후.
+**순서 변경(2026-11-30, D-16)**: HA-03부터 바로 시작(JCI-5 P1-09b/P1-09/P1-10 은 출시 후로 보류). 운영 데이터 변경 금지(D-17). **#58 OTA 포함(D-18, t133u).** 코드 작성은 Cursor 기본 Composer(D-19, t134u).
+각 단계 프롬프트는 작업 박스 `/workspace/jci-codex/prompts/{p1-09b,p1-09,p1-10,ha-03…ha-14}.md`에 준비됨(저장소 미포함). Cursor CLI `cursor-agent`에 입력한다. 회계 테스트 합성 픽스처 S1~S8·속성 테스트 P 포함.
+
+| ID | 작업 | 상태 | 브랜치/PR | 비고 |
+|---|---|---|---|---|
+| HA-01 | STEP 1 기존 홈·회계 코드 분석(연도·인계·합계·기초잔액·회비·영수증·행사별 회계), 중복 계산 위험 7개, JCI-5 충돌 지점, 설계 문서 | DONE | `docs/home-accounting-plan` | 설계 문서 §1~4. 코드 변경 없음 |
+| HA-02 | STEP 2 Figma 보정: 회계 메인 확정본(기초잔액 카드 삭제, 총수입/총지출 + 전체 폭 현재 잔액, 찬조·협찬 필터, 4개 탭) + 내역 추가(찬조·협찬) 화면 | DONE | Figma `5:2`, `5:74` | 원본 01~04 보존, 가상 이름만. 스크린샷 대조 완료 |
+| HA-03 | 도메인: 표시용 합계 `presentYearTotals`(인계 이월 → 수입/결손 → 지출, 잔액 불변), 찬조 비합산, 단위 테스트 | REVIEW | `feat/home-accounting-api` | `packages/gathering-domain/src/ledger.ts`, S1·S2·S3·S5·S7·P(200). Composer 2.5 |
+| HA-04 | 추가형 마이그레이션: `gathering_sponsorships`, `gathering_sponsorship_attachments`, 거래 `kind`/`carryOverSourceYear`/`carryOverHandoverId`/`relatedMembershipId`/`counterpartyName`, 수동 이월 부분 유니크 인덱스, 영수증 `transactionId`(SET NULL) | REVIEW | `feat/home-accounting-api` | `20261204090000_gathering_sponsorship_carry_over`, additive 테스트, Composer 2026-11-30 |
+| HA-05 | API 찬조·협찬 CRUD(소프트 삭제)·첨부 업로드/다운로드·회원별/행사별 조회·권한(FINANCE_WRITE/RECEIPT_WRITE)·마감 연도 409·감사로그 + 테스트 | REVIEW | `feat/home-accounting-api` | 설계 §4.3, §4.5, Composer 2026-11-30 |
+| HA-06 | API 이월 수입 검증(첫 해 1회, 인계 기초잔액 있으면 409, 이전 연도 존재 시 409), 통합 장부 조회(`ledger?type=`), 행사별 장부 확장(날짜·찬조·영수증 수), 지난 기록 목록, 기존 요약 응답 추가형 확장 + 테스트 | REVIEW | `feat/home-accounting-api` | 인계 로직·스냅샷 형식 무변경 |
+| HA-07 | API 홈 요약 `GET /home`(운영 연도·상태·회장단·회원/행사/사진 수·잔액·다음/최근 행사) + 테스트 | REVIEW | `feat/home-accounting-api` | `home-summary.ts`, `gathering-home-summary.test.ts`, Composer 2026-11-30. PR #77 Bugbot 3건 반영(2026-11-30) |
+| HA-08 | 모바일 회계 메인 개편: 연도 칩 제거, 3개 요약, 4개 탭, 필터 칩(찬조·협찬 포함), 통합 목록, 추가 버튼 2개, 회비 중복 안내 | REVIEW | `feat/home-accounting-mobile-ledger` | `AccountingMainPane`, `ledger-view`, UI 테스트. Composer 2.5, 2026-11-30 |
+| HA-09 | 모바일 내역 추가 화면(수입/지출/찬조·협찬 세그먼트, 찬조 금액·수량 선택, 회원 선택/직접 입력, 사진·증빙) | REVIEW | `feat/home-accounting-entry-form` | `EntryFormScreen`, `sponsorship-form.ts`, Composer 2.5 |
+| HA-10 | 모바일 행사별 장부·회원 회비(미납 금액)·영수증 탭·회원별 찬조 이력 | REVIEW | `feat/home-accounting-event-ledger` | API 클라이언트·영수증 거래 연결(연도 일반 거래) |
+| HA-11 | 모바일 홈 개편(올해 중심 대시보드, "회장단", 권한별 빠른 실행) | REVIEW | `feat/home-accounting-home` | `HomePane`, `home-view`, UI·view 테스트 9개 |
+| HA-12 | 지난 기록 화면(홈·회계에서 진입, 연도 목록·인계 완료 배지, 읽기 전용 장부) | REVIEW | `feat/home-accounting-archive` | 기록 없는 연도 미생성, Composer 2.5 |
+| HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | REVIEW | `test/home-accounting-suite` | 공용 픽스처·커버리지 검사. Composer 2.5 |
+| HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | TODO | — | D-13 |
+| REL | 출시: `release/gathering-ha` → `main` 승격 PR(merge commit) · Production 배포/HA 추가형 마이그레이션 운영 DB 적용 · vc17 AAB · Play 업로드 — **각 단계 사용자 승인**, 운영 데이터 무변경, EAS Update(#58) **포함**, 출시 전 실기기 OTA 검증 | TODO | `release/gathering-ha` | 박스 `/workspace/jci-codex/prompts/release.md` |

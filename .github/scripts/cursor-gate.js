@@ -27,6 +27,8 @@ function normalizeConfig(raw) {
   const cfg = Object.assign({}, raw);
   const timeout = Number(cfg.stuck_timeout_minutes);
   cfg.stuck_timeout_minutes = Number.isFinite(timeout) && timeout > 0 ? timeout : 90;
+  const hard = Number(cfg.stuck_hard_timeout_minutes);
+  cfg.stuck_hard_timeout_minutes = Number.isFinite(hard) && hard > 0 ? hard : 360;
   const envName = String(cfg.approval_environment || 'cursor-approval').trim();
   cfg.approval_environment = envName || 'cursor-approval';
   const max = Number(cfg.max_concurrent);
@@ -286,7 +288,8 @@ async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, run
   // 7) 사용자 승인. 댓글 /cursor-approve 만으로는 부족하다. GitHub Environment 검토가 필요하다.
   const risk = riskOf(sections, labels);
   const needApproval = approvalReasons(sections, labels, risk);
-  if (needApproval.length && !humanApproved) {
+  const alreadyApproved = humanApproved || await hasHumanApprovedMarker(github, ctx, number);
+  if (needApproval.length && !alreadyApproved) {
     await removeLabel(github, ctx, number, cfg.trigger_label, labels);
     await addLabels(github, ctx, number, ['approval-required']);
     if (core && core.setOutput) {
@@ -304,8 +307,19 @@ async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, run
   }
 
   // 8) 프로젝트당 동시 실행 제한 (대기열). 목록은 항상 다시 읽고, 방금 끝난 Issue 는 제외한다.
+  const holds = await listQueueHolds(github, ctx);
+  const otherHolds = holds.filter((h) => h.number !== number);
+  if (otherHolds.length) {
+    if (!quietQueue) {
+      await comment(github, ctx, number,
+        `<!-- ${MARK}:queue-held issue=${number} run=${runId} -->\n**[대기열 보류]** 에이전트 종료를 확인하지 못한 작업이 있어 다음 작업을 자동으로 시작하지 않습니다: ${otherHolds.map((h) => '#' + h.number).join(', ')}. 늦은 PR 이 동기화되거나, Actions 에서 cursor-gate 를 Run workflow 하고 \`release_queue\` 에 해당 번호를 넣으면 대기열이 재개됩니다.${footer}`);
+    }
+    return 'queue-held';
+  }
+
   const running = await listActiveFresh(github, ctx, cfg, [number, ...(excludeActive || [])], clock);
   if (running.length >= cfg.max_concurrent) {
+    if (alreadyApproved) await ensureTriggerLabel(github, ctx, number, cfg, labels);
     if (!quietQueue) {
       await comment(github, ctx, number,
         `<!-- ${MARK}:queued issue=${number} run=${runId} -->\n**[대기열 등록]** 이 저장소에서 진행 중인 작업이 있어 기다립니다: ${running.map((r) => '#' + r.number).join(', ')} (동시 실행 한도 ${cfg.max_concurrent}). 앞 작업이 끝나면 자동으로 다시 검사합니다. \`${cfg.trigger_label}\` 라벨은 유지됩니다.${footer}`);
@@ -319,6 +333,7 @@ async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, run
     return 'blocked';
   }
   if (claim === 'queued') {
+    if (alreadyApproved) await ensureTriggerLabel(github, ctx, number, cfg, labels);
     if (!quietQueue) {
       await comment(github, ctx, number,
         `<!-- ${MARK}:queued issue=${number} run=${runId} -->\n**[대기열 등록]** 다른 실행이 먼저 시작되어 이 작업은 대기합니다. 앞 작업이 끝나면 자동으로 다시 검사합니다. \`${cfg.trigger_label}\` 라벨은 유지됩니다.${footer}`);
@@ -348,8 +363,9 @@ async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, run
     await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [number] });
     return 'webhook_failed';
   }
+  const agentTok = hook.agentId ? ` agent=${hook.agentId}` : '';
   await comment(github, ctx, number,
-    `<!-- ${MARK}:webhook-ok issue=${number} run=${runId} -->\n**[Cursor 호출 완료]** 웹훅 응답 HTTP ${hook.status}.${hook.agentId ? ` Cursor 에이전트: [${hook.agentId}](https://cursor.com/agents/${hook.agentId})` : ' 에이전트 ID: 응답에 없음'}${footer}`);
+    `<!-- ${MARK}:webhook-ok issue=${number} run=${runId}${agentTok} -->\n**[Cursor 호출 완료]** 웹훅 응답 HTTP ${hook.status}.${hook.agentId ? ` Cursor 에이전트: [${hook.agentId}](https://cursor.com/agents/${hook.agentId})` : ' 에이전트 ID: 응답에 없음'}${footer}`);
   return 'started';
 }
 
@@ -427,6 +443,12 @@ async function labelActor(github, ctx, number, label) {
 // 대기 중인 cursor-ready Issue 중 priority-high 우선, 오래된 순으로 하나씩 검사
 async function dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude }) {
   if (!cfg.enabled) return core.info('paused: dequeue skipped');
+  const holds = await listQueueHolds(github, ctx);
+  const held = holds.filter((h) => !(excludeSet(exclude).has(h.number)));
+  if (held.length) {
+    if (core && core.info) core.info(`dequeue skipped: queue held by ${held.map((h) => '#' + h.number).join(', ')}`);
+    return 'queue-held';
+  }
   const waiting = (await github.paginate(github.rest.issues.listForRepo, {
     ...ctx, state: 'open', labels: cfg.trigger_label, per_page: 100,
   })).filter((it) => !it.pull_request && !(excludeSet(exclude).has(it.number)));
@@ -450,6 +472,11 @@ async function dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, 
 async function startApproved({ github, ctx, cfg, issueNumber, runUrl, runId, core, webhook, clock }) {
   const issue = await fetchIssue(github, ctx, issueNumber);
   if (issue.pull_request || issue.state !== 'open') return 'ignored';
+  if (!(await hasHumanApprovedMarker(github, ctx, issueNumber))) {
+    const footer = `\n\n<sub>게이트 실행: [${runId}](${runUrl}) · Issue #${issueNumber}</sub>`;
+    await comment(github, ctx, issueNumber,
+      `<!-- ${MARK}:human-approved issue=${issueNumber} run=${runId} -->\n**[사용자 승인 확인]** GitHub Environment \`${cfg.approval_environment}\` 검토를 통과했습니다. 댓글 승인만으로는 이 표식을 만들지 않습니다.${footer}`);
+  }
   const who = await labelActor(github, ctx, issueNumber, cfg.trigger_label);
   const actor = who.login;
   const actorType = who.type || 'User';
@@ -549,42 +576,191 @@ async function hasLinkedCursorWork(github, ctx, issue) {
 }
 
 // 진행 중인데 PR/보고가 없이 시간 초과된 작업을 실패 처리하고 대기열을 연다. AI 를 호출하지 않는다.
-async function sweepStuck({ github, ctx, cfg, runUrl, runId, core, webhook, clock, timeoutMinutes }) {
+
+async function listIssueComments(github, ctx, number) {
+  return github.paginate(github.rest.issues.listComments, { ...ctx, issue_number: number, per_page: 100 });
+}
+
+async function ensureTriggerLabel(github, ctx, number, cfg, labels) {
+  const live = labelNamesOf(await fetchIssue(github, ctx, number));
+  if (!live.includes(cfg.trigger_label)) {
+    await addLabels(github, ctx, number, [cfg.trigger_label]);
+    if (labels && !labels.includes(cfg.trigger_label)) labels.push(cfg.trigger_label);
+  }
+}
+
+function parseAgentId(comments) {
+  const list = comments || [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    const body = (list[i] && list[i].body) || '';
+    const marked = body.match(/<!--\s*cursor-gate:webhook-ok\b[^>]*\bagent=([^\s>]+)/);
+    if (marked && marked[1] && marked[1] !== '없음') return marked[1].trim();
+    const linked = body.match(/cursor\.com\/agents\/(bc[-_][A-Za-z0-9-]+)/i);
+    if (linked) return linked[1];
+  }
+  return null;
+}
+
+async function hasHumanApprovedMarker(github, ctx, number) {
+  const comments = await listIssueComments(github, ctx, number);
+  return comments.some((c) => c.body && new RegExp(`<!--\\s*${MARK}:human-approved issue=${number}\\b`).test(c.body));
+}
+
+function commentsHoldQueue(comments, number) {
+  const bodies = (comments || []).map((c) => c.body || '');
+  if (bodies.some((b) => new RegExp(`<!--\\s*${MARK}:queue-released issue=${number}\\b`).test(b))) return false;
+  return bodies.some((b) => new RegExp(`<!--\\s*${MARK}:(timeout-unverified|timeout-hard-stop) issue=${number}\\b`).test(b));
+}
+
+async function listQueueHolds(github, ctx) {
+  const items = await github.paginate(github.rest.issues.listForRepo, {
+    ...ctx, state: 'open', labels: 'cursor-blocked', per_page: 100,
+  });
+  const holds = [];
+  for (const it of items) {
+    if (it.pull_request) continue;
+    const comments = await listIssueComments(github, ctx, it.number);
+    if (commentsHoldQueue(comments, it.number)) holds.push(it);
+  }
+  return holds;
+}
+
+async function releaseQueueHold(github, ctx, number, runId, runUrl, reason) {
+  const footer = `\n\n<sub>게이트 실행: [${runId}](${runUrl}) · Issue #${number}</sub>`;
+  await comment(github, ctx, number,
+    `<!-- ${MARK}:queue-released issue=${number} run=${runId} -->\n**[대기열 재개]** ${reason}${footer}`);
+}
+
+const AGENT_TERMINAL = new Set(['FINISHED', 'ERROR', 'EXPIRED', 'STOPPED', 'CANCELLED', 'CANCELED', 'ARCHIVED', 'FAILED', 'COMPLETED']);
+const AGENT_RUNNING = new Set(['CREATING', 'RUNNING', 'PENDING', 'QUEUED', 'STARTING', 'WAITING']);
+
+function classifyAgentStatus(status) {
+  const s = String(status || '').trim().toUpperCase();
+  if (AGENT_TERMINAL.has(s)) return 'terminal';
+  if (AGENT_RUNNING.has(s)) return 'running';
+  return 'unknown';
+}
+
+// 상태 조회만 한다. 에이전트를 만들지 않으므로 코딩 크레딧을 쓰지 않는다.
+async function queryAgentStatus({ apiKey, agentId, fetchImpl }) {
+  if (!apiKey || !agentId) return { ok: false, reason: 'missing-key-or-id' };
+  const fetchFn = fetchImpl || globalThis.fetch;
+  const url = `https://api.cursor.com/v0/agents/${encodeURIComponent(agentId)}`;
+  try {
+    const res = await fetchFn(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: 'application/json',
+      },
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) { /* 본문 없음 */ }
+    if (res.status < 200 || res.status >= 300) {
+      return { ok: false, status: res.status, reason: `HTTP ${res.status}`, data };
+    }
+    const agentStatus = data && (data.status || (data.agent && data.agent.status));
+    return { ok: true, status: res.status, agentStatus, kind: classifyAgentStatus(agentStatus), data };
+  } catch (e) {
+    return { ok: false, reason: `요청 오류: ${String(e.message || e).slice(0, 200)}` };
+  }
+}
+
+async function releaseQueue({ github, ctx, cfg, issueNumber, runUrl, runId, core, webhook, clock }) {
+  const issue = await fetchIssue(github, ctx, issueNumber);
+  if (issue.pull_request) return 'ignored';
+  const labels = labelNamesOf(issue);
+  await removeLabel(github, ctx, issueNumber, cfg.start_label, labels);
+  await removeLabel(github, ctx, issueNumber, 'cursor-testing', labels);
+  await releaseQueueHold(github, ctx, issueNumber, runId, runUrl, '관리자가 대기열 재개를 확인했습니다. 이 Issue 는 자동으로 다시 실행하지 않습니다.');
+  await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [issueNumber] });
+  return 'released';
+}
+
+// 진행 중인데 PR/보고가 없이 시간 초과된 작업을 검사한다. AI 를 호출하지 않는다.
+// 에이전트가 아직 실행 중이거나 종료를 확인하지 못하면 다음 작업을 시작하지 않는다.
+async function sweepStuck({ github, ctx, cfg, runUrl, runId, core, webhook, clock, timeoutMinutes, hardTimeoutMinutes, cursorApiKey, fetchImpl }) {
   const minutes = Number(timeoutMinutes);
   const limitMin = Number.isFinite(minutes) && minutes >= 0 ? minutes : cfg.stuck_timeout_minutes;
   const limitMs = limitMin * 60 * 1000;
+  const hardMinRaw = Number(hardTimeoutMinutes);
+  const hardMin = Number.isFinite(hardMinRaw) && hardMinRaw > 0 ? hardMinRaw : cfg.stuck_hard_timeout_minutes;
+  const hardMs = hardMin * 60 * 1000;
   const now = ((clock && clock.now) || defaultNow)();
+  const apiKey = cursorApiKey || process.env.CURSOR_API_KEY || '';
   const active = await listActiveFresh(github, ctx, cfg, [], clock);
   if (!active.length) {
     if (core && core.info) core.info('stuck-check: no in-progress, exit');
-    return { timedOut: [], skipped: 0 };
+    return { timedOut: [], blocked: [], stillRunning: [], skipped: 0 };
   }
   const timedOut = [];
+  const blocked = [];
+  const stillRunning = [];
   for (const issue of active) {
     const started = await issueStartedAt(github, ctx, issue);
     if (started == null) {
       if (core && core.info) core.info(`stuck-check #${issue.number}: no start time, skip`);
       continue;
     }
-    if (now - started < limitMs) continue;
+    const age = now - started;
+    if (age < limitMs) continue;
     const linked = await hasLinkedCursorWork(github, ctx, issue);
     if (linked.ok) {
       if (core && core.info) core.info(`stuck-check #${issue.number}: has ${linked.why}, skip`);
       continue;
     }
+    const comments = await listIssueComments(github, ctx, issue.number);
+    const agentId = parseAgentId(comments);
     const labels = labelNamesOf(issue);
     const footer = `\n\n<sub>게이트 실행: [${runId}](${runUrl}) · Issue #${issue.number}</sub>`;
+    const hardExceeded = age >= hardMs;
+
+    let kind = 'unknown';
+    let queried = null;
+    if (apiKey && agentId) {
+      queried = await queryAgentStatus({ apiKey, agentId, fetchImpl: fetchImpl || (clock && clock.fetch) });
+      if (queried.ok) kind = queried.kind;
+    }
+
+    if (kind === 'running' && !hardExceeded) {
+      stillRunning.push(issue.number);
+      if (!comments.some((c) => c.body && new RegExp(`<!--\\s*${MARK}:timeout-still-running issue=${issue.number}\\b`).test(c.body))) {
+        await comment(github, ctx, issue.number,
+          `<!-- ${MARK}:timeout-still-running issue=${issue.number} run=${runId} agent=${agentId || ''} -->\n**[시간 초과 · 에이전트 실행 중]** ${limitMin}분이 지났지만 Cursor 에이전트(\`${agentId || '미확인'}\`) 상태가 \`${queried && queried.agentStatus || 'RUNNING'}\` 이라 다음 작업을 시작하지 않습니다. 다음 정기 검사에서 다시 확인합니다. PR 이 오면 그대로 동기화됩니다.${footer}`);
+      }
+      if (core && core.info) core.info(`stuck-check #${issue.number}: agent still ${queried && queried.agentStatus}`);
+      continue;
+    }
+
+    if (kind === 'terminal') {
+      await removeLabel(github, ctx, issue.number, cfg.start_label, labels);
+      await removeLabel(github, ctx, issue.number, 'cursor-testing', labels);
+      await addLabels(github, ctx, issue.number, ['cursor-failed']);
+      await comment(github, ctx, issue.number,
+        `<!-- ${MARK}:timeout issue=${issue.number} run=${runId} agent=${agentId || ''} -->\n**[시간 초과 · PR 미생성 · FAIL]** 진행 상태로 ${limitMin}분이 지났고 Cursor 에이전트(\`${agentId || '미확인'}\`) 상태는 \`${queried && queried.agentStatus}\` 입니다. 이 Issue 는 자동으로 다시 실행하지 않습니다.${footer}`);
+      timedOut.push(issue.number);
+      continue;
+    }
+
+    // 키 없음, 에이전트 ID 없음, 조회 실패, 알 수 없는 상태, 또는 실행 중인데 하드 제한 초과
+    const marker = (kind === 'running' && hardExceeded) ? 'timeout-hard-stop' : 'timeout-unverified';
+    const title = (kind === 'running' && hardExceeded)
+      ? `**[장시간 실행 · 대기열 보류 · BLOCKED]** ${hardMin}분이 지나도 에이전트가 실행 중입니다. 다음 작업을 자동으로 시작하지 않습니다.`
+      : `**[시간 초과 — 에이전트 종료 확인 불가 · BLOCKED]** ${limitMin}분이 지났지만 Cursor 에이전트가 실제로 종료되었는지 확인하지 못해 다음 작업을 시작하지 않습니다.`;
+    const detail = !apiKey
+      ? '저장소에 `CURSOR_API_KEY` 시크릿이 없어 상태를 조회하지 못했습니다.'
+      : (!agentId ? '게이트 댓글에 에이전트 ID가 없습니다.' : (queried && queried.reason ? `상태 조회 실패: ${queried.reason}` : `상태: ${queried && queried.agentStatus || '미확인'}`));
     await removeLabel(github, ctx, issue.number, cfg.start_label, labels);
     await removeLabel(github, ctx, issue.number, 'cursor-testing', labels);
-    await addLabels(github, ctx, issue.number, ['cursor-failed']);
+    await addLabels(github, ctx, issue.number, ['cursor-blocked']);
     await comment(github, ctx, issue.number,
-      `<!-- ${MARK}:timeout issue=${issue.number} run=${runId} -->\n**[시간 초과 · PR 미생성 · FAIL]** 진행 상태로 ${limitMin}분이 지났지만 Cursor PR 이나 완료 보고가 없습니다. 이 Issue 는 자동으로 다시 실행하지 않습니다. 원인을 확인한 뒤 \`cursor-failed\` 를 떼고 \`cursor-ready\` 를 다시 붙이면 재요청할 수 있습니다.${footer}`);
-    timedOut.push(issue.number);
+      `<!-- ${MARK}:${marker} issue=${issue.number} run=${runId} agent=${agentId || ''} -->\n${title} ${detail} 늦은 PR 이 오면 그대로 동기화한 뒤 대기열을 재개합니다. 또는 Actions 에서 cursor-gate 를 Run workflow 하고 \`release_queue\` 에 \`${issue.number}\` 를 넣으세요. 이 Issue 는 자동으로 다시 실행하지 않습니다.${footer}`);
+    blocked.push(issue.number);
   }
   if (timedOut.length) {
-    await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: timedOut });
+    await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [...timedOut, ...blocked] });
   }
-  return { timedOut, skipped: active.length - timedOut.length };
+  return { timedOut, blocked, stillRunning, skipped: active.length - timedOut.length - blocked.length - stillRunning.length };
 }
 
 async function syncPr({ github, ctx, cfg, pr, action, runUrl, runId, core, webhook, clock }) {
@@ -629,13 +805,16 @@ async function syncPr({ github, ctx, cfg, pr, action, runUrl, runId, core, webho
   const res = await upsertSyncComment(github, ctx, number, pr.number, text);
   const target = STATUS_LABEL[status] || 'cursor-review';
   const wasActive = labels.some((l) => cfg.active_labels.includes(l));
+  const comments = await listIssueComments(github, ctx, number);
+  const held = commentsHoldQueue(comments, number);
   for (const l of [...cfg.active_labels, ...Object.values(STATUS_LABEL)]) {
     if (l !== target) await removeLabel(github, ctx, number, l, labels);
   }
   if (!labels.includes(target)) await addLabels(github, ctx, number, [target]);
+  if (held) await releaseQueueHold(github, ctx, number, runId, runUrl, '늦은 PR/완료 보고가 도착해 대기열을 재개합니다.');
   core.info(`sync PR #${pr.number} → issue #${number}: ${status} (${res})`);
-  // GITHUB_TOKEN 으로 뗀 라벨은 워크플로를 다시 부르지 않으므로 대기열은 여기서 직접 진행한다.
-  if (wasActive) await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [number] });
+  // 시간 초과로 이미 진행 라벨이 떨어진 뒤 늦게 PR 이 온 경우에도 대기열을 진행한다.
+  if (wasActive || held) await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock, exclude: [number] });
   return status;
 }
 
@@ -664,6 +843,11 @@ async function main({ github, context, core, root, fetchImpl, sleep, now, humanA
     });
   }
 
+  const releaseNo = Number((p.inputs && p.inputs.release_queue) || process.env.RELEASE_QUEUE || 0);
+  if (releaseNo) {
+    return releaseQueue({ github, ctx, cfg, issueNumber: releaseNo, runUrl, runId, core, webhook, clock });
+  }
+
   const checkStuck = context.eventName === 'schedule'
     || process.env.CHECK_STUCK === 'true'
     || process.env.CHECK_STUCK === '1'
@@ -671,7 +855,15 @@ async function main({ github, context, core, root, fetchImpl, sleep, now, humanA
   if (context.eventName === 'schedule' || checkStuck) {
     const overrideRaw = process.env.STUCK_TIMEOUT_OVERRIDE || (p.inputs && p.inputs.stuck_timeout_minutes) || '';
     const override = overrideRaw === '' || overrideRaw == null ? undefined : Number(overrideRaw);
-    const result = await sweepStuck({ github, ctx, cfg, runUrl, runId, core, webhook, clock, timeoutMinutes: override });
+    const hardRaw = process.env.STUCK_HARD_TIMEOUT_OVERRIDE || (p.inputs && p.inputs.stuck_hard_timeout_minutes) || '';
+    const hardOverride = hardRaw === '' || hardRaw == null ? undefined : Number(hardRaw);
+    const result = await sweepStuck({
+      github, ctx, cfg, runUrl, runId, core, webhook, clock,
+      timeoutMinutes: override, hardTimeoutMinutes: hardOverride,
+      cursorApiKey: process.env.CURSOR_API_KEY || '',
+      fetchImpl,
+    });
+    // 종료가 확인된 실패만 대기열을 진행한다. 보류(확인 불가/실행 중)일 때는 다음 작업을 시작하지 않는다.
     if (!(result && result.timedOut && result.timedOut.length)) {
       await dequeue({ github, ctx, cfg, runUrl, runId, core, webhook, clock });
     }
@@ -713,5 +905,6 @@ module.exports._internal = {
   parseSections, isEmpty, riskOf, prerequisiteNumbers, evaluate, dequeue, notifyCursor,
   syncPr, reportFromPr, issueFromPr, loadConfig, normalizeConfig, approvalReasons,
   listActiveFresh, claimStart, sweepStuck, startApproved, hasApproval, findCursorPrs,
-  hasLinkedCursorWork, issueStartedAt,
+  hasLinkedCursorWork, issueStartedAt, parseAgentId, queryAgentStatus, classifyAgentStatus,
+  commentsHoldQueue, listQueueHolds, releaseQueue, hasHumanApprovedMarker,
 };

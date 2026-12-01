@@ -49,6 +49,7 @@ flowchart LR
 
 저위험 작업이 통과하면 `cursor-ready` 를 떼고 실행 ID(`gate-<run>-issue-<번호>`) 댓글을 남긴 뒤 `cursor-in-progress` 와 위험도 라벨을 붙이고, 그 직후 Cursor Automation 웹훅을 POST 합니다.
 웹훅은 이 경우(모든 조건 통과, 고위험은 환경 검토 후)에만 호출됩니다. 대기열에서 다음 작업이 시작될 때도 같은 방식으로 1회 호출됩니다.
+고위험이 환경 검토만 기다리는 동안에는 아직 에이전트가 없으므로, 저위험 1건은 시작할 수 있습니다. 승인한 뒤에는 진행 중 작업 수를 다시 확인하고, 이미 실행 중이면 웹훅을 호출하지 않고 대기합니다. 실행 중인 고위험이 있으면 저위험은 시작하지 않으며, 승인된 고위험 두 건이 동시에 웹훅을 부르지 않습니다.
 
 - 웹훅 본문(JSON): `context`(에이전트에게 전달되는 문자열: 저장소·Issue·run_id·위험도 + 지시문 원문), `repo`, `issue_number`, `issue_url`, `issue_title`, `run_id`, `execution_id`, `gate_run_url`, `risk`, `instructions`(지시문 원문)
 - 헤더: `Authorization: Bearer <시크릿>`, `Idempotency-Key: <execution_id>`
@@ -71,9 +72,15 @@ GPT는 승인 댓글을 달거나, 배포 검토를 API 로 승인하거나, 승
 ## 멈춘 대기열 (시간 초과·PR 미생성)
 
 - 매시 20분 UTC(한국 시간 매시 20분, UTC+9)에 스케줄 워크플로가 진행 중 작업을 검사합니다. AI 를 호출하지 않습니다. 진행 중 작업이 없으면 짧게 종료합니다.
-- `cursor-automation.json` 의 `stuck_timeout_minutes`(기본 90분) 동안 `cursor-in-progress` 인데 Cursor PR 이나 완료 보고가 없으면 `cursor-failed` 로 바꾸고, "시간 초과/PR 미생성" 한국어 댓글을 남긴 뒤 대기열을 진행합니다. 해당 Issue 는 자동 재실행하지 않습니다.
-- PR 이 이미 있으면 시간 초과로 실패 처리하지 않습니다.
-- 웹훅 호출 실패(2xx 아님), PR 을 병합하지 않고 닫은 경우도 `cursor-failed` 후 대기열을 진행합니다.
+- 게이트는 웹훅 200 응답의 `backgroundComposerId` 를 `<!-- cursor-gate:webhook-ok ... agent=... -->` 댓글에 기록합니다.
+- `cursor-automation.json` 의 `stuck_timeout_minutes`(기본 90분) 동안 진행 중인데 PR/보고가 없으면, **에이전트가 끝났는지 확인하기 전에는 다음 작업을 시작하지 않습니다.**
+- 저장소 시크릿 `CURSOR_API_KEY` 가 있으면 `GET https://api.cursor.com/v0/agents/{id}` 로 상태만 조회합니다. 이 GET 은 에이전트를 만들지 않으며 코딩 크레딧을 쓰지 않습니다.
+  - `CREATING`/`RUNNING` 등 실행 중: `cursor-in-progress` 를 유지하고 한 번만 댓글을 남긴 뒤, 다음 정기 검사에서 다시 봅니다.
+  - `FINISHED`/`ERROR`/`EXPIRED`/`STOPPED` 등 종료 + PR 없음: `cursor-failed` 후 대기열을 진행합니다.
+  - `stuck_hard_timeout_minutes`(기본 360분)가 지나도 실행 중이면 `cursor-blocked` 로 바꾸고 대기열은 재개하지 않습니다.
+- 키가 없거나 상태를 확인하지 못하면 `cursor-blocked`(시간 초과 — 에이전트 종료 확인 불가)로 바꾸고 **다음 작업을 자동 시작하지 않습니다.** 대기열은 늦은 PR 동기화, 또는 Actions → cursor-gate → Run workflow 의 `release_queue`(Issue 번호)로 재개합니다.
+- PR 이 이미 있으면 시간 초과로 실패 처리하지 않습니다. 시간 초과 뒤에 늦은 PR/보고가 오면 그대로 동기화한 뒤 대기열을 재개합니다.
+- 웹훅 호출 실패(2xx 아님), PR 을 병합하지 않고 닫은 경우(에이전트 호출 전/확인된 실패)는 `cursor-failed` 후 대기열을 진행합니다.
 - 수동 검사: Actions → cursor-gate → Run workflow → `check_stuck`.
 
 ## PR → Issue 동기화

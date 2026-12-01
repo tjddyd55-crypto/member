@@ -24,6 +24,7 @@ import {
   type HandoverActions,
   globalMenuNavigation,
   hardwareBackDestination,
+  shouldReturnToGroupHome,
   rootResetTarget,
   routeHeaderTitle,
   visibleGroupName,
@@ -40,7 +41,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const eventDetail =
     /\/groups\/[^/]+\/events\/[^/]+$/.test(pathname) && !pathname.endsWith('/new');
-  const params = useGlobalSearchParams<{ groupId?: string }>();
+  const params = useGlobalSearchParams<{ groupId?: string; view?: string }>();
   const groupId =
     typeof params.groupId === 'string' && params.groupId !== 'create' ? params.groupId : undefined;
   const [namedGroup, setNamedGroup] = useState<{ id: string; name: string } | null>(null);
@@ -113,13 +114,17 @@ export function AppChrome({ children }: { children: ReactNode }) {
         setOpen(false);
         return true;
       }
+      if (shouldReturnToGroupHome(pathname, params.view)) {
+        router.setParams({ view: 'home' });
+        return true;
+      }
       const href = hardwareBackDestination(pathname, router.canGoBack());
       if (!href) return false;
       if (!resetToHref(href)) router.replace(href as '/(app)/groups');
       return true;
     });
     return () => subscription.remove();
-  }, [pathname, open]);
+  }, [pathname, open, params.view]);
 
   return (
     <ChromeContext.Provider value>

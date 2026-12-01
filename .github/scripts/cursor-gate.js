@@ -207,11 +207,12 @@ async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, run
     await removeLabel(github, ctx, number, l, labels);
   }
   const executionId = `gate-${runId}-issue-${number}`;
+  const baseBranch = String(cfg.base_branch || '').trim();
   await comment(github, ctx, number,
-    `<!-- ${MARK}:start issue=${number} run=${runId} -->\n**[게이트 통과 · Cursor 실행 요청]** 필수 항목, 요청자, 중복, 선행 작업, 승인, 동시 실행 조건을 모두 확인했습니다. 실행 ID: \`${executionId}\`. 위험도: ${risk || '미확인'}.${footer}`);
+    `<!-- ${MARK}:start issue=${number} run=${runId} -->\n**[게이트 통과 · Cursor 실행 요청]** 필수 항목, 요청자, 중복, 선행 작업, 승인, 동시 실행 조건을 모두 확인했습니다. 실행 ID: \`${executionId}\`. 위험도: ${risk || '미확인'}. 기준 브랜치: \`${baseBranch || '미설정'}\`.${footer}`);
   await addLabels(github, ctx, number, [...add, cfg.start_label]);
 
-  const hook = await notifyCursor({ webhook, ctx, issue, runId, runUrl, executionId, risk });
+  const hook = await notifyCursor({ webhook, ctx, issue, runId, runUrl, executionId, risk, baseBranch });
   if (!hook.ok) {
     const now = labelNamesOf((await github.rest.issues.get({ ...ctx, issue_number: number })).data);
     await removeLabel(github, ctx, number, cfg.start_label, now);
@@ -226,9 +227,13 @@ async function evaluate({ github, ctx, cfg, issue, actor, actorType, runUrl, run
 }
 
 // Cursor Automation 웹훅 호출. 토큰은 로그·댓글에 쓰지 않는다.
-async function notifyCursor({ webhook, ctx, issue, runId, runUrl, executionId, risk }) {
+async function notifyCursor({ webhook, ctx, issue, runId, runUrl, executionId, risk, baseBranch }) {
   if (!webhook || !webhook.url || !webhook.token) {
     return { ok: false, reason: '웹훅 URL(변수 CURSOR_AUTOMATION_WEBHOOK_URL) 또는 토큰(시크릿 CURSOR_AUTOMATION_WEBHOOK_TOKEN)이 설정되지 않았습니다.' };
+  }
+  const branch = String(baseBranch || '').trim();
+  if (!branch) {
+    return { ok: false, reason: 'cursor-automation.json 에 base_branch 가 없습니다.' };
   }
   const repo = `${ctx.owner}/${ctx.repo}`;
   const payload = {
@@ -240,6 +245,14 @@ async function notifyCursor({ webhook, ctx, issue, runId, runUrl, executionId, r
       `run_id: ${runId}`,
       `execution_id: ${executionId}`,
       `risk: ${risk || '미확인'}`,
+      `base_branch: ${branch}`,
+      ``,
+      `작업은 반드시 origin/${branch} 최신에서 분기하고, PR 대상 브랜치도 ${branch} 이다.`,
+      `Cursor 환경 기본 브랜치가 다르더라도 ${branch} 를 사용한다.`,
+      branch === 'main'
+        ? `기준 브랜치는 main 이다. 다른 브랜치에 직접 push 하지 않는다.`
+        : `main 을 기준으로 작업하거나 main 대상 PR 을 만들지 않는다.`,
+      `아무 파일도 수정하기 전에: git fetch origin ${branch} && git checkout -b cursor/issue-${issue.number}-<짧은-설명> origin/${branch}`,
       ``,
       `아래는 Issue 본문(개발 지시문) 원문이다. 요약·재작성하지 말고 그대로 따른다.`,
       `----- 지시문 원문 시작 -----`,
@@ -254,6 +267,7 @@ async function notifyCursor({ webhook, ctx, issue, runId, runUrl, executionId, r
     execution_id: executionId,
     gate_run_url: runUrl,
     risk: risk || null,
+    base_branch: branch,
     instructions: issue.body || '',
   };
   try {

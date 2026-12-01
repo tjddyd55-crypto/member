@@ -26,7 +26,7 @@ flowchart LR
 | --- | --- |
 | `.github/ISSUE_TEMPLATE/cursor-dev-task.yml` | 웹용 Issue 양식(16개 항목) |
 | `.github/cursor/ISSUE_FORMAT.md` | GPT/API 가 쓰는 같은 형식의 마크다운 본문 |
-| `.github/cursor-automation.json` | 게이트 설정: 일시정지, 허용 저장소/요청자/승인권자, 동시 실행 한도 |
+| `.github/cursor-automation.json` | 게이트 설정: 일시정지, 허용 저장소/요청자/승인권자, 작업 기준 브랜치(`base_branch`), 동시 실행 한도 |
 | `.github/scripts/cursor-gate.js` | 게이트 로직 (통과 시에만 웹훅 호출) |
 | `.github/scripts/cursor-gate.test.js` | 단위 테스트: `node .github/scripts/cursor-gate.test.js` |
 | `.github/workflows/cursor-gate.yml` | 게이트 워크플로 (`issues` 이벤트는 기본 브랜치에 있어야 실행됨) |
@@ -82,7 +82,7 @@ Cursor GitHub 앱 토큰은 Issue 쓰기 권한이 없어(HTTP 403) Issue 댓글
 ## 다른 저장소에 추가하는 방법
 
 1. 이 저장소의 위 파일들을 복사합니다.
-2. `.github/cursor-automation.json` 의 `allowed_repos` 를 그 저장소로 바꿉니다.
+2. `.github/cursor-automation.json` 의 `allowed_repos` 와 `base_branch`(작업·PR 기준 브랜치)를 그 저장소 정책에 맞게 바꿉니다.
 3. `.cursor/rules/cursor-issue-automation.mdc` 의 기준 브랜치를 그 저장소 정책(예: develop)에 맞춥니다.
 4. 라벨 13개를 만듭니다.
 5. 기본 브랜치에 들어가야 게이트가 동작하므로, 저장소 정책에 맞는 승격 절차(develop 검증 → main 반영)를 따릅니다.

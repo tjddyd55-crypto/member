@@ -1,15 +1,31 @@
 {
   "enabled": true,
-  "allowed_repos": ["tjddyd55-crypto/member"],
-  "allowed_actors": ["tjddyd55-crypto"],
-  "approvers": ["tjddyd55-crypto"],
-  "pr_authors": ["cursor[bot]", "tjddyd55-crypto"],
+  "allowed_repos": [
+    "tjddyd55-crypto/member"
+  ],
+  "base_branch": "develop",
+  "allowed_actors": [
+    "tjddyd55-crypto"
+  ],
+  "approvers": [
+    "tjddyd55-crypto"
+  ],
+  "pr_authors": [
+    "cursor[bot]",
+    "tjddyd55-crypto"
+  ],
   "approve_command": "/cursor-approve",
   "max_concurrent": 1,
   "trigger_label": "cursor-ready",
   "start_label": "cursor-in-progress",
-  "active_labels": ["cursor-in-progress", "cursor-testing"],
-  "finished_labels": ["cursor-review", "cursor-done"],
+  "active_labels": [
+    "cursor-in-progress",
+    "cursor-testing"
+  ],
+  "finished_labels": [
+    "cursor-review",
+    "cursor-done"
+  ],
   "required_fields": [
     "프로젝트명",
     "작업 제목",

@@ -70,4 +70,14 @@ describe('찬조·협찬 수정·삭제 UI', () => {
     expect(client).toContain('deleteSponsorship');
     expect(client).toContain("method: 'DELETE'");
   });
+
+  it('삭제 확인창은 useAppAlert의 dialog를 화면에 붙인다', () => {
+    const entry = source('src/features/finance/EntryFormScreen.tsx');
+    const txn = source('src/features/finance/AccountingMainPane.tsx');
+    expect(entry).toContain('const { alert, dialog } = useAppAlert()');
+    expect(entry).toContain('{dialog}');
+    const editor = txn.slice(txn.indexOf('export function TransactionEditorModal'));
+    expect(editor).toContain('const { alert, dialog } = useAppAlert()');
+    expect(editor).toContain('{dialog}');
+  });
 });

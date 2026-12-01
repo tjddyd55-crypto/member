@@ -54,7 +54,13 @@ async function run(name, { issues, payload, expect, status = 200, env = true, ap
   process.env.CURSOR_WEBHOOK_URL = env ? 'https://example.invalid/webhook/test' : '';
   process.env.CURSOR_WEBHOOK_TOKEN = env ? 'test-token' : '';
   const fetchImpl = async (url, init) => {
-    const parsed = JSON.parse(init.body);
+    if (String(url).includes('api.cursor.com/v0/agents/')) {
+      st.agentQueries = (st.agentQueries || 0) + 1;
+      const agentStatus = st.agentStatus || 'RUNNING';
+      const code = st.agentHttp || 200;
+      return { status: code, json: async () => (code === 200 ? { id: String(url).split('/').pop(), status: agentStatus } : { error: 'denied' }) };
+    }
+    const parsed = JSON.parse(init.body || '{}');
     st.calls.push({ url, init, body: parsed });
     const s = hookStatus ? hookStatus(parsed, st.calls.length) : status;
     return { status: s, json: async () => (s === 200 ? { backgroundComposerId: 'bc-test' } : { error: 'denied' }) };
@@ -98,6 +104,7 @@ const names = (i) => i.labels.map((l) => l.name);
     assert.ok(c.body.context.includes(`base_branch: ${cfg.base_branch}`));
     assert.ok(c.body.context.includes(`git fetch origin ${cfg.base_branch} && git checkout -b cursor/issue-1-`));
     assert.ok(names(i).includes('cursor-in-progress'));
+    assert.ok(st.comments.some(([, b]) => b.includes('cursor-gate:webhook-ok') && b.includes('agent=bc-test')));
     assert.ok(!st.comments.some(([, b]) => b.includes('test-token')), '토큰이 댓글에 노출됨');
   } });
   i = mk(2, body({}, ['테스트 요구사항']));
@@ -250,18 +257,18 @@ const names = (i) => i.labels.map((l) => l.name);
 
   const stuck = mk(52, body(), ['cursor-in-progress']);
   const afterStuck = mk(53, body(), ['cursor-ready']);
-  await run('stuck-check: 시간 초과+PR 없음 → failed 후 다음 대기 시작, 실패한 건 재실행 안 함', {
+  await run('stuck-check: 키 없음+시간 초과 → cursor-blocked, 다음 작업 시작 안 함', {
     issues: [stuck, afterStuck],
     eventName: 'schedule',
     inputs: { check_stuck: true, stuck_timeout_minutes: '1' },
     now: () => Date.parse('2026-12-01T03:00:00Z'),
     check: (st, r) => {
-      assert.deepStrictEqual(r.timedOut, [52]);
-      assert.ok(names(stuck).includes('cursor-failed') && !names(stuck).includes('cursor-in-progress'));
-      assert.ok(st.comments.some(([n, b]) => n === 52 && b.includes('시간 초과') && b.includes('PR 미생성')));
-      assert.ok(st.calls.length >= 1);
-      assert.ok(st.calls.every((c) => c.body.issue_number !== 52));
-      assert.ok(names(afterStuck).includes('cursor-in-progress'));
+      assert.deepStrictEqual(r.timedOut, []);
+      assert.deepStrictEqual(r.blocked, [52]);
+      assert.ok(names(stuck).includes('cursor-blocked') && !names(stuck).includes('cursor-in-progress'));
+      assert.ok(st.comments.some(([n, b]) => n === 52 && b.includes('에이전트 종료 확인 불가') && b.includes('timeout-unverified')));
+      assert.strictEqual(st.calls.length, 0);
+      assert.ok(names(afterStuck).includes('cursor-ready') && !names(afterStuck).includes('cursor-in-progress'));
     },
     st: {
       issues: [stuck, afterStuck], comments: [], approvals: {}, calls: [], allComments: [
@@ -313,7 +320,196 @@ const names = (i) => i.labels.map((l) => l.name);
     },
   });
 
-  const realBody = require('fs').existsSync('/tmp/pr9body.md') ? require('fs').readFileSync('/tmp/pr9body.md', 'utf8') : null;
+
+  assert.strictEqual(_internal.parseAgentId([
+    { body: '<!-- cursor-gate:webhook-ok issue=1 run=2 agent=bc-aa11 -->\n[bc-aa11](https://cursor.com/agents/bc-aa11)' },
+  ]), 'bc-aa11');
+  assert.strictEqual(_internal.parseAgentId([
+    { body: '에이전트: [bc-74af45d6-11c1-4a80-ad2b-d1042f882e36](https://cursor.com/agents/bc-74af45d6-11c1-4a80-ad2b-d1042f882e36)' },
+  ]), 'bc-74af45d6-11c1-4a80-ad2b-d1042f882e36');
+  console.log('PASS 에이전트 ID 표식 파싱');
+
+  const runningAgent = mk(60, body(), ['cursor-in-progress']);
+  process.env.CURSOR_API_KEY = 'test-cursor-key';
+  await run('stuck-check: API 키+실행 중 → in-progress 유지, 다음 작업 시작 안 함', {
+    issues: [runningAgent, mk(61, body(), ['cursor-ready'])],
+    eventName: 'schedule',
+    inputs: { stuck_timeout_minutes: '1' },
+    now: () => Date.parse('2026-12-01T03:00:00Z'),
+    hookStatus: () => 200,
+    check: (st, r) => {
+      assert.deepStrictEqual(r.stillRunning, [60]);
+      assert.ok(names(runningAgent).includes('cursor-in-progress'));
+      assert.ok(st.comments.some(([, b]) => b.includes('timeout-still-running') && b.includes('다음 작업을 시작하지 않습니다')));
+      assert.strictEqual(st.calls.filter((c) => c.url && c.url.includes('/webhook/')).length, 0);
+    },
+    st: {
+      issues: [runningAgent, mk(61, body(), ['cursor-ready'])], comments: [], approvals: {}, calls: [],
+      allComments: [
+        { id: 1, issue_number: 60, body: '<!-- cursor-gate:start issue=60 run=1 -->', user, created_at: '2026-12-01T00:00:00Z' },
+        { id: 2, issue_number: 60, body: '<!-- cursor-gate:webhook-ok issue=60 run=1 agent=bc-live -->\n[bc-live](https://cursor.com/agents/bc-live)', user, created_at: '2026-12-01T00:00:01Z' },
+      ], updated: [], refs: [], prs: [], events: {},
+      agentStatus: 'RUNNING',
+    },
+  });
+
+  const finishedNoPr = mk(62, body(), ['cursor-in-progress']);
+  const afterTerm = mk(63, body(), ['cursor-ready']);
+  await run('stuck-check: API 키+종료+PR 없음 → failed 후 다음 작업 시작', {
+    issues: [finishedNoPr, afterTerm],
+    eventName: 'schedule',
+    inputs: { stuck_timeout_minutes: '1' },
+    now: () => Date.parse('2026-12-01T03:00:00Z'),
+    check: (st, r) => {
+      assert.deepStrictEqual(r.timedOut, [62]);
+      assert.ok(names(finishedNoPr).includes('cursor-failed'));
+      assert.ok(names(afterTerm).includes('cursor-in-progress'));
+      assert.ok(st.calls.some((c) => c.body && c.body.issue_number === 63));
+    },
+    st: {
+      issues: [finishedNoPr, afterTerm], comments: [], approvals: {}, calls: [],
+      allComments: [
+        { id: 1, issue_number: 62, body: '<!-- cursor-gate:start issue=62 run=1 -->', user, created_at: '2026-12-01T00:00:00Z' },
+        { id: 2, issue_number: 62, body: '<!-- cursor-gate:webhook-ok issue=62 run=1 agent=bc-done -->', user, created_at: '2026-12-01T00:00:01Z' },
+      ], updated: [], refs: [], prs: [], events: { 63: [{ event: 'labeled', label: { name: 'cursor-ready' }, actor: user, created_at: '2026-12-01T00:00:10Z' }] },
+      agentStatus: 'FINISHED',
+    },
+  });
+
+  const hardRun = mk(64, body(), ['cursor-in-progress']);
+  await run('stuck-check: 실행 중+하드 제한 초과 → blocked, 대기열 재개 안 함', {
+    issues: [hardRun, mk(65, body(), ['cursor-ready'])],
+    eventName: 'schedule',
+    inputs: { stuck_timeout_minutes: '1', stuck_hard_timeout_minutes: '2' },
+    now: () => Date.parse('2026-12-01T03:00:00Z'),
+    check: (st, r) => {
+      assert.deepStrictEqual(r.blocked, [64]);
+      assert.ok(names(hardRun).includes('cursor-blocked') && !names(hardRun).includes('cursor-in-progress'));
+      assert.ok(st.comments.some(([, b]) => b.includes('timeout-hard-stop')));
+      assert.ok(!names(st.issues.find((i) => i.number === 65)).includes('cursor-in-progress'));
+      assert.strictEqual(st.calls.filter((c) => c.body && c.body.issue_number === 65).length, 0);
+    },
+    st: {
+      issues: [hardRun, mk(65, body(), ['cursor-ready'])], comments: [], approvals: {}, calls: [],
+      allComments: [
+        { id: 1, issue_number: 64, body: '<!-- cursor-gate:start issue=64 run=1 -->', user, created_at: '2026-12-01T00:00:00Z' },
+        { id: 2, issue_number: 64, body: '<!-- cursor-gate:webhook-ok issue=64 run=1 agent=bc-long -->', user, created_at: '2026-12-01T00:00:01Z' },
+      ], updated: [], refs: [], prs: [], events: {},
+      agentStatus: 'RUNNING',
+    },
+  });
+  delete process.env.CURSOR_API_KEY;
+
+  // 늦은 PR: 시간 초과로 blocked 된 뒤 PR 이 오면 동기화하고 대기열을 재개한다.
+  const lateIss = mk(66, body(), ['cursor-blocked', 'risk-low']);
+  const lateNext = mk(67, body(), ['cursor-ready']);
+  await run('늦은 PR이 시간 초과 BLOCKED Issue에 오면 동기화 후 대기열 재개', {
+    issues: [lateIss, lateNext],
+    eventName: 'pull_request_target',
+    payload: { action: 'opened', pull_request: prOf(166, 'Refs #66\n\n<!-- cursor-report issue=66 -->\n## Cursor 작업 결과: PASS\n\n- 작업 상태: PASS', { head: { ref: 'cursor/issue-66-x' } }) },
+    expect: 'PASS',
+    check: (st) => {
+      assert.ok(names(lateIss).includes('cursor-review'));
+      assert.ok(st.comments.some(([, b]) => b.includes('queue-released') && b.includes('늦은 PR')));
+      assert.ok(names(lateNext).includes('cursor-in-progress'));
+      assert.strictEqual(st.calls.length, 1);
+    },
+    st: {
+      issues: [lateIss, lateNext], comments: [], approvals: {}, calls: [],
+      allComments: [
+        { id: 1, issue_number: 66, body: '<!-- cursor-gate:timeout-unverified issue=66 run=1 -->\n확인 불가', user, created_at: '2026-12-01T01:00:00Z' },
+      ], updated: [], refs: [], prs: [], events: { 67: [{ event: 'labeled', label: { name: 'cursor-ready' }, actor: user, created_at: '2026-12-01T00:00:10Z' }] },
+    },
+  });
+
+  await run('release_queue면 보류를 풀고 다음 작업을 시작한다', {
+    issues: [mk(68, body(), ['cursor-blocked']), mk(69, body(), ['cursor-ready'])],
+    eventName: 'workflow_dispatch',
+    inputs: { release_queue: '68' },
+    check: (st, r) => {
+      assert.strictEqual(r, 'released');
+      assert.ok(st.comments.some(([, b]) => b.includes('queue-released')));
+      assert.ok(names(st.issues.find((i) => i.number === 69)).includes('cursor-in-progress'));
+    },
+    st: {
+      issues: [mk(68, body(), ['cursor-blocked']), mk(69, body(), ['cursor-ready'])], comments: [], approvals: {}, calls: [],
+      allComments: [
+        { id: 1, issue_number: 68, body: '<!-- cursor-gate:timeout-unverified issue=68 run=1 -->', user, created_at: '2026-12-01T01:00:00Z' },
+      ], updated: [], refs: [], prs: [], events: { 69: [{ event: 'labeled', label: { name: 'cursor-ready' }, actor: user, created_at: '2026-12-01T00:00:10Z' }] },
+    },
+  });
+
+  // 고위험 승인 대기 중에는 in-progress가 아니므로 저위험이 시작될 수 있다.
+  // 승인 후에는 진행 중인 작업이 있으면 웹훅을 호출하지 않고 대기열에 남긴다.
+  const waitingHigh = mk(80, body({ '위험도': '높음 (risk-high)' }), ['approval-required', 'risk-high']);
+  const lowGo = mk(81, body(), ['cursor-ready']);
+  await run('고위험 승인 대기 중에도 저위험 1건은 시작 가능', {
+    issues: [waitingHigh, lowGo], payload: labeled(lowGo), expect: 'started',
+    check: (st) => {
+      assert.strictEqual(st.calls.length, 1);
+      assert.strictEqual(st.calls[0].body.issue_number, 81);
+      assert.ok(!names(waitingHigh).includes('cursor-in-progress'));
+    },
+  });
+
+  const approvedHigh = mk(82, body({ '위험도': '높음 (risk-high)' }), ['approval-required', 'risk-high']);
+  const runningLow = mk(83, body(), ['cursor-in-progress']);
+  await run('고위험 승인 직후 다른 작업이 진행 중이면 웹훅 없이 대기', {
+    issues: [approvedHigh, runningLow],
+    eventName: 'workflow_dispatch',
+    approveIssue: 82,
+    expect: 'queued',
+    check: (st) => {
+      assert.strictEqual(st.calls.length, 0);
+      assert.ok(names(approvedHigh).includes('cursor-ready'));
+      assert.ok(!names(approvedHigh).includes('cursor-in-progress'));
+      assert.ok(st.comments.some(([, b]) => b.includes('human-approved')));
+    },
+    st: {
+      issues: [approvedHigh, runningLow], comments: [], approvals: {}, calls: [], allComments: [], updated: [], refs: [], prs: [],
+      events: { 82: [{ event: 'labeled', label: { name: 'cursor-ready' }, actor: user, created_at: '2026-12-01T00:00:10Z' }] },
+    },
+  });
+
+  const highRun = mk(84, body({ '위험도': '높음 (risk-high)' }), ['cursor-in-progress', 'risk-high']);
+  const lowWait = mk(85, body(), ['cursor-ready']);
+  await run('고위험이 실행 중이면 저위험은 대기', {
+    issues: [highRun, lowWait], payload: labeled(lowWait), expect: 'queued',
+    check: (st) => {
+      assert.strictEqual(st.calls.length, 0);
+      assert.ok(!names(lowWait).includes('cursor-in-progress'));
+    },
+  });
+
+  {
+    const a = mk(90, body({ '위험도': '높음 (risk-high)' }), ['approval-required', 'risk-high']);
+    const b = mk(91, body({ '위험도': '높음 (risk-high)' }), ['approval-required', 'risk-high']);
+    const st = { issues: [a, b], comments: [], approvals: {}, calls: [], allComments: [], updated: [], refs: [], prs: [], events: {
+      90: [{ event: 'labeled', label: { name: 'cursor-ready' }, actor: user, created_at: '2026-12-01T00:00:10Z' }],
+      91: [{ event: 'labeled', label: { name: 'cursor-ready' }, actor: user, created_at: '2026-12-01T00:00:11Z' }],
+    } };
+    const sharedNow = () => Date.parse('2026-12-01T02:00:00Z');
+    process.env.CURSOR_WEBHOOK_URL = 'https://example.invalid/webhook/test';
+    process.env.CURSOR_WEBHOOK_TOKEN = 'test-token';
+    const fetchImpl = async (url, init) => {
+      const parsed = JSON.parse(init.body);
+      st.calls.push({ url, init, body: parsed });
+      return { status: 200, json: async () => ({ backgroundComposerId: 'bc-test' }) };
+    };
+    const [owner, repoName] = cfg.allowed_repos[0].split('/');
+    const base = { github: mockGithub(st), core: { info() {}, setOutput() {} }, root, fetchImpl, sleep: instantSleep, now: sharedNow };
+    const r1 = await gate({ ...base, context: { eventName: 'workflow_dispatch', payload: { inputs: {} }, repo: { owner, repo: repoName }, runId: 5001, serverUrl: 'https://github.com' }, approveIssue: 90 });
+    const r2 = await gate({ ...base, context: { eventName: 'workflow_dispatch', payload: { inputs: {} }, repo: { owner, repo: repoName }, runId: 5002, serverUrl: 'https://github.com' }, approveIssue: 91 });
+    assert.strictEqual(r1, 'started');
+    assert.strictEqual(r2, 'queued');
+    assert.strictEqual(st.calls.length, 1);
+    assert.strictEqual(st.calls[0].body.issue_number, 90);
+    assert.ok(names(b).includes('cursor-ready') && !names(b).includes('cursor-in-progress'));
+    console.log('PASS 고위험 승인 두 건이 동시에 시작되지 않음');
+  }
+
+  
+    const realBody = require('fs').existsSync('/tmp/pr9body.md') ? require('fs').readFileSync('/tmp/pr9body.md', 'utf8') : null;
   if (realBody) {
     const i2 = mk(2, body(), ['cursor-in-progress', 'risk-low']);
     await run('실제 PR #9 본문 파싱', { issues: [i2], eventName: 'pull_request_target', payload: { action: 'opened', pull_request: prOf(9, realBody, { head: { ref: 'cursor/issue-2-readme-member' } }) }, expect: 'BLOCKED', check: (st) => {

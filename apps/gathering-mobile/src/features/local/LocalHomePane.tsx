@@ -115,12 +115,12 @@ export function LocalHomePane() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
-  const refreshing = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
   const hasPayload = useRef(false);
   const { alert, dialog } = useAppAlert();
 
   const load = useCallback(async () => {
-    refreshing.current = true;
+    if (hasPayload.current) setRefreshing(true);
     setMessage('');
     if (!hasPayload.current) setStatus('loading');
     try {
@@ -132,7 +132,7 @@ export function LocalHomePane() {
       setMessage(offlineMessage(error));
       if (!hasPayload.current) setStatus('error');
     } finally {
-      refreshing.current = false;
+      setRefreshing(false);
     }
   }, []);
 
@@ -295,7 +295,7 @@ export function LocalHomePane() {
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={status === 'loading' && Boolean(payload)}
+            refreshing={refreshing}
             onRefresh={() => void load()}
             accessibilityLabel="새로 고침"
           />

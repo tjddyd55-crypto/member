@@ -94,4 +94,5 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-02 14:20 | STEP06 PR #118 병합 `e30a8dd`(안정 초대 링크 HMAC·사진 폴더 원터치 복사·토스트. 리뷰 보강 `ac58263`: 안정 링크는 모임 현재 승인 설정 추종. 로컬 api 607, CI 46815589186). 실기기 NOT_RUN | PR #118 |
 | 2026-12-02 14:45 | STEP03 PR #108 병합 `676e477`(epoch 가드·로컬 우선 로그아웃. Bugbot 1회 Medium 1건 → `6cca547` 수정. 로컬 api 637, CI 46817245574). 실기기 NOT_RUN | PR #108 |
 | 2026-12-02 15:30 | STEP07 PR #119 병합 `1205b8f`(공통 입력 폼·entry-events API. Bugbot 1회 High 1·Medium 1 → `4740845` 수정. 로컬 api 648, CI 46823878691). 실기기 NOT_RUN | PR #119 |
-| 2026-12-02 15:45 | STEP07b PR #120 생성(회비 단순화, 추가형 마이그레이션, 리뷰 보강 `7b408d5`·`594ad53`, 로컬 api 667) — CI·Bugbot 대기 | PR #120 |
+| 2026-12-02 15:45 | STEP07b PR #120 생성(회비 단순화, 추가형 마이그레이션, 리뷰 보강 `7b408d5`·`594ad53`, 로컬 api 667) — CI PASS, Bugbot 1회 완료(High1·Medium3), Codex P2 3 → 2차 보강 | PR #120 |
+| 2026-12-02 16:00 | 작업자 교대(새 executor). PR #108 리뷰 7313839819 필수 7항목 develop 코드 대조: epoch 전달·refresh 전후·재실행 전 검증, 늦은 로그아웃 epoch 가드, 로컬 우선 로그아웃+revoke 제한시간, 일시 오류 토큰 유지, 만료·차단만 삭제 → 반영·테스트 존재. 실기기 검증 NOT_RUN. 후속 PR 불필요. STEP08 P1-09 착수 | 이 문서 PR |

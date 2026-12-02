@@ -438,3 +438,17 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 02:29 KST | 비로그인 GET 스모크 | `/api/gathering/groups`, `/home`, `/finance`, `/finance/archive`, `/finance/years/2026/ledger`, `ledger?type=sponsorship`, `/sponsorships` | PASS | 모두 401 `UNAUTHORIZED` (`인증이 필요합니다.`). 쓰기 요청 없음 |
 | 2026-12-01 | 인증 GET 스모크(`/home`, finance 요약, ledger, archive) | 기존 Dev 테스트 계정 | BLOCKED | 박스에 기존 Dev 모임 테스트 계정 자격증명 없음. 신규 계정 미생성(쓰기 금지). Prod 심사용 계정 미사용 |
 | 2026-12-01 | production `gathering-api` 배포 설정(REL용, 읽기 전용) | describe-service (production env, 설정만) | 확인 | preDeployCommand `npm run db:migrate:deploy`(스크립트는 `prisma migrate deploy --schema prisma/schema.prisma`), startCommand `npm run start -w @member/api`, branch `main`, healthcheck `/health`. 설정·배포·DB 변경 없음. 최근 production 배포는 2026-11-28 17:37 KST SUCCESS(이번 작업에서 미접촉) |
+
+## STEP06 #112 — 초대·사진 폴더 원터치 링크 (2026-12-02)
+
+| 테스트명 | 방법 | 결과 | Android/iOS 실기기 |
+|---|---|---|---|
+| 안정 초대 링크 반복·재시작·동시(5건) | `gathering-one-tap-links.test.ts` | PASS | NOT_RUN |
+| 폐기·만료 후 새 URL, 옛 토큰 차단 | 동일 | PASS | NOT_RUN |
+| 승인 필요 모임 승인 흐름 | 동일 | PASS | NOT_RUN |
+| INVITE_MANAGE 403·타 모임 격리·랜덤 토큰 호환 | 동일 | PASS | NOT_RUN |
+| 감사로그 토큰 평문 미기록 | 동일 | PASS | NOT_RUN |
+| 사진 폴더 upload-link 반복·동시·공개 접근 | 동일 | PASS | NOT_RUN |
+| 모바일 관리·UploadLinkPanel 소스 검사 | 동일 | PASS | NOT_RUN |
+| 전체 회귀 | `npm test` (70 files / 565 tests) | PASS | NOT_RUN |
+| 타입·린트 | `npm run typecheck`, `npm run lint` | PASS | NOT_RUN |

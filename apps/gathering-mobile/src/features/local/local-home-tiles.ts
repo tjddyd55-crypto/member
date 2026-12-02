@@ -15,7 +15,7 @@ export const LOCAL_MY_INFO_EDIT_ROUTE = '/(app)/local/me/edit' as const;
 /** 타일별 내비게이션 — 경로 또는 준비 중. 역대회장 등은 한 줄 수정으로 연결 */
 const TILE_ROUTE_BY_ID: Record<LocalHomeGridTileId, string | 'coming-soon'> = {
   handbook: '/(app)/local/members',
-  presidents: 'coming-soon',
+  presidents: '/(app)/local/presidents',
   bylaws: 'coming-soon',
   schedule: 'coming-soon',
   documents: 'coming-soon',

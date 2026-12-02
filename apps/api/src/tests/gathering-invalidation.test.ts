@@ -44,6 +44,16 @@ describe('모임 데이터 무효화', () => {
     invalidateMutation(`/api/gathering/groups/paths/${resource}`, method);
     expect(dataVersion('paths', kind)).toBe(before + 1);
   });
+  it('그룹 PATCH는 group 종류만 올리고 하위 finance PATCH는 group을 올리지 않는다', () => {
+    const groupBefore = dataVersion('patch-a', 'group');
+    const financeBefore = dataVersion('patch-a', 'finance');
+    invalidateMutation('/api/gathering/groups/patch-a', 'PATCH');
+    expect(dataVersion('patch-a', 'group')).toBe(groupBefore + 1);
+    expect(dataVersion('patch-a', 'finance')).toBe(financeBefore);
+    invalidateMutation('/api/gathering/groups/patch-a/finance/dues', 'PATCH');
+    expect(dataVersion('patch-a', 'finance')).toBe(financeBefore + 1);
+    expect(dataVersion('patch-a', 'group')).toBe(groupBefore + 1);
+  });
   it('조회·업로드 예약은 무효화하지 않는다', () => {
     const before = dataVersion('paths', 'media');
     invalidateMutation('/api/gathering/groups/paths/folders', 'GET');

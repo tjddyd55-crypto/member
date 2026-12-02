@@ -111,3 +111,4 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-02 17:10 | STEP09 P2-04~P2-07 내 정보 수정 API(worktree `jci-wt-p2edit`, 스키마 변경 없음, `local-member-profile-edit.test.ts`) | 로컬 커밋 |
 | 2026-12-02 17:10 | STEP09 P2-02 증명사진 API·모바일 MemberPhoto/Editor(worktree `jci-wt-p2photo`, 스키마 변경 없음) | 로컬 커
 | 2026-12-02 16:40 | STEP09 P2-03 도로명주소 검색 API·Mock/Juso provider·모바일 AddressSearchField(미연결), mock 동작·테스트 700 PASS | worktree feat/local-p2-address-search |
+| 2026-12-02 19:00 | STEP05b 모임 설정 허브 통합(설정·관리·집행부 → '모임 설정' 1개, 모임 이름 변경, 이름 변경 시 헤더·목록 즉시 갱신). 스키마 변경 없음, 로컬 lint·typecheck·test 729 PASS, 실기기 NOT_RUN, Bugbot NOT_RUN | 브랜치 feat/group-settings-hub |

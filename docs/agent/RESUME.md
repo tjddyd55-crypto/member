@@ -1,7 +1,7 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
-## P1-09 완료 후 다음 (2026-12-02 STEP08)
-- 브랜치 `feat/local-p1-09` 로컬 커밋 완료. **다음 작업: P1-10** (PHASE 1 권한 통합 테스트 묶음 + 모임 회귀).
+## STEP08 완료 후 다음 (2026-12-02)
+- P1-09 PR #122 병합(`777ca22`), P1-10 PR #123. **다음 작업: STEP09 PHASE 2(P2-01~P2-11, 회원수첩·내 정보, Figma SSdT1N1zyaaOjFBteoksYo)**. 새 worktree는 `/workspace/jci-codex/mkwt-full.sh <이름> <브랜치>`(전용 prisma client·패키지 dist·시드된 DB). 공유 dist 심볼릭에 `npm run build` 하지 말 것.
 - worktree DB `member_wtp109` foundation 시드 없으면 `npm test` 12건 회원수첩 회귀 실패 — CI(깨끗한 DB) 기준 재확인 필요.
 
 ## 재개 지시문 (매 실행 시작 시 그대로 수행)
@@ -12,7 +12,7 @@
 ## ⚠⚠ 최신 지시 (2026-12-02, t147u · D-22) — 아래 모든 내용보다 우선
 - 모임 단독 출시 폐기 → 로컬 회원수첩 + GLOBAL INVITATION 포함 통합 앱 정식 출시(Play·App Store). 실행 순서는 `TASK_QUEUE.md` 상단 STEP 01~26.
 - 총괄 Grok Bot. 코드 작성은 박스 `cursor-agent --model composer-2.5`(D-19), 작업마다 worktree `/workspace/jci-wt-<작업>`(테스트 DB `member_wt<작업>`, `env.sh`가 PWD로 선택). cursor-gate/GPT 예약 경로는 쓰지 않는다.
-- 2026-12-02 15:45 KST 기준: develop `1205b8f`, main `cfa6815`(변경 없음). STEP01~07 develop 병합 완료(#116·#114·#117·#104·#118·#108·#119). STEP07b 회비 단순화 PR #120 REVIEW(2차 보강, worktree `/workspace/jci-wt-s07b`). STEP08 P1-09 진행(worktree `/workspace/jci-wt-p109`, 브랜치 `feat/local-p1-09`) → P1-10 → STEP09 PHASE 2.
+- 2026-12-02 16:22 KST 기준: develop `82e3446` worktree. STEP01~07b·P1-09b 병합 완료. STEP08 **P1-10 완료(REVIEW)** — worktree `/workspace/jci-wt-p110`, 브랜치 `test/local-p1-10`. **다음 작업: STEP09 PHASE 2(회원수첩·내 정보)** — 바로 착수(t147u: 사용자 재지시 대기 없음). P1-09는 PR #122로 develop 병합(`777ca22`).
 - worktree 주의: 공유 node_modules의 `@member/*`·`@prisma/client`는 `/workspace/jci-gathering-ha`를 가리킨다. 패키지·스키마를 바꾸는 작업은 `/workspace/jci-codex/localize-nm.sh <worktree>`로 `@member/*`를 분리하고 prisma client를 worktree 로컬로 복사·generate 한다(공유 client는 develop 스키마로 유지).
 - 사용량 소진 시: 이 섹션에 재개 STEP·브랜치·마지막 커밋을 적고 WAITING_QUOTA. 무한 재시도·유료 모델 전환 금지.
 - 확인 필요: D-OPEN-8(회계연도 12/24 기준 vs 현행 달력 연도).

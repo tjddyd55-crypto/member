@@ -569,6 +569,34 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 마이그레이션 이름을 기존 최신(20261204090000) 뒤로 정렬되게 `20261205090000_gathering_due_ledger_payments`로 변경(추가형, 미적용 상태에서만 변경).
 - api 667 / domain 279 PASS, typecheck·lint PASS. 실기기 NOT_RUN.
 
+## STEP08 P1-10 — PHASE 1 권한 통합 + 모임 회귀 (2026-12-02)
+
+브랜치 `test/local-p1-10` · worktree `/workspace/jci-wt-p110` · 기준 `origin/develop` `82e3446` · 앱 코드 변경 없음(테스트·문서만).
+
+| 명령 | 결과 | 증빙 |
+|---|---|---|
+| `source /workspace/jci-codex/env.sh` 후 `npm run lint` | PASS | 종료 코드 0 |
+| `npm run typecheck` | PASS | 종료 코드 0 |
+| `npm test` | PASS | **78** files / **676** tests (domain 279 + api 676; 전체 합 955) |
+| `npm run build` | PASS | api·packages 빌드 종료 코드 0 |
+| `npx prisma migrate status` | up to date | member_wtp110 전용 DB(마이그레이션 pending 없음) |
+
+### 추가 테스트 (`local-phase1-integration.test.ts`)
+
+| 테스트 | 내용 |
+|---|---|
+| 본사 활성화 → 최초 관리자 → 승인·거절·재승인·권한·감사·격리 | HTTP: `PATCH …/service`, `POST …/owner`, join/approve/reject, `GET /api/local/me` A~D, 401/403 매트릭스, L2 무영향, 감사 순서 |
+| 모임 API 응답 형태 회귀 스냅숏 | `POST/GET /api/gathering/groups`, `GET …/home` 최상위 키 계약 검사 |
+
+### 모임 회귀
+
+`gathering-*.test.ts`, `member-book-regression.test.ts`, `isolation.test.ts` 포함 전체 스위트 PASS(676). 발견 앱 버그 없음.
+
+### 비고
+
+- 이전 실패 런에서 남은 `phase1.root.*` 슈퍼관리자 픽스처는 테스트 `beforeAll` 정리 및 DB 수동 정리 후 `gathering-admin*.test.ts` 회귀 해소.
+- B-007 Dev 관리자 스모크: 본 통합 테스트가 HTTP 성공 경로 대체 검증.
+
 ### STEP07b PR #120 리뷰 2차 보강 (2026-12-02 KST)
 - **A 연동분 정정**: `GatheringMemberDue`에 `legacyAmountWon`·`legacyPaidAmountWon`·`legacyPaidAt` 스냅샷(추가형 nullable). 첫 장부 연동 시 캡처 후 `due-ledger-recalc`로 `paidAmountWon`·`paidAt`·`amountWon`·`status` 일괄 재계산(등록·수정·삭제 동일 경로). `legacyDuesPaidWon`은 스냅샷 우선·없으면 기존 차감식.
 - **B membershipId null**: `findOrCreateDueForPayment`에서 userId Due 발견 시 `membershipId` 보강. `partitionDues`는 `paidAmountWon>0`만 납부로 보고 `membershipId`/`userId` fallback 매칭.

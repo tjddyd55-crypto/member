@@ -77,7 +77,7 @@
 ## PHASE 3 — Figma 기반 로컬 UI (gathering-mobile)
 | ID | 작업 | 상태 |
 |---|---|---|
-| P3-01 | 디자인 토큰·`IdPhoto3x4` 컴포넌트(빈 자리 실루엣) | TODO |
+| P3-01 | 디자인 토큰·`IdPhoto3x4` 컴포넌트(빈 자리 실루엣) | DONE(develop #140, 시각 360/390/430 NOT_RUN) |
 | P3-02 | 01 내 로컬 홈 | TODO |
 | P3-03 | 02 회원수첩 목록 + 회원 상세 | TODO |
 | P3-04 | 03 현역 역대회장 / 04 특우 역대회장 4열 | TODO |

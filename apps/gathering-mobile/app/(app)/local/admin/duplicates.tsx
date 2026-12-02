@@ -8,7 +8,7 @@ import { isLocalAdminRole } from '../../../../src/features/local/admin-member-fo
 import { MEMBER_BOOK_COLORS } from '../../../../src/features/local/member-book';
 import { resolveLocalScreenView } from '../../../../src/features/local/state';
 
-const NAVY = '#17315b';
+const NAVY = MEMBER_BOOK_COLORS.navy;
 
 export default function LocalAdminDuplicatesScreen() {
   const [localId, setLocalId] = useState<string | null>(null);

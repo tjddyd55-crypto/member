@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { ApiError, api } from '../../api/client';
+import { IdPhoto3x4 } from './IdPhoto3x4';
 import { assertAspect3x4 } from './member-photo-crop';
-
-/** Figma 토큰: light #edf2f6, subtle #66768a */
-const SILHOUETTE_BG = '#edf2f6';
-const SILHOUETTE_FG = '#66768a';
 
 type Props = {
   localId: string;
@@ -15,35 +12,6 @@ type Props = {
   variant?: 'cropped' | 'original';
   style?: ViewStyle;
 };
-
-function PhotoSilhouette({ width, height }: { width: number; height: number }) {
-  const headSize = Math.min(width, height) * 0.36;
-  return (
-    <View style={[styles.silhouette, { width, height, backgroundColor: SILHOUETTE_BG }]}>
-      <View
-        style={{
-          width: headSize,
-          height: headSize,
-          borderRadius: headSize / 2,
-          backgroundColor: SILHOUETTE_FG,
-          opacity: 0.35,
-          marginTop: height * 0.14,
-        }}
-      />
-      <View
-        style={{
-          width: width * 0.72,
-          height: height * 0.28,
-          borderTopLeftRadius: width * 0.36,
-          borderTopRightRadius: width * 0.36,
-          backgroundColor: SILHOUETTE_FG,
-          opacity: 0.28,
-          marginTop: height * 0.04,
-        }}
-      />
-    </View>
-  );
-}
 
 export function MemberPhoto({
   localId,
@@ -83,32 +51,18 @@ export function MemberPhoto({
     void load();
   }, [load]);
 
-  if (!uri || failed) {
-    return (
-      <View style={style}>
-        <PhotoSilhouette width={width} height={height} />
-      </View>
-    );
-  }
+  const showUri = uri && !failed ? uri : null;
 
   return (
-    <View style={[{ width, height, overflow: 'hidden' }, style]}>
-      <Image
-        source={{ uri }}
-        style={{ width, height }}
-        resizeMode="cover"
-        onError={() => {
+    <View style={style}>
+      <IdPhoto3x4
+        uri={showUri}
+        width={width}
+        height={height}
+        onImageError={() => {
           setFailed(true);
         }}
       />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  silhouette: {
-    alignItems: 'center',
-    overflow: 'hidden',
-    borderRadius: 4,
-  },
-});

@@ -404,7 +404,7 @@ describe('로컬 증명사진 API', () => {
 });
 
 describe('MemberPhoto 모바일 소스', () => {
-  it('3:4 박스와 실루엣 토큰을 포함한다', () => {
+  it('3:4 박스 검증과 원본 403 시 cropped 폴백을 유지한다', () => {
     const photo = readFileSync(
       new URL('../../../gathering-mobile/src/features/local/MemberPhoto.tsx', import.meta.url),
       'utf8',
@@ -413,11 +413,10 @@ describe('MemberPhoto 모바일 소스', () => {
       new URL('../../../gathering-mobile/src/features/local/member-photo-crop.ts', import.meta.url),
       'utf8',
     );
+    expect(photo).toMatch(/IdPhoto3x4/);
     expect(photo).toMatch(/assertAspect3x4/);
     expect(photo).toMatch(/status === 403/);
     expect(photo).toMatch(/'cropped'/);
-    expect(photo).toMatch(/#edf2f6/);
-    expect(photo).toMatch(/#66768a/);
     expect(crop).toMatch(/3\s*\/\s*4/);
   });
 });

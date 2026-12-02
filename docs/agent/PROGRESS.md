@@ -4,6 +4,11 @@
 
 PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` / `SKIPPED(사유)` / `NOT_RUN`으로 남긴다(D-21).
 
+## P1-09 내 로컬 모바일 (STEP08, 2026-12-02 KST)
+| 날짜(KST) | 항목 | 증빙 |
+|---|---|---|
+| 2026-12-02 | 드로어 `내 로컬` 진입, `GET /api/local/me` A/B/C/D UI, 거절 후 재요청, Figma 01 토큰·타일 6개(준비 중), API `localMe`/`requestLocalJoin`/`cancelLocalJoin`, `gathering-local-ui.test.ts` | `feat/local-p1-09` 로컬 커밋, `TEST_RESULTS.md` STEP08 |
+
 ## AUTH-106 모임 앱 세션 복구 (Issue #106)
 | 날짜(KST) | 항목 | 증빙 |
 |---|---|---|

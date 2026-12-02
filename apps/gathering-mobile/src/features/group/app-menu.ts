@@ -1,6 +1,7 @@
 export const GATHERING_TABS = ['홈', '회원', '일정', '사진', '자료실', '회계'] as const;
 
 export const GLOBAL_MENU_ROUTES = [
+  { id: 'local', label: '내 로컬', href: '/(app)/local' },
   { id: 'groups', label: '내 모임', href: '/(app)/groups' },
   { id: 'calendar', label: '전체 일정', href: '/(app)/calendar' },
   { id: 'profile', label: '내 정보 및 설정', href: '/(app)/profile' },
@@ -28,6 +29,7 @@ export function compactHeaderTitle(input: { groupName?: string | null; routeTitl
 }
 
 export function routeHeaderTitle(pathname: string) {
+  if (pathname.includes('/local')) return '내 로컬';
   if (pathname.includes('/calendar')) return '전체 일정';
   if (pathname.includes('/profile')) return '내 정보 및 설정';
   if (pathname.includes('/account-delete')) return '계정 삭제';
@@ -89,7 +91,7 @@ export function hardwareBackDestination(pathname: string, canGoBack: boolean): s
   }
   if (canGoBack) return null;
   if (pathname === '/account-delete') return '/(app)/profile';
-  if (['/profile', '/calendar', '/groups/create'].includes(pathname)) return '/(app)/groups';
+  if (['/profile', '/calendar', '/local', '/groups/create'].includes(pathname)) return '/(app)/groups';
   return null;
 }
 
@@ -135,7 +137,7 @@ export type DrawerItem = {
   id: string;
   label: string;
   href: string;
-  icon?: 'settings-outline' | 'shield-checkmark-outline' | 'people-outline' | 'swap-horizontal-outline' | 'calendar-outline' | 'add-outline' | 'albums-outline' | 'person-circle-outline' | 'folder-outline';
+  icon?: 'settings-outline' | 'shield-checkmark-outline' | 'people-outline' | 'swap-horizontal-outline' | 'calendar-outline' | 'add-outline' | 'albums-outline' | 'person-circle-outline' | 'folder-outline' | 'business-outline';
   selected?: boolean;
 };
 
@@ -164,6 +166,18 @@ export function drawerSections(groups: readonly GatheringSwitchTarget[], current
     ] },
   ];
   if (currentId && group?.id === currentId) sections.push({ id: 'current', title: group.name, items: groupMenuItems(group, actions) });
-  sections.push({ id: 'global', title: '전체', items: GLOBAL_MENU_ROUTES.filter((item) => item.id !== 'groups').map((item) => ({ ...item, icon: item.id === 'profile' ? 'person-circle-outline' : 'calendar-outline' })) });
+  sections.push({
+    id: 'global',
+    title: '전체',
+    items: GLOBAL_MENU_ROUTES.filter((item) => item.id !== 'groups').map((item) => ({
+      ...item,
+      icon:
+        item.id === 'profile'
+          ? 'person-circle-outline'
+          : item.id === 'local'
+            ? 'business-outline'
+            : 'calendar-outline',
+    })),
+  });
   return sections;
 }

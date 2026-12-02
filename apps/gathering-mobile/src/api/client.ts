@@ -62,6 +62,22 @@ export type UploadLinkView = {
   createdAt: string;
 };
 
+export type LocalMeAffiliation = {
+  localJcName: string;
+  local: { id: string; name: string; districtName: string } | null;
+};
+
+export type LocalMeMembership = {
+  status: string;
+  role: string;
+};
+
+export type LocalMeResponse = {
+  affiliation: LocalMeAffiliation | null;
+  state: string;
+  membership: LocalMeMembership | null;
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -891,5 +907,19 @@ export const api = {
         body: JSON.stringify({ directoryConsent: true }),
       },
     );
+  },
+  localMe() {
+    return request<LocalMeResponse>('/api/local/me');
+  },
+  requestLocalJoin(localId: string) {
+    return request<{ membership: LocalMeMembership }>(`/api/local/${localId}/join-request`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+  cancelLocalJoin(localId: string) {
+    return request<{ membership: LocalMeMembership }>(`/api/local/${localId}/join-request`, {
+      method: 'DELETE',
+    });
   },
 };

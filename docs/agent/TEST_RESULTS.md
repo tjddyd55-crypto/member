@@ -575,3 +575,18 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - **C 멱등 키**: 회비 폼에서 회원·수동·`manualName`·금액·납부일 변경 시 `idempotencyKey` 갱신.
 - 추가 테스트: 연동 감액 가짜 미납 없음, 연동-only 삭제 후 0/null, 구형 부분납+연동 paidAt·PARTIAL 복원, 스냅샷 이중집계, 회비 탭 partition·멱등 의존성.
 - `npm test` **77 files / 674 tests** PASS, `typecheck`·`lint` PASS.
+
+### STEP08 P1-09 내 로컬 모바일 (2026-12-02 KST, Composer, worktree `feat/local-p1-09`)
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source env.sh && npm run lint` | PASS | 전 워크스페이스 |
+| typecheck | `npm run typecheck` | PASS | `@member/gathering-mobile` 포함 |
+| build | `npm run build` | PASS | contracts/gathering-domain/shared/api |
+| migrate | `npx prisma migrate status` | PASS | 29 migrations, up to date (`member_wtp109`) |
+| test 전체 | `npm test` | FAIL | **650 PASS / 12 FAIL** (75 files, 662 tests). 실패: `isolation.test.ts`(7), `member-book-regression.test.ts`(2), `gathering.test.ts`(2), `gathering-review-fixes.test.ts`(1) — worktree DB `member_wtp109`에 foundation `prisma db seed` 미적용(`01000001003` 등 없음). P1-09 변경과 무관 |
+| P1-09 UI·회귀 | `vitest gathering-local-ui`, `gathering-ui-layout`, `gathering-drawer-ui`, `local-join` | PASS | 33+11 tests |
+| 시각 preview | `expo export --platform web` + `run-p109-preview.mjs` | NOT_RUN | 웹 번들이 worktree `@member/contracts` dist/export 경로 불일치로 실패. 하네스 `/workspace/jci-codex/preview/run-p109-preview.mjs` 작성만 완료 |
+| 스크린샷 | `/workspace/jci-p109-preview/*.png` | NOT_RUN | preview 미실행 |
+
+- 추가 테스트 파일: `apps/api/src/tests/gathering-local-ui.test.ts` (상태 분기·메뉴·문구 14건).
+- Bugbot: NOT_RUN (push/PR 없음, 로컬 커밋만).

@@ -618,3 +618,16 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 
 - 추가 테스트 파일: `apps/api/src/tests/gathering-local-ui.test.ts` (상태 분기·메뉴·문구 14건).
 - Bugbot: NOT_RUN (push/PR 없음, 로컬 커밋만).
+
+### STEP09 P2-01·P2-11 로컬 회원 프로필 스키마·조회·공개범위 (2026-12-02 KST, Composer, worktree `jci-wt-p2a`)
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source env.sh && npm run lint` | PASS | api·mobile·gathering-mobile |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | domain 279 + api **80 files / 692 tests** (`local-member-profile.test.ts` 1, `gathering-migration-additive.test.ts` +1) |
+| build | `npm run build` | PASS | shared/contracts/gathering-domain/api |
+| migrate | `npx prisma migrate deploy` · `migrate status` | PASS | `20261206000000_local_member_profile_phase2` 적용, **32 migrations up to date** (DB `member_wtp2a`) |
+
+- `family` 공개범위 기본값: 코드 `DEFAULT_PRIVACY_VISIBILITY.family = PRIVATE` (D-OPEN-6b 문서 미갱신, 결정 필요 시 DECISIONS 반영 대기).
+- Bugbot: NOT_RUN (push/PR 없음).
+- 실기기·스토어: NOT_RUN.

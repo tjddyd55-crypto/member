@@ -30,6 +30,23 @@ function assertAdditiveMigration(sql: string) {
   }
 }
 
+describe('STEP09 PHASE2 로컬 회원 프로필 추가형 마이그레이션', () => {
+  const folder = readdirSync(MIGRATION_ROOT).find((name) =>
+    name.includes('local_member_profile_phase2'),
+  );
+  if (!folder) throw new Error('local_member_profile_phase2 migration folder not found');
+
+  it('추가형으로 MemberAddress·PHASE2 컬럼만 도입한다', () => {
+    const sql = sqlForMigration(folder);
+    assertAdditiveMigration(sql);
+    expect(sql).toMatch(/MemberAddressKind/);
+    expect(sql).toMatch(/"MemberAddress"/);
+    expect(sql).toMatch(/"homeFax"/);
+    expect(sql).toMatch(/"consentAt"/);
+    expect(sql).toMatch(/"businessField"/);
+  });
+});
+
 describe('STEP07b 회비 장부 연동 추가형 마이그레이션', () => {
   const dueFolder = readdirSync(MIGRATION_ROOT).find((name) =>
     name.includes('gathering_due_ledger_payments'),

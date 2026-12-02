@@ -1093,4 +1093,7 @@ export const api = {
   getLocalMemberProfile(localId: string, memberProfileId: string) {
     return request<LocalMemberProfileDetail>(`/api/local/${localId}/members/${memberProfileId}`);
   },
+  getLocalMyProfile(localId: string) {
+    return request<{ profile: LocalMemberProfileDetail }>(`/api/local/${localId}/me/profile`);
+  },
 };

@@ -14,6 +14,7 @@ import {
   familyRelationshipLabel,
   memberBookTelHref,
   memberClassLabel,
+  resolveMemberBookPhotoVariant,
   visibleAddresses,
   visibleCompanies,
   visibleFamilies,
@@ -75,8 +76,35 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [viewerMemberProfileId, setViewerMemberProfileId] = useState<string | null>(null);
+  const [viewerRole, setViewerRole] = useState<string | null>(null);
 
   const hasProfile = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const me = await api.localMe();
+        if (cancelled) return;
+        setViewerRole(me.membership?.role ?? null);
+        try {
+          const mine = await api.getLocalMyProfile(localId);
+          if (!cancelled) setViewerMemberProfileId(mine.profile.id);
+        } catch {
+          if (!cancelled) setViewerMemberProfileId(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setViewerRole(null);
+          setViewerMemberProfileId(null);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [localId]);
 
   const load = useCallback(async () => {
     setMessage('');
@@ -119,6 +147,12 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
     .map((line) => line?.trim())
     .filter(Boolean);
   const hasIntro = introParts.length > 0;
+  const photoVariant = resolveMemberBookPhotoVariant({
+    viewingMemberProfileId: memberProfileId,
+    viewerMemberProfileId,
+    viewerRole,
+    hasPhoto: profile.hasPhoto,
+  });
 
   return (
     <ScrollView
@@ -142,7 +176,7 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
             memberProfileId={memberProfileId}
             width={MEMBER_BOOK_DETAIL_PHOTO.width}
             height={MEMBER_BOOK_DETAIL_PHOTO.height}
-            variant={profile.hasPhoto ? 'original' : 'cropped'}
+            variant={photoVariant}
           />
         </View>
         <Text style={styles.name} numberOfLines={2} ellipsizeMode="tail">

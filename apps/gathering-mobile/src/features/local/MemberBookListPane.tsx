@@ -25,6 +25,8 @@ import {
   formatMemberBookCompanyLine,
   formatMemberBookListContactLine,
   formatMemberBookListSecondary,
+  shouldBlockMemberBookListPagination,
+  type MemberBookListStatus,
 } from './member-book';
 import { resolveLocalScreenView } from './state';
 
@@ -113,15 +115,20 @@ export function MemberBookListPane() {
 
   const [items, setItems] = useState<LocalMemberSearchItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [status, setStatus] = useState<MemberBookListStatus>('loading');
   const [message, setMessage] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [listError, setListError] = useState<{ message: string; mode: 'reset' | 'more' | 'refresh' } | null>(null);
 
   const [gateStatus, setGateStatus] = useState<'loading' | 'ready' | 'blocked'>('loading');
   const fetchEpoch = useRef(0);
+  const nextCursorRef = useRef<string | null>(null);
+  const statusRef = useRef<MemberBookListStatus>(status);
   const itemsRef = useRef<LocalMemberSearchItem[]>([]);
   itemsRef.current = items;
+  nextCursorRef.current = nextCursor;
+  statusRef.current = status;
 
   useEffect(() => {
     const handle = setTimeout(() => setDebouncedQ(searchText), DEBOUNCE_MS);
@@ -155,13 +162,23 @@ export function MemberBookListPane() {
   }, [loadLocal]);
 
   const fetchPage = useCallback(
-    async (mode: 'reset' | 'more', cursor?: string | null) => {
+    async (
+      mode: 'reset' | 'more',
+      options?: { cursor?: string | null; fromRefresh?: boolean; filterChange?: boolean },
+    ) => {
       if (!localId) return;
-      const epoch = ++fetchEpoch.current;
+      const fromRefresh = options?.fromRefresh === true;
+      const filterChange = options?.filterChange === true;
+      const epoch = mode === 'reset' ? ++fetchEpoch.current : fetchEpoch.current;
       if (mode === 'reset') {
-        if (!refreshing && itemsRef.current.length === 0) setStatus('loading');
-        setMessage('');
+        setNextCursor(null);
+        nextCursorRef.current = null;
+        if (!fromRefresh) {
+          setListError(null);
+        }
+        if (!refreshing && itemsRef.current.length === 0) setMessage('');
       } else {
+        if (statusRef.current === 'resetting' || statusRef.current === 'loading') return;
         setLoadingMore(true);
       }
       try {
@@ -171,13 +188,14 @@ export function MemberBookListPane() {
             q: debouncedQ,
             field,
             memberClass,
-            cursor: mode === 'more' ? cursor ?? undefined : undefined,
+            cursor: mode === 'more' ? options?.cursor ?? undefined : undefined,
             limit: PAGE_SIZE,
           }),
         );
         if (epoch !== fetchEpoch.current) return;
         if (mode === 'reset') {
           setItems(response.items);
+          setListError(null);
         } else {
           setItems((current) => {
             const seen = new Set(current.map((row) => row.id));
@@ -187,15 +205,35 @@ export function MemberBookListPane() {
             }
             return merged;
           });
+          setListError(null);
         }
         setNextCursor(response.nextCursor);
         setStatus('ready');
       } catch (error) {
         if (epoch !== fetchEpoch.current) return;
-        setMessage(offlineMessage(error));
-        if (mode === 'reset' && itemsRef.current.length === 0) setStatus('error');
+        const text = offlineMessage(error);
+        setMessage(text);
+        if (mode === 'reset') {
+          if (filterChange) {
+            setItems([]);
+            setStatus('error');
+          } else if (fromRefresh && itemsRef.current.length > 0) {
+            setStatus('ready');
+            setListError({ message: text, mode: 'refresh' });
+          } else if (itemsRef.current.length === 0) {
+            setStatus('error');
+          } else {
+            setStatus('ready');
+            setListError({ message: text, mode: 'reset' });
+          }
+        } else {
+          setStatus('ready');
+          setListError({ message: text, mode: 'more' });
+        }
       } finally {
-        if (epoch === fetchEpoch.current) {
+        if (mode === 'more') {
+          setLoadingMore(false);
+        } else if (epoch === fetchEpoch.current) {
           setRefreshing(false);
           setLoadingMore(false);
         }
@@ -206,18 +244,40 @@ export function MemberBookListPane() {
 
   useEffect(() => {
     if (!localId || gateStatus !== 'ready') return;
-    void fetchPage('reset');
+    const hadItems = itemsRef.current.length > 0;
+    setNextCursor(null);
+    nextCursorRef.current = null;
+    setListError(null);
+    setMessage('');
+    if (hadItems) {
+      setItems([]);
+      setStatus('resetting');
+    } else {
+      setStatus('loading');
+    }
+    void fetchPage('reset', { filterChange: true });
   }, [debouncedQ, field, gateStatus, localId, memberClass, fetchPage]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    void fetchPage('reset');
+    void fetchPage('reset', { fromRefresh: true });
   }, [fetchPage]);
 
   const onEndReached = useCallback(() => {
-    if (!nextCursor || loadingMore || status === 'loading') return;
-    void fetchPage('more', nextCursor);
+    if (shouldBlockMemberBookListPagination(status, loadingMore, nextCursor)) return;
+    void fetchPage('more', { cursor: nextCursor });
   }, [fetchPage, loadingMore, nextCursor, status]);
+
+  const retryListError = useCallback(() => {
+    if (!listError) return;
+    setListError(null);
+    setMessage('');
+    if (listError.mode === 'more' && nextCursorRef.current) {
+      void fetchPage('more', { cursor: nextCursorRef.current });
+      return;
+    }
+    void fetchPage('reset', { fromRefresh: listError.mode === 'refresh' });
+  }, [fetchPage, listError]);
 
   const header = (
     <View style={styles.tools}>
@@ -278,7 +338,7 @@ export function MemberBookListPane() {
     return <ErrorState message="로컬 정보가 없습니다." onRetry={() => void loadLocal()} />;
   }
 
-  if (status === 'loading' && items.length === 0) {
+  if ((status === 'loading' || status === 'resetting') && items.length === 0) {
     return (
       <View style={styles.screen}>
         {header}
@@ -296,12 +356,26 @@ export function MemberBookListPane() {
     );
   }
 
+  const listHeader = (
+    <View>
+      {header}
+      {listError && items.length > 0 ? (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorBannerText}>{listError.message}</Text>
+          <Pressable accessibilityRole="button" onPress={retryListError} style={styles.errorBannerAction}>
+            <Text style={styles.errorBannerActionLabel}>다시 시도</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+
   return (
     <FlatList
       style={styles.screen}
       data={items}
       keyExtractor={(item) => item.id}
-      ListHeaderComponent={header}
+      ListHeaderComponent={listHeader}
       ListEmptyComponent={
         <EmptyState
           title={debouncedQ.trim() ? '검색 결과가 없습니다' : '표시할 회원이 없습니다'}
@@ -398,4 +472,17 @@ const styles = StyleSheet.create({
   rowContact: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 11 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: MEMBER_BOOK_COLORS.line, marginLeft: theme.layout.horizontalGutter + MEMBER_BOOK_LIST_PHOTO.width + theme.space[12] },
   footer: { paddingVertical: theme.space[16] },
+  errorBanner: {
+    marginHorizontal: theme.layout.horizontalGutter,
+    marginBottom: theme.space[8],
+    padding: theme.space[12],
+    borderRadius: theme.radius[12],
+    backgroundColor: MEMBER_BOOK_COLORS.light,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: MEMBER_BOOK_COLORS.line,
+    gap: theme.space[8],
+  },
+  errorBannerText: { color: MEMBER_BOOK_COLORS.ink, fontSize: 13 },
+  errorBannerAction: { alignSelf: 'flex-start' },
+  errorBannerActionLabel: { color: MEMBER_BOOK_COLORS.navy, fontSize: 14, fontWeight: '700' },
 });

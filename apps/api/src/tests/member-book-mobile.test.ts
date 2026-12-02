@@ -7,7 +7,9 @@ import {
   formatMemberBookListContactLine,
   formatStructuredAddress,
   memberBookTelHref,
+  resolveMemberBookPhotoVariant,
   resolveMemberBookSearchQuery,
+  shouldBlockMemberBookListPagination,
   visibleCompanies,
 } from '../../../gathering-mobile/src/features/local/member-book';
 import { hardwareBackDestination, routeHeaderTitle } from '../../../gathering-mobile/src/features/group/app-menu';
@@ -71,6 +73,29 @@ describe('member-book helpers', () => {
     ).toBe('(12345) 가상로 1 101호');
   });
 
+  it('상세 사진 variant는 본인·관리자만 original', () => {
+    const base = {
+      viewingMemberProfileId: 'prof-other',
+      viewerMemberProfileId: 'prof-me',
+      viewerRole: 'MEMBER' as const,
+      hasPhoto: true,
+    };
+    expect(resolveMemberBookPhotoVariant(base)).toBe('cropped');
+    expect(
+      resolveMemberBookPhotoVariant({ ...base, viewingMemberProfileId: 'prof-me' }),
+    ).toBe('original');
+    expect(resolveMemberBookPhotoVariant({ ...base, viewerRole: 'LOCAL_ADMIN' })).toBe('original');
+    expect(resolveMemberBookPhotoVariant({ ...base, hasPhoto: false })).toBe('cropped');
+  });
+
+  it('목록 페이지네이션은 resetting·loading 중 차단', () => {
+    expect(shouldBlockMemberBookListPagination('ready', false, 'cursor')).toBe(false);
+    expect(shouldBlockMemberBookListPagination('resetting', false, 'cursor')).toBe(true);
+    expect(shouldBlockMemberBookListPagination('loading', false, 'cursor')).toBe(true);
+    expect(shouldBlockMemberBookListPagination('ready', true, 'cursor')).toBe(true);
+    expect(shouldBlockMemberBookListPagination('ready', false, null)).toBe(true);
+  });
+
   it('전화 tel 링크와 공개 회사만 노출한다', () => {
     expect(memberBookTelHref('010-1234-5678')).toBe('tel:01012345678');
     expect(memberBookTelHref(null)).toBeNull();
@@ -105,6 +130,9 @@ describe('회원수첩 모바일 화면 소스', () => {
     expect(listPane).toContain('MEMBER_BOOK_LIST_PHOTO');
     expect(listPane).toContain('formatMemberBookListContactLine');
     expect(listPane).toContain('onEndReached');
+    expect(listPane).toContain('resetting');
+    expect(listPane).toContain('errorBanner');
+    expect(listPane).toContain('shouldBlockMemberBookListPagination');
     const route = readFileSync(new URL('app/(app)/local/members/index.tsx', mobile), 'utf8');
     expect(route).toContain('MemberBookListPane');
     expect(route).toContain("router.replace('/(app)/local')");
@@ -114,6 +142,7 @@ describe('회원수첩 모바일 화면 소스', () => {
     const detailPane = readFileSync(new URL('src/features/local/MemberBookDetailPane.tsx', mobile), 'utf8');
     expect(detailPane).toContain('memberBookTelHref');
     expect(detailPane).toContain('MEMBER_BOOK_DETAIL_PHOTO');
+    expect(detailPane).toContain('resolveMemberBookPhotoVariant');
     const home = readFileSync(new URL('src/features/local/LocalHomePane.tsx', mobile), 'utf8');
     expect(home).toContain("router.push('/(app)/local/members')");
   });

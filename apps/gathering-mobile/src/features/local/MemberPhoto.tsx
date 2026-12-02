@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
-import { api } from '../../api/client';
+import { ApiError, api } from '../../api/client';
 import { assertAspect3x4 } from './member-photo-crop';
 
 /** Figma 토큰: light #edf2f6, subtle #66768a */
@@ -62,7 +62,18 @@ export function MemberPhoto({
     try {
       const signed = await api.localMemberPhotoUrl(localId, memberProfileId, variant);
       setUri(signed.url);
-    } catch {
+    } catch (error) {
+      if (variant === 'original' && error instanceof ApiError && error.status === 403) {
+        try {
+          const signed = await api.localMemberPhotoUrl(localId, memberProfileId, 'cropped');
+          setUri(signed.url);
+          return;
+        } catch {
+          setUri(null);
+          setFailed(true);
+          return;
+        }
+      }
       setUri(null);
       setFailed(true);
     }

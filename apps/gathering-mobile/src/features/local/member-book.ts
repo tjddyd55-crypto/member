@@ -1,3 +1,4 @@
+import { isAdminRole, type MembershipRole } from '@member/shared';
 import type {
   LocalMemberProfileDetail,
   LocalMemberSearchClass,
@@ -5,6 +6,31 @@ import type {
   LocalMemberSearchItem,
 } from '../../api/client';
 import { formatPhone } from '../../utils/phone';
+
+export type MemberBookListStatus = 'loading' | 'ready' | 'error' | 'resetting';
+
+/** 상세·편집: 본인·로컬 관리자만 original, 그 외는 cropped */
+export function resolveMemberBookPhotoVariant(input: {
+  viewingMemberProfileId: string;
+  viewerMemberProfileId: string | null;
+  viewerRole: string | null;
+  hasPhoto: boolean;
+}): 'original' | 'cropped' {
+  if (!input.hasPhoto) return 'cropped';
+  const isSelf =
+    input.viewerMemberProfileId != null && input.viewerMemberProfileId === input.viewingMemberProfileId;
+  const role = input.viewerRole as MembershipRole | null;
+  const isAdmin = role != null && isAdminRole(role);
+  return isSelf || isAdmin ? 'original' : 'cropped';
+}
+
+export function shouldBlockMemberBookListPagination(
+  status: MemberBookListStatus,
+  loadingMore: boolean,
+  nextCursor: string | null,
+): boolean {
+  return !nextCursor || loadingMore || status === 'loading' || status === 'resetting';
+}
 
 /** Figma 02 회원수첩 · 원본형 명부 */
 export const MEMBER_BOOK_COLORS = {

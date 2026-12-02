@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { canonicalJson, handoverAck, summarizeFinance } from '@member/gathering-domain';
+import { legacyDuesPaidWon } from '../finance/dues-balance.js';
 
 type FactDb = Prisma.TransactionClient | PrismaClient;
 
@@ -7,9 +8,13 @@ export async function loadHandoverFacts(
   db: FactDb,
   financeYear: { id: string; groupId: string; year: number; openingBalanceWon: number },
 ) {
-  const [transactions, dues, receipts, officers] = await Promise.all([
+  const [transactions, dues, payments, receipts, officers] = await Promise.all([
     db.gatheringFinanceTransaction.findMany({ where: { financeYearId: financeYear.id }, orderBy: { id: 'asc' } }),
     db.gatheringMemberDue.findMany({ where: { financeYearId: financeYear.id }, orderBy: { id: 'asc' } }),
+    db.gatheringMemberDuePayment.findMany({
+      where: { due: { financeYearId: financeYear.id } },
+      select: { dueId: true, paidAmountWon: true },
+    }),
     db.gatheringReceiptAsset.findMany({
       where: { financeYearId: financeYear.id, deletedAt: null, status: 'READY' },
       orderBy: { id: 'asc' },
@@ -22,7 +27,7 @@ export async function loadHandoverFacts(
   const totals = summarizeFinance({
     openingBalanceWon: financeYear.openingBalanceWon,
     entries: transactions,
-    duesPaidWon: dues.reduce((sum, row) => sum + row.paidAmountWon, 0),
+    duesPaidWon: legacyDuesPaidWon(dues, payments),
   });
   return {
     transactions,

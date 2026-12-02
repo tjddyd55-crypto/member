@@ -30,6 +30,20 @@ function assertAdditiveMigration(sql: string) {
   }
 }
 
+describe('STEP07b 회비 장부 연동 추가형 마이그레이션', () => {
+  const dueFolder = readdirSync(MIGRATION_ROOT).find((name) =>
+    name.includes('gathering_due_ledger_payments'),
+  );
+  if (!dueFolder) throw new Error('gathering_due_ledger_payments migration folder not found');
+
+  it('추가형으로 due 결제 테이블과 manualPayerName만 도입한다', () => {
+    const sql = sqlForMigration(dueFolder);
+    assertAdditiveMigration(sql);
+    expect(sql).toMatch(/gathering_member_due_payments/);
+    expect(sql).toMatch(/manualPayerName/);
+  });
+});
+
 describe('HA-04 찬조·이월 추가형 마이그레이션', () => {
   const folder = readdirSync(MIGRATION_ROOT).find((name) => name.includes('gathering_sponsorship_carry_over'));
   if (!folder) {

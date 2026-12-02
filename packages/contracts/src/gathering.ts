@@ -320,11 +320,14 @@ export const gatheringDueSchema = z.object({
   membershipId: z.string().min(1).optional(),
   userId: z.string().min(1).optional(),
   displayName: z.string().trim().min(1).max(40).optional(),
+  manualPayerName: z.string().trim().min(1).max(40).optional(),
   year: z.number().int().min(2000).max(2100),
-  amountWon: z.number().int(),
+  amountWon: z.number().int().optional(),
   paidAmountWon: z.number().int(),
   paidAt: z.string().datetime({ offset: true }).nullable().optional(),
   status: z.enum(['UNPAID', 'PARTIAL', 'PAID', 'WAIVED']).optional(),
+  increment: z.boolean().optional(),
+  idempotencyKey: z.string().trim().min(8).max(64).optional(),
 });
 
 export const gatheringReceiptItemSchema = z.object({
@@ -644,6 +647,7 @@ export type GatheringDueView = {
   id: string;
   userId: string | null;
   membershipId: string | null;
+  manualPayerName?: string | null;
   displayName: string;
   amountWon: number;
   paidAmountWon: number;

@@ -56,8 +56,8 @@ describe('HA-10 모바일 회계 UI', () => {
   it('회원 찬조 이력과 미납 표기', () => {
     expect(membersTabSource).toContain('찬조·협찬 이력');
     expect(memberSponsorRoute).toContain('memberSponsorships');
-    expect(mainSource).toContain('미납 합계');
-    expect(mainSource).toContain('미납 ${formatWon(outstanding)}');
+    expect(mainSource).toContain('미납 회원');
+    expect(mainSource).toContain('partitionDues');
   });
 
   it('영수증 연결 후보는 행사 거래를 제외하지 않고, 연결 후 장부를 무효화한다', () => {

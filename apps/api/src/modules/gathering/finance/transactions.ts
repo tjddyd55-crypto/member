@@ -13,7 +13,8 @@ import { writeGatheringAudit } from '../audit.js';
 import { GatheringAuditAction } from '../constants.js';
 import { assertGatheringWritable } from '../entitlement.js';
 import { lockGroup } from '../locks.js';
-import { lockGroupOpenYear, lockOpenYearById, lockOpenYearForInstant } from './years.js';
+import { recalcDueFromPayments } from './due-ledger-recalc.js';
+import { findYearContaining, lockGroupOpenYear, lockOpenYearById, lockOpenYearForInstant } from './years.js';
 
 export type TransactionInput = {
   direction: GatheringEntryDirection;
@@ -105,7 +106,17 @@ export async function updateTransaction(
     await lockGroup(tx, groupId);
     await assertGatheringWritable(tx, groupId);
     const current = await requireMutable(tx, groupId, transactionId);
+    const duePayment = await tx.gatheringMemberDuePayment.findUnique({
+      where: { transactionId: current.id },
+    });
     if (input.kind !== undefined && input.kind !== current.kind) {
+      if (duePayment) {
+        throw new AppError(
+          409,
+          'DUE_LINKED_TRANSACTION',
+          '회비 거래는 회원 회비 탭에서 관리하세요.',
+        );
+      }
       throw new AppError(400, 'TRANSACTION_KIND_IMMUTABLE', '거래 종류는 수정할 수 없습니다.');
     }
     const carryOverSourceYear =
@@ -113,6 +124,17 @@ export async function updateTransaction(
         ? input.carryOverSourceYear
         : (current.carryOverSourceYear ?? undefined);
     const parsed = parseTransaction({ ...input, kind: current.kind, carryOverSourceYear });
+    if (duePayment) {
+      if (parsed.direction !== 'INCOME' || current.direction !== 'INCOME' || current.eventId !== null) {
+        throw new AppError(409, 'DUE_LINKED_TRANSACTION', dueLinkedMessage);
+      }
+      if (parsed.paidAt.getTime() !== current.paidAt.getTime()) {
+        const containing = await findYearContaining(tx, groupId, parsed.paidAt);
+        if (!containing || containing.id !== current.financeYearId) {
+          throw new AppError(409, 'DUE_LINKED_TRANSACTION', dueLinkedMessage);
+        }
+      }
+    }
     let year = await lockOpenYearById(tx, groupId, current.financeYearId);
     if (parsed.paidAt.getTime() !== current.paidAt.getTime()) {
       year = await lockOpenYearForInstant(tx, groupId, parsed.paidAt);
@@ -154,6 +176,9 @@ export async function updateTransaction(
       }
       throw error;
     }
+    if (duePayment) {
+      await syncDueOnLinkedUpdate(tx, duePayment, current, parsed);
+    }
     await writeGatheringAudit(tx, {
       groupId,
       actorUserId: access.userId,
@@ -175,6 +200,13 @@ export async function deleteTransaction(userId: string, groupId: string, transac
     const current = await requireMutable(tx, groupId, transactionId);
     assertYearOpen(current.financeYear.status);
     await lockGroupOpenYear(tx, groupId, current.financeYear.year);
+    const duePayment = await tx.gatheringMemberDuePayment.findUnique({
+      where: { transactionId: current.id },
+    });
+    if (duePayment) {
+      await tx.gatheringMemberDuePayment.delete({ where: { id: duePayment.id } });
+      await recalcDueFromPayments(tx, duePayment.dueId);
+    }
     await tx.gatheringFinanceTransaction.delete({ where: { id: current.id } });
     await writeGatheringAudit(tx, {
       groupId,
@@ -344,4 +376,25 @@ async function requireMutable(
   });
   if (!current) throw new AppError(404, 'TRANSACTION_NOT_FOUND', '장부 항목을 찾을 수 없습니다.');
   return current;
+}
+
+const dueLinkedMessage = '회비 거래는 회원 회비 탭에서 관리하세요.';
+
+async function syncDueOnLinkedUpdate(
+  tx: Prisma.TransactionClient,
+  duePayment: { id: string; dueId: string; paidAmountWon: number },
+  current: { amountWon: number; paidAt: Date },
+  parsed: ReturnType<typeof parseTransaction>,
+) {
+  const amountChanged = parsed.amountWon !== current.amountWon;
+  const paidAtChanged = parsed.paidAt.getTime() !== current.paidAt.getTime();
+  if (!amountChanged && !paidAtChanged) return;
+  await tx.gatheringMemberDuePayment.update({
+    where: { id: duePayment.id },
+    data: {
+      paidAmountWon: parsed.amountWon,
+      ...(paidAtChanged ? { paidAt: parsed.paidAt } : {}),
+    },
+  });
+  await recalcDueFromPayments(tx, duePayment.dueId);
 }

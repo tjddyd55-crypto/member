@@ -529,6 +529,31 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 리뷰 지적: 안정 초대 링크가 생성 시점의 requiresApproval을 고정 → 모임이 나중에 승인 필요로 바꿔도 기존 링크로 즉시 가입 가능. 수정: 안정 링크는 미리보기·수락 시 모임의 현재 `inviteRequiresApproval`을 따름(레거시 초대는 스냅샷 유지).
 - 테스트 추가: '링크 복사 후 모임 승인 설정을 켜면 같은 안정 링크도 현재 설정(승인 대기)을 따른다'. one-tap 13/13, 전체 api 607 + domain 279 PASS, typecheck/lint PASS.
 
+## STEP07b 회비 (2026-12-02)
+
+| 테스트명 | 방법 | 결과 |
+|---|---|---|
+| 회원 선택 납부 → 거래 1건·잔액 1회 | `gathering-dues-simple.test.ts` | PASS |
+| 수동 이름·멱등·마감 409·403·타 모임 차단 | 동일 | PASS |
+| 구형 청구 API 회귀(거래 미생성·합계 유지) | 동일 | PASS |
+| 동시 멱등 요청(Promise.all)·거래·결제 1건 | 동일 | PASS |
+| 회비 연동 거래 삭제 후 합계·미납 일관 | 동일 | PASS |
+| 연동 거래 금액 동기화·연도·방향 409 | 동일 | PASS |
+| 구형 upsert 연동 Due 보호 `DUE_LEDGER_PROTECTED` | 동일 | PASS |
+| 신형 회비+인계 마감 closingBalance 1회 집계 | 동일 | PASS |
+| 이중 집계 방지 `legacyDuesPaidWon` | `dues-balance.test.ts` | PASS |
+| 회원 회비 탭 UI·멱등 키·in-flight 가드 | `gathering-dues-tab-view.test.ts` | PASS |
+| 추가형 마이그레이션 | `gathering-migration-additive.test.ts` | PASS |
+| 전체 회귀 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS (77 files / **664** tests) |
+| 타입·린트 | `npm run typecheck`, `npm run lint` | PASS |
+
+### STEP07b orchestrator 회계 리뷰 보강 (2026-12-02 KST)
+- 멱등 경합: `recordLedgerDuePayment`에서 lock 후 트랜잭션 내 idempotencyKey 선조회, catch 재조회 제거.
+- 회비 연동 거래 수정·삭제: 결제·Due 동기화, `DUE_LINKED_TRANSACTION`·`DUE_LEDGER_PROTECTED`.
+- 모바일: 회원 선택·수동 모드 전환 시 멱등 키 갱신, 저장 in-flight 가드 유지.
+
+회계연도: 서버 현행 달력 연(1/1~12/31 KST) 유지. 12/24~12/23 경계는 D-OPEN-8 결정 대기(클라이언트 재정의 없음).
+
 ### STEP03 PR108 Bugbot 1회 반영 (2026-12-02 KST)
 - Bugbot(abf5444, Medium) "Ignored restore can stick booting": 부팅 중 로그인/가입이 epoch를 올려 초기 복구가 ignored되고 그 로그인이 실패하면 booting 고착. 수정: login/register 실패 시 epoch가 그대로면 booting→ready(로그인 화면 노출), 예외는 그대로 전달.
 - 테스트 추가 1건(session-recovery 30/30). 전체 api 637 + domain 279 PASS, typecheck/lint PASS. Bugbot 재실행 안 함(1회 정책). 실기기 S25/iOS NOT_RUN.
@@ -537,3 +562,16 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - High "Past event ledger uses current year": 일정 재무 탭이 현재 회계연도 장부만 열어 지난해 행사 거래·찬조가 사라짐 → 행사 시작일이 속한 서버 회계연도(`financeYearOfInstant`, 끝 포함) 장부를 열도록 수정. 추가 버튼은 기존 규칙(열린 회계연도가 있으면 추가, 연도는 결제일 기준 서버 귀속) 유지.
 - Medium "Event ledger add does not lock": 단독 행사 장부(`finance/events/:eventId`)에서도 `eventContext=1`로 행사 고정.
 - 테스트 2건 추가. api 648 / domain 279 PASS, typecheck·lint PASS. Bugbot 재실행 안 함.
+
+### STEP07b 오케스트레이터 회계 리뷰 보강 (2026-12-02 KST)
+- 연동 거래 삭제·금액 수정 시 Due 재계산이 장부 연동 결제 합만 남겨 **구형(절대값) 납부액을 지우던 문제** 수정: 변경 전 구형 부분(paid − 연동 결제 합)을 보존해 재계산.
+- 테스트 '구형 납부가 있는 회원의 회비 연동 거래를 삭제·수정해도 구형 납부액은 보존된다' 추가, 테스트 날짜를 고정 2026 → 그룹 회계연도 기준으로 변경(연도 경과 시 깨짐 방지).
+- 마이그레이션 이름을 기존 최신(20261204090000) 뒤로 정렬되게 `20261205090000_gathering_due_ledger_payments`로 변경(추가형, 미적용 상태에서만 변경).
+- api 667 / domain 279 PASS, typecheck·lint PASS. 실기기 NOT_RUN.
+
+### STEP07b PR #120 리뷰 2차 보강 (2026-12-02 KST)
+- **A 연동분 정정**: `GatheringMemberDue`에 `legacyAmountWon`·`legacyPaidAmountWon`·`legacyPaidAt` 스냅샷(추가형 nullable). 첫 장부 연동 시 캡처 후 `due-ledger-recalc`로 `paidAmountWon`·`paidAt`·`amountWon`·`status` 일괄 재계산(등록·수정·삭제 동일 경로). `legacyDuesPaidWon`은 스냅샷 우선·없으면 기존 차감식.
+- **B membershipId null**: `findOrCreateDueForPayment`에서 userId Due 발견 시 `membershipId` 보강. `partitionDues`는 `paidAmountWon>0`만 납부로 보고 `membershipId`/`userId` fallback 매칭.
+- **C 멱등 키**: 회비 폼에서 회원·수동·`manualName`·금액·납부일 변경 시 `idempotencyKey` 갱신.
+- 추가 테스트: 연동 감액 가짜 미납 없음, 연동-only 삭제 후 0/null, 구형 부분납+연동 paidAt·PARTIAL 복원, 스냅샷 이중집계, 회비 탭 partition·멱등 의존성.
+- `npm test` **77 files / 674 tests** PASS, `typecheck`·`lint` PASS.

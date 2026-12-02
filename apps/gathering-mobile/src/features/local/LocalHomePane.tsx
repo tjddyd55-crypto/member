@@ -16,6 +16,7 @@ import { useAppAlert } from '../../design/dialog';
 import { Body, Button, ErrorState, LoadingState, Notice, Title } from '../../design/ui';
 import { theme } from '../../theme';
 import { LOCAL_HOME_TILES } from './local-tiles';
+import { isLocalAdminRole } from './admin-member-form';
 import {
   localDisplayName,
   localJoinRequestLabel,
@@ -59,6 +60,7 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
   const gutter = theme.layout.horizontalGutter;
   const tileGap = theme.space[8];
   const tileWidth = Math.floor((width - gutter * 2 - tileGap) / 2);
+  const showAdmin = isLocalAdminRole(payload.membership?.role);
 
   const onTile = (tileId: (typeof LOCAL_HOME_TILES)[number]['id']) => {
     if (tileId === 'my-info') {
@@ -91,6 +93,24 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
           <Text style={styles.bannerTitle}>{name} 회원수첩</Text>
           <Text style={styles.bannerCaption}>회원명부 · 역대회장 · 연도별 임원</Text>
         </Pressable>
+        {showAdmin ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="회원 관리"
+            onPress={() => router.push('/(app)/local/admin')}
+            style={styles.adminTile}
+          >
+            <View style={styles.tileTitleRow}>
+              <View style={[styles.tileAccent, styles.adminAccent]} accessibilityElementsHidden importantForAccessibility="no" />
+              <Text style={styles.adminTileTitle} numberOfLines={2}>
+                회원 관리
+              </Text>
+            </View>
+            <Text style={styles.adminTileSubtitle} numberOfLines={2}>
+              직접 등록 · CSV·엑셀 일괄 등록
+            </Text>
+          </Pressable>
+        ) : null}
         <View style={styles.tileGrid}>
           {LOCAL_HOME_TILES.map((tile) => (
             <Pressable
@@ -354,6 +374,17 @@ const styles = StyleSheet.create({
   },
   bannerTitle: { color: figma.navy, fontSize: 16, fontWeight: '700' },
   bannerCaption: { color: figma.subtle, fontSize: 13 },
+  adminTile: {
+    backgroundColor: figma.paper,
+    borderRadius: theme.radius[12],
+    padding: theme.space[12],
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: figma.navy,
+    gap: theme.space[4],
+  },
+  adminTileTitle: { color: figma.navy, fontSize: 16, fontWeight: '700', flexShrink: 1 },
+  adminTileSubtitle: { color: figma.subtle, fontSize: 13, flexShrink: 1 },
+  adminAccent: { backgroundColor: figma.navy },
   tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[8] },
   tile: {
     backgroundColor: figma.paper,

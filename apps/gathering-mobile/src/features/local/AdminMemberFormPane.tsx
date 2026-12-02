@@ -143,7 +143,7 @@ export function AdminMemberFormPane({ localId, mode, memberProfileId, onDirtyCha
     try {
       if (mode === 'create') {
         const body = buildAdminMemberCreateBody(form);
-        const result = await api.createLocalMemberProfile(localId, body);
+        const result = await api.adminCreateMemberProfile(localId, body);
         setSuccess(`「${result.profile.name}」 회원을 등록했습니다.`);
         const empty = emptyAdminMemberForm();
         setBaseline(empty);
@@ -157,7 +157,7 @@ export function AdminMemberFormPane({ localId, mode, memberProfileId, onDirtyCha
         setFormError('변경된 항목이 없습니다.');
         return;
       }
-      await api.patchLocalMemberProfile(localId, memberProfileId, patchBody);
+      await api.adminPatchMemberProfile(localId, memberProfileId, patchBody);
       setSuccess('회원 정보를 저장했습니다.');
       setBaseline(form);
       onSaved?.(memberProfileId, form.name.trim());

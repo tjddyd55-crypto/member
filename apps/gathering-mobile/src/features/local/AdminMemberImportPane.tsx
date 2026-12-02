@@ -204,7 +204,7 @@ export function AdminMemberImportPane({ localId }: Props) {
       }
       setBusy(true);
       try {
-        const preview = await api.previewLocalMemberImport(localId, { format, fileBase64 });
+        const preview = await api.adminPreviewMemberImport(localId, { format, fileBase64 });
         setPreviewToken(preview.previewToken);
         setIssuedAt(Date.now());
         setExpiresIn(preview.expiresInSeconds);
@@ -247,7 +247,7 @@ export function AdminMemberImportPane({ localId }: Props) {
     setMessage('');
     try {
       const commitRows = buildImportCommitRows(rows, actions);
-      const response = await api.commitLocalMemberImport(localId, {
+      const response = await api.adminCommitMemberImport(localId, {
         previewToken,
         rows: commitRows,
       });

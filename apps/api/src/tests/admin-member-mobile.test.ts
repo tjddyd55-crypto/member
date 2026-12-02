@@ -171,8 +171,8 @@ describe('관리자 회원 등록 모바일 소스', () => {
     const editRoute = readFileSync(new URL('app/(app)/local/admin/member-edit.tsx', mobile), 'utf8');
     expect(editRoute).toContain('memberProfileId');
     const client = readFileSync(new URL('src/api/client.ts', mobile), 'utf8');
-    expect(client).toContain('createLocalMemberProfile');
-    expect(client).toContain('previewLocalMemberImport');
+    expect(client).toContain('adminCreateMemberProfile');
+    expect(client).toContain('adminPreviewMemberImport');
     const home = readFileSync(new URL('src/features/local/LocalHomePane.tsx', mobile), 'utf8');
     expect(home).toContain("router.push('/(app)/local/admin')");
     expect(home).toContain('isLocalAdminRole');

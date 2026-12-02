@@ -137,11 +137,12 @@ export function AdminProfileLinkPane({ localId, membershipId, accountDisplayName
   const [submitting, setSubmitting] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // 검색어를 바꿔도 이미 고른 후보 이름을 확인창에 쓸 수 있도록 이름을 누적 보관한다.
+  const profileNameCache = useRef(new Map<string, string>());
   const selectedProfileName = useMemo(() => {
-    const fromSugg = suggestions.find((s) => s.memberProfileId === selectedId);
-    if (fromSugg) return fromSugg.name;
-    const fromSearch = searchResults.find((s) => s.memberProfileId === selectedId);
-    return fromSearch?.name ?? '';
+    for (const item of suggestions) profileNameCache.current.set(item.memberProfileId, item.name);
+    for (const item of searchResults) profileNameCache.current.set(item.memberProfileId, item.name);
+    return profileNameCache.current.get(selectedId) ?? '';
   }, [searchResults, selectedId, suggestions]);
 
   const load = useCallback(async () => {

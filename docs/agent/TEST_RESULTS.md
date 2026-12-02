@@ -618,3 +618,18 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 
 - 추가 테스트 파일: `apps/api/src/tests/gathering-local-ui.test.ts` (상태 분기·메뉴·문구 14건).
 - Bugbot: NOT_RUN (push/PR 없음, 로컬 커밋만).
+
+### STEP09 P2-03 도로명주소 검색 (2026-12-02 KST, Composer, worktree `feat/local-p2-address-search`, base develop `b221263`)
+
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source /workspace/jci-codex/env.sh && npm run lint` | PASS | api·gathering-mobile 포함 |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | **80 files / 700 tests** (domain 279 + api 421). 신규 `local-address-search.test.ts` 10건 |
+| build | `npm run build` | PASS | shared·contracts·gathering-domain·api |
+| migrate | — | 없음 | 스키마 변경 없음 |
+
+- 추가 API: `GET /api/local/address-search` (gathering 인증, 키워드 2~80자·분당 30회, `JUSO_API_KEY` 없으면 mock provider).
+- 추가 테스트: provider 선택·Juso 매핑·errorCode·502·400·401·429·`AddressSearchField` 소스 검사.
+- `JUSO_API_KEY` 실키 미발급 — 운영·통합 환경 Juso 연동 NOT_RUN.
+- Bugbot: NOT_RUN (push/PR 없음).

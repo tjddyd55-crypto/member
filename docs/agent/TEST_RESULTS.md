@@ -679,6 +679,20 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 모바일: `adminCreateMemberProfile` 등 4 메서드 (`apps/gathering-mobile/src/api/client.ts`).
 - Bugbot: NOT_RUN (push/PR 없음).
 
+### STEP09 P2-09 관리자 UI (2026-12-02 KST, Composer, worktree `jci-wt-adm1` / `feat/local-p2-admin-ui-register`, base `origin/develop`)
+
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source /workspace/jci-codex/env.sh && npm run lint` | PASS | api·gathering-mobile 포함 |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | domain **281** + api **92 files / 776 tests** (신규 `admin-member-mobile.test.ts` **9건**) |
+
+- 모바일: `/(app)/local/admin` 허브(Figma 06) — 직접 등록·일괄 등록(CSV/XLSX), 중복·계정 연결 자리 표시(미연결).
+- `member-new`·`member-edit`·`import` — 검증·dirty 이탈 확인·미리보기 토큰 TTL·중복 행 기본 skip.
+- 로컬 홈(D) `회원 관리` 타일·상세 `관리자 수정`(LOCAL_OWNER/LOCAL_ADMIN).
+- 헬퍼: `admin-member-form.ts`·`admin-member-import.ts`; API `createLocalMemberProfile`·`patchLocalMemberProfile`·`previewLocalMemberImport`·`commitLocalMemberImport`.
+- **NOT_RUN**: 실기기·360/390/430 시각 확인, 관리자 403 E2E, 실제 CSV/XLSX 업로드. Bugbot: NOT_RUN (push/PR 없음).
+
 ### STEP09 P2-08 로컬 회원 검색 API (2026-12-02 KST, Composer, worktree `feat/local-p2-member-search`, base `origin/develop`)
 
 | 항목 | 명령 | 결과 | 수치/비고 |

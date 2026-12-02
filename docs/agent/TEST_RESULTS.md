@@ -631,3 +631,15 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - `family` 공개범위 기본값: 코드 `DEFAULT_PRIVACY_VISIBILITY.family = PRIVATE` (D-OPEN-6b 문서 미갱신, 결정 필요 시 DECISIONS 반영 대기).
 - Bugbot: NOT_RUN (push/PR 없음).
 - 실기기·스토어: NOT_RUN.
+
+### STEP09 P2-02 로컬 증명사진 (2026-12-02 KST, Composer, worktree `jci-wt-p2photo`)
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source env.sh && npm run lint` | PASS | api·mobile·gathering-mobile |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | domain **281** + api **82 files / 697 tests** (`local-member-photo.test.ts` 3, `member-photo-policy.test.ts` 2) |
+| build | `npm run build` | PASS | shared/contracts/gathering-domain/api |
+| migrate | `npx prisma migrate status` | PASS | 스키마 변경 없음, 기존 마이그레이션 유지 |
+
+- R2: 테스트는 `MemoryObjectStorage`만 사용, 실 R2 호출 없음.
+- Bugbot·실기기·스토어: NOT_RUN (push/PR 없음).

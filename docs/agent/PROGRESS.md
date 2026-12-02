@@ -101,6 +101,6 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-02 15:30 | STEP07 PR #119 병합 `1205b8f`(공통 입력 폼·entry-events API. Bugbot 1회 High 1·Medium 1 → `4740845` 수정. 로컬 api 648, CI 46823878691). 실기기 NOT_RUN | PR #119 |
 | 2026-12-02 15:45 | STEP07b PR #120 생성(회비 단순화, 추가형 마이그레이션, 리뷰 보강 `7b408d5`·`594ad53`, 로컬 api 667) — CI PASS, Bugbot 1회 완료(High1·Medium3), Codex P2 3 → 2차 보강 | PR #120 |
 | 2026-12-02 16:00 | 작업자 교대(새 executor). PR #108 리뷰 7313839819 필수 7항목 develop 코드 대조: epoch 전달·refresh 전후·재실행 전 검증, 늦은 로그아웃 epoch 가드, 로컬 우선 로그아웃+revoke 제한시간, 일시 오류 토큰 유지, 만료·차단만 삭제 → 반영·테스트 존재. 실기기 검증 NOT_RUN. 후속 PR 불필요. STEP08 P1-09 착수 | 이 문서 PR |
-| 2026-12-02 16:20 | STEP07b PR #120 병합 `180c74b`(2차 보강 `47eba7e`: 구형 스냅샷 컬럼 `legacyAmountWon/legacyPaidAmountWon/legacyPaidAt`(추가형 `20261205100000`)·통합 재계산·membershipId 보강·멱등 키 회전, `b4728c8`: 0원 행 납부 목록 제외. api 674·domain 279, CI 46828347702). PR #121 문서 병합 `82e3446`. Dev 배포 82e3446 SUCCESS | PR #120·#121 |
-| 2026-12-02 16:45 | STEP08 P1-09 PR #122 병합 `777ca22`(내 로컬 드로어 진입·A/B/C/D, Codex P2 새로고침 표시 `c195549` 반영, api 688, CI 46830674830). 웹 스크린샷 NOT_RUN(Metro가 worktree 심볼릭 node_modules 미해석) | PR #122 |
-| 2026-12-02 17:00 | STEP08 P1-10 PR #123(PHASE 1 HTTP 통합 테스트·모임 응답 키 회귀, 앱 버그 없음) | PR #123 |
+| 2026-12-02 16:00 | STEP07b PR #120 병합 `180c74b`(2차 보강 `47eba7e`: 구형 스냅샷 컬럼 `legacyAmountWon/legacyPaidAmountWon/legacyPaidAt`(추가형 `20261205100000`)·통합 재계산·membershipId 보강·멱등 키 회전, `b4728c8`: 0원 행 납부 목록 제외. api 674·domain 279, CI 46828347702). PR #121 문서 병합 `82e3446`. Dev 배포 82e3446 SUCCESS | PR #120·#121 |
+| 2026-12-02 16:15 | STEP08 P1-09 PR #122 병합 `777ca22`(내 로컬 드로어 진입·A/B/C/D, Codex P2 새로고침 표시 `c195549` 반영, api 688, CI 46830674830). 웹 스크린샷 NOT_RUN(Metro가 worktree 심볼릭 node_modules 미해석) | PR #122 |
+| 2026-12-02 16:30 | STEP08 P1-10 PR #123(PHASE 1 HTTP 통합 테스트·모임 응답 키 회귀, 앱 버그 없음) | PR #123 |

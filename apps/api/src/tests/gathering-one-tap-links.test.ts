@@ -382,7 +382,7 @@ describe('STEP06 #112 모바일 UI', () => {
     readFileSync(new URL(`../../../gathering-mobile/${path}`, import.meta.url), 'utf8');
 
   it('관리 화면에서 발급·목록·URL 표시를 제거하고 초대 링크 복사와 토스트만 남긴다', () => {
-    const manage = source('app/(app)/groups/[groupId]/manage.tsx');
+    const manage = source('src/features/group/settings/MembersSection.tsx');
     expect(manage).toContain('초대 링크 복사');
     expect(manage).toContain("toast('복사되었습니다')");
     expect(manage).toContain('inviteBusy');

@@ -127,7 +127,7 @@ export function HomePane({ group }: { group: GatheringGroupDetail }) {
           <Text style={styles.sectionTitle}>올해 집행부</Text>
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.push(`/(app)/groups/${group.id}/officers`)}
+            onPress={() => router.push(`/(app)/groups/${group.id}/settings?section=officers`)}
           >
             <Text style={styles.link}>전체 보기</Text>
           </Pressable>

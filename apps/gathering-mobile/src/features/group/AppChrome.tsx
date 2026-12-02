@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   BackHandler,
   Modal,
@@ -16,6 +16,7 @@ import { store } from 'expo-router/build/global-state/router-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { GatheringGroupDetail, GatheringGroupSummary } from '@member/contracts';
 import { api } from '../../api/client';
+import { dataVersion, subscribeInvalidation } from '../../state/invalidation';
 import { loadDrawerGroup } from './load-drawer-group';
 import { theme } from '../../theme';
 import {
@@ -54,6 +55,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
     groupName: visibleGroupName(namedGroup, groupId),
     routeTitle: routeHeaderTitle(pathname),
   });
+  const groupVersion = useSyncExternalStore(subscribeInvalidation, () =>
+    groupId ? dataVersion(groupId, 'group') : 0,
+  );
 
   useEffect(() => {
     if (!groupId) {
@@ -73,7 +77,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [groupId]);
+  }, [groupId, groupVersion]);
 
   useEffect(() => {
     setMenuGroup(null);

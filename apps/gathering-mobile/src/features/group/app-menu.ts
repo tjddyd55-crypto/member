@@ -148,16 +148,23 @@ export type DrawerItem = {
 export type DrawerGroup = { id: string; name: string; permissions: readonly string[] };
 export type HandoverActions = { nominate: boolean; accept: boolean; confirm: boolean; finalize: boolean; cancel: boolean };
 
-/** Uses the same grants as settings/manage and the entry checks in officers. */
+/** 모임 설정 허브: 기본·집행부·회원·초대 중 접근 가능한 항목만 한 메뉴로 묶는다. */
 export function groupMenuItems(group: DrawerGroup | null, actions?: HandoverActions | null): DrawerItem[] {
   if (!group) return [];
   const has = (permission: string) => group.permissions.includes(permission);
   const base = `/(app)/groups/${group.id}`;
   const items: DrawerItem[] = [{ id: 'documents', label: '자료실', href: `${base}/documents`, icon: 'folder-outline' }];
-  if (has('GROUP_SETTINGS')) items.push({ id: 'settings', label: '모임 설정', href: `${base}/settings`, icon: 'settings-outline' });
-  if (['GROUP_SETTINGS', 'INVITE_MANAGE', 'MEMBER_MANAGE'].some(has)) items.push({ id: 'manage', label: '관리', href: `${base}/manage`, icon: 'shield-checkmark-outline' });
-  if (has('MEMBER_READ')) items.push({ id: 'officers', label: '집행부', href: `${base}/officers`, icon: 'people-outline' });
-  if (has('HANDOVER') || (actions && Object.values(actions).some(Boolean))) items.push({ id: 'handover', label: '차기 협의회장 인계', href: `${base}/handover`, icon: 'swap-horizontal-outline' });
+  if (
+    has('GROUP_SETTINGS') ||
+    has('INVITE_MANAGE') ||
+    has('MEMBER_MANAGE') ||
+    has('MEMBER_READ')
+  ) {
+    items.push({ id: 'settings', label: '모임 설정', href: `${base}/settings`, icon: 'settings-outline' });
+  }
+  if (has('HANDOVER') || (actions && Object.values(actions).some(Boolean))) {
+    items.push({ id: 'handover', label: '차기 협의회장 인계', href: `${base}/handover`, icon: 'swap-horizontal-outline' });
+  }
   return items;
 }
 

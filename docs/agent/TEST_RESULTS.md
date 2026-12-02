@@ -692,3 +692,8 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 로컬 홈 승인(D) 회원수첩 타일·배너 → 목록. `app-menu` 하드웨어 뒤로: 목록→로컬 홈, 상세→목록.
 - 빈 검색: 클라이언트 `q` 생략 → 서버 전체 명단. (제거: 기본 검색어 `이` hack).
 - 실기기·Figma 360/390/430px 스크린샷 대조: NOT_RUN. Bugbot: NOT_RUN (push/PR 없음).
+## 모임 설정 허브 통합 (feat/group-settings-hub, t150u)
+- lint·typecheck PASS, API 테스트 729 PASS (신규 `gathering-group-name.test.ts`, `gathering-settings-hub.test.ts`; drawer·invalidation 갱신), 모바일 도메인 281 PASS. migrate 없음.
+- 메뉴: 드로어 `모임 설정`·`관리`·`집행부` 3개 → `모임 설정` 1개(탭 기본 설정/집행부/회원·초대, 권한별 노출). `/manage`·`/officers` 는 설정 허브로 Redirect.
+- 이름 변경: 기존 PATCH `/groups/:id`(GROUP_SETTINGS=협의회장만), 감사로그에는 이름 본문 없이 길이만 기록.
+- 실기기(Android/iOS): NOT_RUN. Bugbot: NOT_RUN.

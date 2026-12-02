@@ -1,4 +1,4 @@
-export type DataKind = 'media' | 'finance' | 'schedule' | 'documents';
+export type DataKind = 'media' | 'finance' | 'schedule' | 'documents' | 'group';
 const versions = new Map<string, number>();
 const listeners = new Set<() => void>();
 export const dataVersion = (groupId: string, kind: DataKind) =>
@@ -20,6 +20,11 @@ export function invalidate(groupId: string, kind: DataKind) {
 // Called only after the server accepts a mutation. Upload reservations are not completed media.
 export function invalidateMutation(path: string, method: string) {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return;
+  const exact = path.match(/^\/api\/gathering\/groups\/([^/]+)$/);
+  if (exact) {
+    invalidate(exact[1], 'group');
+    return;
+  }
   const match = path.match(/^\/api\/gathering\/groups\/([^/]+)\/(.+)$/);
   if (!match) return;
   const [, groupId, resource] = match;

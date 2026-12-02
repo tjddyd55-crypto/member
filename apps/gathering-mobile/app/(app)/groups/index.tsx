@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import type { GatheringGroupSummary } from '@member/contracts';
 import { api } from '../../../src/api/client';
 import { APP_NAME, visibleRoleLabels } from '../../../src/copy';
@@ -38,6 +38,12 @@ export default function GroupsScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load(query);
+    }, [load, query]),
+  );
 
   return (
     <Screen>

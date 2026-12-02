@@ -121,8 +121,40 @@ export function formatMemberBookCompanyLine(
   item: Pick<LocalMemberSearchItem, 'primaryCompany'>,
 ): string | null {
   const company = item.primaryCompany;
-  if (!company?.name?.trim()) return null;
-  return company.name.trim();
+  if (!company) return null;
+  const parts: string[] = [];
+  const name = company.name?.trim();
+  if (name) parts.push(name);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+export type MemberBookListRowLines = {
+  name: string;
+  classLine: string | null;
+  companyLine: string | null;
+  metaLine: string | null;
+};
+
+/** Figma 02 목록 행 — API가 내려준 필드만, 빈 값·undefined 문자열 없음 */
+export function buildMemberBookRowLines(item: LocalMemberSearchItem): MemberBookListRowLines {
+  const name = item.name?.trim();
+  const classLine = formatMemberBookClassPosition(item);
+  const companyLine = formatMemberBookCompanyLine(item);
+  const metaLine = formatMemberBookListContactLine(item);
+  return {
+    name: name || '',
+    classLine: classLine || null,
+    companyLine,
+    metaLine,
+  };
+}
+
+export function buildMemberBookListAccessibilityLabel(
+  item: LocalMemberSearchItem,
+  lines: MemberBookListRowLines = buildMemberBookRowLines(item),
+): string {
+  const parts = [lines.name, lines.classLine, lines.companyLine].filter((part) => part?.trim());
+  return parts.length > 0 ? parts.join(' ') : item.name;
 }
 
 export function formatMemberBookListSecondary(item: LocalMemberSearchItem): string | null {

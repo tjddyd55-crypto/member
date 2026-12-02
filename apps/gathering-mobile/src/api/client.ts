@@ -78,6 +78,19 @@ export type LocalMeResponse = {
   membership: LocalMeMembership | null;
 };
 
+export type AddressSearchItem = {
+  postalCode: string;
+  roadAddress: string;
+  jibunAddress: string;
+  buildingName?: string;
+};
+
+export type AddressSearchResponse = {
+  provider: 'juso' | 'mock';
+  total: number;
+  items: AddressSearchItem[];
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -921,5 +934,13 @@ export const api = {
     return request<{ membership: LocalMeMembership }>(`/api/local/${localId}/join-request`, {
       method: 'DELETE',
     });
+  },
+  addressSearch(keyword: string, page = 1, size = 10) {
+    const params = new URLSearchParams({
+      keyword,
+      page: String(page),
+      size: String(size),
+    });
+    return request<AddressSearchResponse>(`/api/local/address-search?${params.toString()}`);
   },
 };

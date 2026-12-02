@@ -631,3 +631,17 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - `family` 공개범위 기본값: 코드 `DEFAULT_PRIVACY_VISIBILITY.family = PRIVATE` (D-OPEN-6b 문서 미갱신, 결정 필요 시 DECISIONS 반영 대기).
 - Bugbot: NOT_RUN (push/PR 없음).
 - 실기기·스토어: NOT_RUN.
+### STEP09 P2-03 도로명주소 검색 (2026-12-02 KST, Composer, worktree `feat/local-p2-address-search`, base develop `b221263`)
+
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source /workspace/jci-codex/env.sh && npm run lint` | PASS | api·gathering-mobile 포함 |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | **80 files / 700 tests** (domain 279 + api 421). 신규 `local-address-search.test.ts` 10건 |
+| build | `npm run build` | PASS | shared·contracts·gathering-domain·api |
+| migrate | — | 없음 | 스키마 변경 없음 |
+
+- 추가 API: `GET /api/local/address-search` (gathering 인증, 키워드 2~80자·분당 30회, `JUSO_API_KEY` 없으면 mock provider).
+- 추가 테스트: provider 선택·Juso 매핑·errorCode·502·400·401·429·`AddressSearchField` 소스 검사.
+- `JUSO_API_KEY` 실키 미발급 — 운영·통합 환경 Juso 연동 NOT_RUN.
+- Bugbot: NOT_RUN (push/PR 없음).

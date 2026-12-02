@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -31,9 +31,7 @@ import {
   MY_INFO_PRIVACY_VISIBILITY_LABEL,
   FAMILY_CONSENT_TEXT,
   MAX_MY_INFO_COMPANIES,
-  addressFormFromRow,
   addressKindLabel,
-  basicFormFromProfile,
   buildAddressPutBody,
   buildCompanyCreateBody,
   buildCompanyPatchBody,
@@ -53,9 +51,11 @@ import {
   familyRelationshipOptions,
   formatProfileHistoryAction,
   formatProfileHistoryFields,
+  editableSectionsFromBundle,
   isAddressFormDirty,
   isBasicFormDirty,
   isPrivacyFormDirty,
+  mergeEditableSectionsAfterBundle,
   myInfoScreenDirty,
   reorderCompanyIds,
   type MyInfoAddressForm,
@@ -64,6 +64,9 @@ import {
   type MyInfoCompanyForm,
   type MyInfoFamilyForm,
   type MyInfoPrivacyForm,
+  type MyInfoEditableSectionsSnapshot,
+  type MyInfoProfileBundle,
+  type MyInfoSectionRefresh,
   validateAddressForm,
   validateBasicForm,
   validateCompanyForm,
@@ -163,38 +166,57 @@ export function MyInfoEditPane({
   const [historyNotice, setHistoryNotice] = useState<SectionNotice>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
 
-  const applyProfileBundle = useCallback((bundle: { profile: LocalMemberProfileDetail; privacySettings: Array<{ fieldKey: string; visibility: string }> }) => {
-    const nextProfile = bundle.profile;
-    setProfile(nextProfile);
-    const basic = basicFormFromProfile(nextProfile);
-    setBasicBaseline(basic);
-    setBasicForm(basic);
-    const byKind = Object.fromEntries(
-      MY_INFO_ADDRESS_KINDS.map((kind) => {
-        const row = nextProfile.addresses.find((address) => address.kind === kind);
-        const form = addressFormFromRow(row);
-        return [kind, form];
-      }),
-    ) as Record<MyInfoAddressKind, MyInfoAddressForm>;
-    setAddressBaselines(byKind);
-    setAddressForms(byKind);
-    const privacy = defaultPrivacyForm(bundle.privacySettings);
-    setPrivacyBaseline(privacy);
-    setPrivacyForm(privacy);
-    setCompanies([...nextProfile.companies].sort((a, b) => a.sortOrder - b.sortOrder));
-    setFamilies([...nextProfile.families]);
-    setFamilyDraft(null);
-    setFamilyBaseline(null);
-    setCompanyDraft(null);
-    setCompanyBaseline(null);
+  const sectionsSnapshotRef = useRef<MyInfoEditableSectionsSnapshot | null>(null);
+
+  const commitEditableSections = useCallback((next: MyInfoEditableSectionsSnapshot) => {
+    sectionsSnapshotRef.current = next;
+    setBasicBaseline(next.basicBaseline);
+    setBasicForm(next.basicForm);
+    setAddressBaselines(next.addressBaselines);
+    setAddressForms(next.addressForms);
+    setPrivacyBaseline(next.privacyBaseline);
+    setPrivacyForm(next.privacyForm);
   }, []);
+
+  const applyProfileBundle = useCallback(
+    (
+      bundle: MyInfoProfileBundle,
+      refresh: MyInfoSectionRefresh,
+      draftCleanup?: { family?: boolean; company?: boolean },
+    ) => {
+      setProfile(bundle.profile);
+      setCompanies([...bundle.profile.companies].sort((a, b) => a.sortOrder - b.sortOrder));
+      setFamilies([...bundle.profile.families]);
+
+      if (refresh.kind === 'full' || !sectionsSnapshotRef.current) {
+        commitEditableSections(editableSectionsFromBundle(bundle));
+        setFamilyDraft(null);
+        setFamilyBaseline(null);
+        setCompanyDraft(null);
+        setCompanyBaseline(null);
+        return;
+      }
+
+      commitEditableSections(mergeEditableSectionsAfterBundle(bundle, sectionsSnapshotRef.current, refresh));
+
+      if (draftCleanup?.family) {
+        setFamilyDraft(null);
+        setFamilyBaseline(null);
+      }
+      if (draftCleanup?.company) {
+        setCompanyDraft(null);
+        setCompanyBaseline(null);
+      }
+    },
+    [commitEditableSections],
+  );
 
   const reload = useCallback(async () => {
     setLoadMessage('');
     setStatus('loading');
     try {
       const bundle = await api.getLocalMyProfile(localId);
-      applyProfileBundle(bundle);
+      applyProfileBundle(bundle, { kind: 'full' });
       setStatus('ready');
     } catch (error) {
       setLoadMessage(offlineMessage(error));
@@ -205,6 +227,20 @@ export function MyInfoEditPane({
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    if (!basicBaseline || !basicForm || !addressBaselines || !addressForms || !privacyBaseline || !privacyForm) {
+      return;
+    }
+    sectionsSnapshotRef.current = {
+      basicBaseline,
+      basicForm,
+      addressBaselines,
+      addressForms,
+      privacyBaseline,
+      privacyForm,
+    };
+  }, [addressBaselines, addressForms, basicBaseline, basicForm, privacyBaseline, privacyForm]);
 
   const addressDirty = useMemo(() => {
     if (!addressBaselines || !addressForms) return false;
@@ -246,7 +282,7 @@ export function MyInfoEditPane({
     try {
       await api.patchLocalMyProfile(localId, patch);
       const bundle = await api.getLocalMyProfile(localId);
-      applyProfileBundle(bundle);
+      applyProfileBundle(bundle, { kind: 'basic' });
       setBasicNotice({ kind: 'success', text: '기본 정보를 저장했습니다.' });
     } catch (error) {
       setBasicNotice({ kind: 'error', text: offlineMessage(error) });
@@ -278,7 +314,7 @@ export function MyInfoEditPane({
     try {
       await api.putLocalMyAddress(localId, kind, body);
       const bundle = await api.getLocalMyProfile(localId);
-      applyProfileBundle(bundle);
+      applyProfileBundle(bundle, { kind: 'address', addressKind: kind });
       setAddressNotice((current) => ({
         ...current,
         [kind]: { kind: 'success', text: `${addressKindLabel(kind)} 주소를 저장했습니다.` },
@@ -302,7 +338,7 @@ export function MyInfoEditPane({
             try {
               await api.deleteLocalMyAddress(localId, kind);
               const bundle = await api.getLocalMyProfile(localId);
-              applyProfileBundle(bundle);
+              applyProfileBundle(bundle, { kind: 'address', addressKind: kind });
               setAddressNotice((current) => ({
                 ...current,
                 [kind]: { kind: 'success', text: '주소를 삭제했습니다.' },
@@ -379,7 +415,7 @@ export function MyInfoEditPane({
         await api.patchLocalMyFamily(localId, familyDraft.id!, patch);
       }
       const bundle = await api.getLocalMyProfile(localId);
-      applyProfileBundle(bundle);
+      applyProfileBundle(bundle, { kind: 'lists' }, { family: true });
       setFamilyNotice({ kind: 'success', text: creating ? '가족 정보를 등록했습니다.' : '가족 정보를 저장했습니다.' });
     } catch (error) {
       setFamilyNotice({ kind: 'error', text: offlineMessage(error) });
@@ -400,7 +436,7 @@ export function MyInfoEditPane({
             try {
               await api.deleteLocalMyFamily(localId, id);
               const bundle = await api.getLocalMyProfile(localId);
-              applyProfileBundle(bundle);
+              applyProfileBundle(bundle, { kind: 'lists' });
               setFamilyNotice({ kind: 'success', text: '가족 정보를 삭제했습니다.' });
             } catch (error) {
               setFamilyNotice({ kind: 'error', text: offlineMessage(error) });
@@ -434,7 +470,7 @@ export function MyInfoEditPane({
         await api.patchLocalMyCompany(localId, companyDraft.id, patch);
       }
       const bundle = await api.getLocalMyProfile(localId);
-      applyProfileBundle(bundle);
+      applyProfileBundle(bundle, { kind: 'lists' }, { company: true });
       setCompanyNotice({
         kind: 'success',
         text: companyDraft.id ? '사업체 정보를 저장했습니다.' : '사업체를 등록했습니다.',
@@ -458,7 +494,7 @@ export function MyInfoEditPane({
             try {
               await api.deleteLocalMyCompany(localId, id);
               const bundle = await api.getLocalMyProfile(localId);
-              applyProfileBundle(bundle);
+              applyProfileBundle(bundle, { kind: 'lists' });
               setCompanyNotice({ kind: 'success', text: '사업체를 삭제했습니다.' });
             } catch (error) {
               setCompanyNotice({ kind: 'error', text: offlineMessage(error) });
@@ -480,7 +516,7 @@ export function MyInfoEditPane({
     try {
       await api.putLocalMyCompanyOrder(localId, nextIds);
       const bundle = await api.getLocalMyProfile(localId);
-      applyProfileBundle(bundle);
+      applyProfileBundle(bundle, { kind: 'lists' });
       setCompanyNotice({ kind: 'success', text: '순서를 변경했습니다.' });
     } catch (error) {
       setCompanyNotice({ kind: 'error', text: offlineMessage(error) });

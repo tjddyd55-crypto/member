@@ -561,6 +561,108 @@ export function myInfoScreenDirty(flags: {
   return flags.basic || flags.addresses || flags.privacy || flags.familyDraft || flags.companyDraft;
 }
 
+export type MyInfoProfileBundle = {
+  profile: LocalMemberProfileDetail;
+  privacySettings: Array<{ fieldKey: string; visibility: string }>;
+};
+
+export type MyInfoEditableSectionsSnapshot = {
+  basicBaseline: MyInfoBasicForm;
+  basicForm: MyInfoBasicForm;
+  addressBaselines: Record<MyInfoAddressKind, MyInfoAddressForm>;
+  addressForms: Record<MyInfoAddressKind, MyInfoAddressForm>;
+  privacyBaseline: MyInfoPrivacyForm;
+  privacyForm: MyInfoPrivacyForm;
+};
+
+export function addressFormsFromProfile(profile: LocalMemberProfileDetail): Record<MyInfoAddressKind, MyInfoAddressForm> {
+  return Object.fromEntries(
+    MY_INFO_ADDRESS_KINDS.map((kind) => {
+      const row = profile.addresses.find((address) => address.kind === kind);
+      return [kind, addressFormFromRow(row)];
+    }),
+  ) as Record<MyInfoAddressKind, MyInfoAddressForm>;
+}
+
+export function editableSectionsFromBundle(bundle: MyInfoProfileBundle): MyInfoEditableSectionsSnapshot {
+  const basic = basicFormFromProfile(bundle.profile);
+  const addresses = addressFormsFromProfile(bundle.profile);
+  const privacy = defaultPrivacyForm(bundle.privacySettings);
+  return {
+    basicBaseline: basic,
+    basicForm: basic,
+    addressBaselines: addresses,
+    addressForms: { ...addresses },
+    privacyBaseline: privacy,
+    privacyForm: privacy,
+  };
+}
+
+export type MyInfoSectionRefresh =
+  | { kind: 'full' }
+  | { kind: 'basic' }
+  | { kind: 'address'; addressKind: MyInfoAddressKind }
+  | { kind: 'lists' };
+
+function syncBasicSection(
+  current: MyInfoEditableSectionsSnapshot,
+  fromServer: MyInfoEditableSectionsSnapshot,
+  force: boolean,
+): Pick<MyInfoEditableSectionsSnapshot, 'basicBaseline' | 'basicForm'> {
+  if (force || !isBasicFormDirty(current.basicBaseline, current.basicForm)) {
+    return { basicBaseline: fromServer.basicBaseline, basicForm: fromServer.basicForm };
+  }
+  return { basicBaseline: current.basicBaseline, basicForm: current.basicForm };
+}
+
+function syncAddressSections(
+  current: MyInfoEditableSectionsSnapshot,
+  fromServer: MyInfoEditableSectionsSnapshot,
+  touchedKind: MyInfoAddressKind | null,
+): Pick<MyInfoEditableSectionsSnapshot, 'addressBaselines' | 'addressForms'> {
+  const addressBaselines = { ...current.addressBaselines };
+  const addressForms = { ...current.addressForms };
+  for (const kind of MY_INFO_ADDRESS_KINDS) {
+    const force = touchedKind === kind;
+    if (force || !isAddressFormDirty(current.addressBaselines[kind], current.addressForms[kind])) {
+      addressBaselines[kind] = fromServer.addressBaselines[kind];
+      addressForms[kind] = fromServer.addressForms[kind];
+    }
+  }
+  return { addressBaselines, addressForms };
+}
+
+function syncPrivacySection(
+  current: MyInfoEditableSectionsSnapshot,
+  fromServer: MyInfoEditableSectionsSnapshot,
+  force: boolean,
+): Pick<MyInfoEditableSectionsSnapshot, 'privacyBaseline' | 'privacyForm'> {
+  if (force || !isPrivacyFormDirty(current.privacyBaseline, current.privacyForm)) {
+    return { privacyBaseline: fromServer.privacyBaseline, privacyForm: fromServer.privacyForm };
+  }
+  return { privacyBaseline: current.privacyBaseline, privacyForm: current.privacyForm };
+}
+
+/** 섹션 저장·목록 갱신 후 서버 bundle을 반영하되, 다른 섹션의 미저장 편집은 유지한다. */
+export function mergeEditableSectionsAfterBundle(
+  bundle: MyInfoProfileBundle,
+  current: MyInfoEditableSectionsSnapshot,
+  refresh: MyInfoSectionRefresh,
+): MyInfoEditableSectionsSnapshot {
+  const fromServer = editableSectionsFromBundle(bundle);
+  if (refresh.kind === 'full') return fromServer;
+
+  const forceBasic = refresh.kind === 'basic';
+  const touchedAddress = refresh.kind === 'address' ? refresh.addressKind : null;
+
+  return {
+    ...current,
+    ...syncBasicSection(current, fromServer, forceBasic),
+    ...syncAddressSections(current, fromServer, touchedAddress),
+    ...syncPrivacySection(current, fromServer, false),
+  };
+}
+
 /** 레이아웃 테스트용: 콘텐츠 폭 = 화면 폭 − 좌우 gutter 2회 */
 export function myInfoContentWidth(screenWidth: number, gutter = 12): number {
   return screenWidth - gutter * 2;

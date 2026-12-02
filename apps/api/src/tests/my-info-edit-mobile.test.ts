@@ -5,6 +5,8 @@ import {
   MAX_MY_INFO_COMPANIES,
   addressFormFromRow,
   basicFormFromProfile,
+  editableSectionsFromBundle,
+  mergeEditableSectionsAfterBundle,
   buildAddressPutBody,
   buildProfilePatchPayload,
   buildPrivacyPatch,
@@ -101,6 +103,61 @@ describe('my-info-edit helpers', () => {
     expect(myInfoContentWidth(width)).toBeGreaterThan(300);
     expect(myInfoContentWidth(width)).toBeLessThanOrEqual(width);
   });
+
+  it('섹션 저장 후 merge는 저장한 섹션만 갱신하고 다른 미저장 편집은 유지한다', () => {
+  const baseProfile = {
+    ...profile,
+    email: 'before@example.com',
+    addresses: [
+      {
+        kind: 'HOME' as const,
+        postalCode: '12345',
+        roadAddress: '가상로 1',
+        jibunAddress: null,
+        detailAddress: '101',
+        sameAsKind: null,
+        legacyText: null,
+      },
+    ],
+  };
+  const bundleBefore = editableSectionsFromBundle({ profile: baseProfile, privacySettings: [] });
+  const basicDirty = { ...bundleBefore.basicForm, email: 'draft@example.com' };
+  const withDirtyBasic = { ...bundleBefore, basicForm: basicDirty };
+
+  const nextProfile = {
+    ...baseProfile,
+    addresses: [
+      {
+        kind: 'HOME' as const,
+        postalCode: '54321',
+        roadAddress: '갱신로 9',
+        jibunAddress: null,
+        detailAddress: '202',
+        sameAsKind: null,
+        legacyText: null,
+      },
+    ],
+  };
+  const merged = mergeEditableSectionsAfterBundle(
+    { profile: nextProfile, privacySettings: [] },
+    withDirtyBasic,
+    { kind: 'address', addressKind: 'HOME' },
+  );
+  expect(merged.basicForm.email).toBe('draft@example.com');
+  expect(merged.addressForms.HOME.roadAddress).toBe('갱신로 9');
+  expect(merged.addressBaselines.HOME.roadAddress).toBe('갱신로 9');
+
+  const afterBasicSave = mergeEditableSectionsAfterBundle(
+    {
+      profile: { ...nextProfile, email: 'saved@example.com' },
+      privacySettings: [],
+    },
+    withDirtyBasic,
+    { kind: 'basic' },
+  );
+  expect(afterBasicSave.basicForm.email).toBe('saved@example.com');
+  expect(afterBasicSave.basicBaseline.email).toBe('saved@example.com');
+  });
 });
 
 describe('내 정보 편집 모바일 소스', () => {
@@ -109,6 +166,7 @@ describe('내 정보 편집 모바일 소스', () => {
   it('편집 화면·헬퍼·동의 문구·API 클라이언트', () => {
     const route = readFileSync(new URL('app/(app)/local/me/edit.tsx', mobile), 'utf8');
     expect(route).toContain('MyInfoEditPane');
+    expect(route).toContain('beforeRemove');
     expect(route).toContain('저장하지 않은');
     const pane = readFileSync(new URL('src/features/local/MyInfoEditPane.tsx', mobile), 'utf8');
     expect(pane).toContain('MemberPhotoEditor');

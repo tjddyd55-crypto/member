@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { ApiError, api } from '../../../../src/api/client';
 import { ErrorState, LoadingState, Screen } from '../../../../src/design/ui';
 import { MEMBER_BOOK_COLORS } from '../../../../src/features/local/member-book';
 import { MyInfoEditPane } from '../../../../src/features/local/MyInfoEditPane';
 import { resolveLocalScreenView } from '../../../../src/features/local/state';
 
+const UNSAVED_TITLE = '변경 사항이 있습니다';
+const UNSAVED_MESSAGE = '저장하지 않은 내용이 있습니다. 나가시겠습니까?';
+
 export default function LocalMyInfoEditScreen() {
+  const navigation = useNavigation();
   const [localId, setLocalId] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const dirtyRef = useRef(false);
+  const leaveConfirmedRef = useRef(false);
 
   const resolveLocal = useCallback(async () => {
     setStatus('loading');
@@ -44,17 +49,44 @@ export default function LocalMyInfoEditScreen() {
     void resolveLocal();
   }, [resolveLocal]);
 
-  const goBack = () => {
-    const leave = () => (router.canGoBack() ? router.back() : router.replace('/(app)/local'));
-    if (!dirtyRef.current) {
-      leave();
+  const leaveScreen = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(app)/local');
+  }, []);
+
+  const confirmLeave = useCallback(
+    (onLeave: () => void) => {
+      Alert.alert(UNSAVED_TITLE, UNSAVED_MESSAGE, [
+        { text: '머무르기', style: 'cancel' },
+        {
+          text: '나가기',
+          style: 'destructive',
+          onPress: () => {
+            leaveConfirmedRef.current = true;
+            onLeave();
+          },
+        },
+      ]);
+    },
+    [],
+  );
+
+  const goBack = useCallback(() => {
+    if (!dirtyRef.current || leaveConfirmedRef.current) {
+      leaveScreen();
       return;
     }
-    Alert.alert('변경 사항이 있습니다', '저장하지 않은 내용이 있습니다. 나가시겠습니까?', [
-      { text: '머무르기', style: 'cancel' },
-      { text: '나가기', style: 'destructive', onPress: leave },
-    ]);
-  };
+    leaveScreen();
+  }, [leaveScreen]);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (event) => {
+      if (!dirtyRef.current || leaveConfirmedRef.current) return;
+      event.preventDefault();
+      confirmLeave(() => navigation.dispatch(event.data.action));
+    });
+    return unsubscribe;
+  }, [confirmLeave, navigation]);
 
   const header = (
     <View style={styles.header}>

@@ -12,6 +12,12 @@ const NAVY = '#17315b';
 const MENU = [
   { id: 'new', title: '회원 직접 등록', subtitle: '한 명씩 정보 입력', href: '/(app)/local/admin/member-new' as const },
   { id: 'import', title: '일괄 등록(CSV·엑셀)', subtitle: '미리보기 후 선택 등록', href: '/(app)/local/admin/import' as const },
+  {
+    id: 'duplicates',
+    title: '중복 회원·계정 연결',
+    subtitle: '중복 후보 확인·미연결 계정 연결',
+    href: '/(app)/local/admin/duplicates' as const,
+  },
 ] as const;
 
 export default function LocalAdminHubScreen() {
@@ -110,17 +116,6 @@ export default function LocalAdminHubScreen() {
             <Text style={styles.chevron}>›</Text>
           </Pressable>
         ))}
-        <View style={[styles.menuRow, styles.menuFuture]} accessibilityRole="text">
-          <View style={[styles.menuAccent, styles.menuAccentMuted]} />
-          <View style={styles.menuText}>
-            <Text style={styles.menuTitleMuted} numberOfLines={2}>
-              중복 회원·계정 연결
-            </Text>
-            <Text style={styles.menuSubtitle} numberOfLines={2}>
-              추후 업데이트에서 제공됩니다.
-            </Text>
-          </View>
-        </View>
       </ScrollView>
     </Screen>
   );
@@ -153,12 +148,9 @@ const styles = StyleSheet.create({
     gap: 10,
     minHeight: 64,
   },
-  menuFuture: { opacity: 0.85 },
   menuAccent: { width: 3, height: 36, borderRadius: 2, backgroundColor: MEMBER_BOOK_COLORS.gold },
-  menuAccentMuted: { backgroundColor: MEMBER_BOOK_COLORS.line },
   menuText: { flex: 1, minWidth: 0, gap: 4 },
   menuTitle: { color: MEMBER_BOOK_COLORS.ink, fontSize: 16, fontWeight: '700' },
-  menuTitleMuted: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 16, fontWeight: '700' },
   menuSubtitle: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 13, flexShrink: 1 },
   chevron: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 22, fontWeight: '300' },
 });

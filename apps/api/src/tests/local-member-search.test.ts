@@ -61,6 +61,13 @@ async function createSearchProfile(input: {
   profileImageFileId?: string;
   localTarget?: string;
   privacyCompanyPrivate?: boolean;
+  secondaryCompany?: {
+    companyName: string;
+    industry?: string;
+    services?: string;
+    businessField?: string;
+    position?: string;
+  };
 }) {
   const targetLocal = input.localTarget ?? localId;
   const profile = await prisma.memberProfile.create({
@@ -105,6 +112,23 @@ async function createSearchProfile(input: {
       },
     });
     companyIds.push(company.id);
+  }
+
+  if (input.secondaryCompany) {
+    const secondary = await prisma.memberCompany.create({
+      data: {
+        localId: targetLocal,
+        memberProfileId: profile.id,
+        companyName: input.secondaryCompany.companyName,
+        industry: input.secondaryCompany.industry,
+        services: input.secondaryCompany.services,
+        businessField: input.secondaryCompany.businessField,
+        position: input.secondaryCompany.position,
+        isPrimary: false,
+        sortOrder: 1,
+      },
+    });
+    companyIds.push(secondary.id);
   }
 
   if (input.privacyCompanyPrivate) {
@@ -425,5 +449,124 @@ describe('로컬 회원 검색 API', () => {
     });
     expect(afterBad.statusCode).toBe(200);
     expect(afterBad.json().items).toHaveLength(1);
+  });
+
+  it('이름 대소문자만 다른 회원도 limit=1 페이지 경계에서 중복·누락 없이 반환한다', async () => {
+    const tag = randomUUID().slice(0, 8);
+    const lower = await createSearchProfile({
+      name: `a회원-${tag}`,
+      memberClass: 'YB',
+    });
+    const upper = await createSearchProfile({
+      name: `A회원-${tag}`,
+      memberClass: 'YB',
+    });
+
+    const collected: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 4; page += 1) {
+      const params: Record<string, string> = {
+        q: tag,
+        field: 'name',
+        limit: '1',
+      };
+      if (cursor) params.cursor = cursor;
+      const response = await app.inject({
+        method: 'GET',
+        url: searchUrl(params),
+        headers: viewer.headers,
+      });
+      expect(response.statusCode).toBe(200);
+      const body = response.json() as { items: Array<{ id: string }>; nextCursor: string | null };
+      if (body.items.length === 0) break;
+      collected.push(...body.items.map((i) => i.id));
+      cursor = body.nextCursor ?? undefined;
+      if (!cursor) break;
+    }
+
+    expect(collected).toHaveLength(2);
+    expect(new Set(collected).size).toBe(2);
+    expect(collected).toEqual(
+      expect.arrayContaining([lower.profile.id, upper.profile.id]),
+    );
+  });
+
+  it('보이는 부회사명·업종으로도 검색되며 응답 primaryCompany는 주회사만 노출한다', async () => {
+    const tag = randomUUID().slice(0, 8);
+    const multi = await createSearchProfile({
+      name: `다중회사-${tag}`,
+      memberClass: 'YB',
+      company: {
+        companyName: `주회사-${tag}`,
+        industry: `주업종-${tag}`,
+      },
+      secondaryCompany: {
+        companyName: `부회사검색-${tag}`,
+        industry: `부업종검색-${tag}`,
+        services: `부서비스-${tag}`,
+        businessField: `부분야-${tag}`,
+      },
+    });
+
+    const bySecondaryName = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: `부회사검색-${tag}`, field: 'company' }),
+      headers: viewer.headers,
+    });
+    expect(bySecondaryName.statusCode).toBe(200);
+    expect(bySecondaryName.json().items).toHaveLength(1);
+    expect(bySecondaryName.json().items[0].id).toBe(multi.profile.id);
+    expect(bySecondaryName.json().items[0].primaryCompany?.name).toBe(`주회사-${tag}`);
+
+    const bySecondaryIndustry = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: `부업종검색-${tag}`, field: 'industry' }),
+      headers: viewer.headers,
+    });
+    expect(bySecondaryIndustry.json().items).toHaveLength(1);
+    expect(bySecondaryIndustry.json().items[0].id).toBe(multi.profile.id);
+
+    const bySecondaryService = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: `부서비스-${tag}`, field: 'service' }),
+      headers: viewer.headers,
+    });
+    expect(bySecondaryService.json().items).toHaveLength(1);
+
+    const bySecondaryArea = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: `부분야-${tag}`, field: 'area' }),
+      headers: viewer.headers,
+    });
+    expect(bySecondaryArea.json().items).toHaveLength(1);
+  });
+
+  it('회사명 비공개 시 부회사 포함 회사 필드로는 매칭되지 않는다', async () => {
+    const tag = randomUUID().slice(0, 8);
+    await createSearchProfile({
+      name: `비공개다중-${tag}`,
+      memberClass: 'YB',
+      privacyCompanyPrivate: true,
+      company: { companyName: `숨은주-${tag}`, industry: `숨은주업종-${tag}` },
+      secondaryCompany: {
+        companyName: `숨은부-${tag}`,
+        industry: `숨은부업종-${tag}`,
+      },
+    });
+
+    for (const [field, q] of [
+      ['company', `숨은부-${tag}`],
+      ['industry', `숨은부업종-${tag}`],
+      ['company', `숨은주-${tag}`],
+      ['industry', `숨은주업종-${tag}`],
+    ] as const) {
+      const response = await app.inject({
+        method: 'GET',
+        url: searchUrl({ q, field }),
+        headers: viewer.headers,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().items).toHaveLength(0);
+    }
   });
 });

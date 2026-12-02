@@ -98,6 +98,24 @@ function containsInsensitive(haystack: string | null | undefined, needle: string
   return haystack.toLowerCase().includes(needle);
 }
 
+/** DB collation과 무관하게 페이지 커서와 동일한 UTF-16 코드 유닛 순서 */
+export function compareMemberSearchByNameThenId(
+  a: { name: string; id: string },
+  b: { name: string; id: string },
+): number {
+  if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+  if (a.id !== b.id) return a.id < b.id ? -1 : 1;
+  return 0;
+}
+
+export function isMemberSearchRowAfterCursor(
+  row: { name: string; id: string },
+  cursor: MemberSearchCursor,
+): boolean {
+  if (row.name !== cursor.name) return row.name > cursor.name;
+  return row.id > cursor.id;
+}
+
 function primaryCompany(companies: SearchRow['companies']) {
   const sorted = [...companies].sort((a, b) => {
     if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
@@ -117,7 +135,6 @@ function profileMatchesField(
   const privacyMap = resolvePrivacyMap(row.privacySettings);
   const canCompany = canViewPrivacyKey('companyName', privacyMap, viewerRole, isSelf);
   const canCompanyPosition = canViewPrivacyKey('companyPosition', privacyMap, viewerRole, isSelf);
-  const primary = primaryCompany(row.companies);
 
   const nameMatch =
     containsInsensitive(row.name, qLower)
@@ -127,31 +144,35 @@ function profileMatchesField(
   if (field === 'name') return nameMatch;
   if (field === 'position') return containsInsensitive(row.currentPositionText, qLower);
 
+  const visibleCompanies = canCompany ? row.companies : [];
+
   if (field === 'company') {
-    return canCompany && !!primary && containsInsensitive(primary.companyName, qLower);
+    return visibleCompanies.some((c) => containsInsensitive(c.companyName, qLower));
   }
   if (field === 'industry') {
-    return canCompany && !!primary && containsInsensitive(primary.industry, qLower);
+    return visibleCompanies.some((c) => containsInsensitive(c.industry, qLower));
   }
   if (field === 'service') {
-    return canCompany && !!primary && containsInsensitive(primary.services, qLower);
+    return visibleCompanies.some((c) => containsInsensitive(c.services, qLower));
   }
   if (field === 'area') {
-    const business = canCompany && !!primary && containsInsensitive(primary.businessField, qLower);
+    const business = visibleCompanies.some((c) => containsInsensitive(c.businessField, qLower));
     const help =
       containsInsensitive(row.helpOffer, qLower) || containsInsensitive(row.helpWanted, qLower);
     return business || help;
   }
 
   let match = nameMatch || containsInsensitive(row.currentPositionText, qLower);
-  if (canCompany && primary) {
-    match ||= containsInsensitive(primary.companyName, qLower);
-    match ||= containsInsensitive(primary.industry, qLower);
-    match ||= containsInsensitive(primary.services, qLower);
-    match ||= containsInsensitive(primary.businessField, qLower);
+  for (const company of visibleCompanies) {
+    match ||= containsInsensitive(company.companyName, qLower);
+    match ||= containsInsensitive(company.industry, qLower);
+    match ||= containsInsensitive(company.services, qLower);
+    match ||= containsInsensitive(company.businessField, qLower);
   }
-  if (canCompanyPosition && primary) {
-    match ||= containsInsensitive(primary.position, qLower);
+  if (canCompanyPosition) {
+    for (const company of visibleCompanies) {
+      match ||= containsInsensitive(company.position, qLower);
+    }
   }
   match ||= containsInsensitive(row.helpOffer, qLower);
   match ||= containsInsensitive(row.helpWanted, qLower);
@@ -186,12 +207,6 @@ function toSearchItem(
   };
 }
 
-function afterCursor(row: SearchRow, cursor: MemberSearchCursor): boolean {
-  if (row.name > cursor.name) return true;
-  if (row.name < cursor.name) return false;
-  return row.id > cursor.id;
-}
-
 export async function searchLocalMembers(
   localId: string,
   query: ReturnType<typeof parseMemberSearchQuery>,
@@ -216,7 +231,6 @@ export async function searchLocalMembers(
         ? { membership: { is: { status: 'ACTIVE', memberClass: classFilter } } }
         : {}),
     },
-    orderBy: [{ name: 'asc' }, { id: 'asc' }],
     select: {
       id: true,
       name: true,
@@ -244,12 +258,16 @@ export async function searchLocalMembers(
     },
   });
 
-  const matched = rows.filter((row) => {
-    const isSelf = row.membership?.userId === viewerUserId || viewerProfileId === row.id;
-    return profileMatchesField(row, query.field, qLower, viewerRole, isSelf);
-  });
+  const matched = rows
+    .filter((row) => {
+      const isSelf = row.membership?.userId === viewerUserId || viewerProfileId === row.id;
+      return profileMatchesField(row, query.field, qLower, viewerRole, isSelf);
+    })
+    .sort(compareMemberSearchByNameThenId);
 
-  const paged = decoded ? matched.filter((row) => afterCursor(row, decoded)) : matched;
+  const paged = decoded
+    ? matched.filter((row) => isMemberSearchRowAfterCursor(row, decoded))
+    : matched;
   const slice = paged.slice(0, query.limit);
   const items = slice.map((row) => {
     const isSelf = row.membership?.userId === viewerUserId || viewerProfileId === row.id;

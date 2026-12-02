@@ -692,6 +692,20 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 모바일: `searchLocalMembers` (`apps/gathering-mobile/src/api/client.ts`).
 - Bugbot: NOT_RUN (push/PR 없음).
 
+### STEP09 P2-10 중복 후보 탐지·연결 제안 API (2026-12-02 KST, Composer, worktree `feat/local-p2-duplicate-link`, base `origin/develop` `5f5f288`)
+
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source /workspace/jci-codex/env.sh && npm run lint` | PASS | api·gathering-mobile 포함 |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | api **90 files / 758 tests** (신규 `local-duplicates.test.ts` **5건**) |
+| migrate | — | 없음 | 스키마 변경 없음 |
+
+- 추가 API(읽기 전용, `members.manage`): `GET /api/local/:localId/admin/duplicate-candidates` (`autoMerge: false`, 최대 100그룹), `GET .../members/:membershipId/profile-link-suggestions` (`requiresAdminConfirmation: true`, 최대 10건), `GET .../unlinked-memberships` (커서 페이지, `limit`≤50).
+- 연결 쓰기: 기존 `POST .../profile-link`만 사용(`identityVerified`+`verificationNote` 필수).
+- 로컬 DB: worktree env 기준 `npm test` PASS(시드/픽스처는 테스트 자체 생성).
+- Bugbot: NOT_RUN (push/PR 없음).
+
 ### STEP09 회원수첩 모바일 — P2-12 목록·상세 (2026-12-02 KST, Composer, worktree `feat/local-p2-memberbook-mobile`, base `origin/develop`)
 
 | 항목 | 명령 | 결과 | 수치/비고 |

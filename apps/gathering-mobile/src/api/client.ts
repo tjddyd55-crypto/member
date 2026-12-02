@@ -157,6 +157,26 @@ export type LocalMemberFamily = {
   sortOrder: number;
 };
 
+export type LocalPrivacyVisibility = 'MEMBERS' | 'ADMINS' | 'PRIVATE';
+
+export type LocalPrivacySetting = {
+  fieldKey: string;
+  visibility: LocalPrivacyVisibility;
+};
+
+export type LocalMyProfileResponse = {
+  profile: LocalMemberProfileDetail;
+  privacySettings: LocalPrivacySetting[];
+};
+
+export type LocalProfileHistoryItem = {
+  id: string;
+  action: string;
+  targetType: string;
+  createdAt: string;
+  fields: string[];
+};
+
 export type LocalMemberProfileDetail = {
   id: string;
   localId: string;
@@ -1094,7 +1114,73 @@ export const api = {
     return request<LocalMemberProfileDetail>(`/api/local/${localId}/members/${memberProfileId}`);
   },
   getLocalMyProfile(localId: string) {
-    return request<{ profile: LocalMemberProfileDetail }>(`/api/local/${localId}/me/profile`);
+    return request<LocalMyProfileResponse>(`/api/local/${localId}/me/profile`);
+  },
+  patchLocalMyProfile(localId: string, body: Record<string, unknown>) {
+    return request<{ profile: Record<string, unknown> }>(`/api/local/${localId}/me/profile`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+  putLocalMyAddress(localId: string, kind: string, body: Record<string, unknown>) {
+    return request<Record<string, unknown>>(`/api/local/${localId}/me/addresses/${kind}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+  deleteLocalMyAddress(localId: string, kind: string) {
+    return request<{ deleted: true; kind: string }>(`/api/local/${localId}/me/addresses/${kind}`, {
+      method: 'DELETE',
+    });
+  },
+  createLocalMyFamily(localId: string, body: Record<string, unknown>) {
+    return request<{ family: LocalMemberFamily }>(`/api/local/${localId}/me/families`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  patchLocalMyFamily(localId: string, familyId: string, body: Record<string, unknown>) {
+    return request<{ family: LocalMemberFamily }>(`/api/local/${localId}/me/families/${familyId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+  deleteLocalMyFamily(localId: string, familyId: string) {
+    return request<{ deleted: true; id: string }>(`/api/local/${localId}/me/families/${familyId}`, {
+      method: 'DELETE',
+    });
+  },
+  createLocalMyCompany(localId: string, body: Record<string, unknown>) {
+    return request<{ company: LocalMemberCompany }>(`/api/local/${localId}/me/companies`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  patchLocalMyCompany(localId: string, companyId: string, body: Record<string, unknown>) {
+    return request<{ company: LocalMemberCompany }>(`/api/local/${localId}/me/companies/${companyId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+  deleteLocalMyCompany(localId: string, companyId: string) {
+    return request<{ deleted: true; id: string }>(`/api/local/${localId}/me/companies/${companyId}`, {
+      method: 'DELETE',
+    });
+  },
+  putLocalMyCompanyOrder(localId: string, ids: string[]) {
+    return request<{ ids: string[] }>(`/api/local/${localId}/me/companies/order`, {
+      method: 'PUT',
+      body: JSON.stringify({ ids }),
+    });
+  },
+  getLocalMyProfileHistory(localId: string) {
+    return request<{ items: LocalProfileHistoryItem[] }>(`/api/local/${localId}/me/profile/history`);
+  },
+  putLocalMyPrivacy(localId: string, fields: Record<string, LocalPrivacyVisibility>) {
+    return request<{ privacySettings: LocalPrivacySetting[] }>(`/api/local/${localId}/me/privacy`, {
+      method: 'PUT',
+      body: JSON.stringify({ fields }),
+    });
   },
   adminCreateMemberProfile(
     localId: string,

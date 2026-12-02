@@ -20,6 +20,12 @@ describe('STEP07b 회원 회비 탭 UI', () => {
     expect(duesTab).toContain('이름 직접 입력');
     expect(duesTab).toContain('increment: true');
   });
+
+  it('저장 멱등 키와 in-flight 가드를 쓴다', () => {
+    expect(duesTab).toContain('idempotencyKey');
+    expect(duesTab).toContain('savePending.current');
+    expect(duesTab).toMatch(/idempotencyKey\.current =/);
+  });
 });
 
 describe('dues-tab-view 목록', () => {

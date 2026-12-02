@@ -87,6 +87,23 @@ export async function upsertDue(actorId: string, groupId: string, input: DueInpu
     const current = await tx.gatheringMemberDue.findFirst({
       where: { ...identity, financeYearId: year.id },
     });
+    if (current) {
+      const linked = await tx.gatheringMemberDuePayment.count({ where: { dueId: current.id } });
+      if (linked > 0) {
+        const paidChanged = paid.value !== current.paidAmountWon;
+        const amountChanged = amount.value !== current.amountWon;
+        const paidAtChanged =
+          (paidAt?.getTime() ?? null) !== (current.paidAt?.getTime() ?? null);
+        const statusChanged = status !== current.status;
+        if (paidChanged || amountChanged || paidAtChanged || statusChanged) {
+          throw new AppError(
+            409,
+            'DUE_LEDGER_PROTECTED',
+            '장부에 연결된 회비 납부는 회원 회비 탭에서 관리하세요.',
+          );
+        }
+      }
+    }
     const data = {
       userId: member.userId,
       membershipId: member.id,
@@ -125,6 +142,14 @@ async function recordLedgerDuePayment(
       throw new AppError(409, 'PAYMENT_YEAR_MISMATCH', '납부일은 그 회계연도에 속해야 합니다.');
     }
     const { member, manualName } = await resolvePaymentSubject(tx, groupId, input);
+    const trimmedKey = input.idempotencyKey?.trim();
+    if (trimmedKey) {
+      const replay = await tx.gatheringMemberDuePayment.findFirst({
+        where: { groupId, idempotencyKey: trimmedKey },
+        include: { due: true },
+      });
+      if (replay) return { due: replay.due, transactionId: replay.transactionId };
+    }
     const due = await findOrCreateDueForPayment(tx, {
       groupId,
       financeYearId: year.id,
@@ -148,28 +173,16 @@ async function recordLedgerDuePayment(
         createdByUserId: actorId,
       },
     });
-    let payment;
-    try {
-      payment = await tx.gatheringMemberDuePayment.create({
-        data: {
-          groupId,
-          dueId: due.id,
-          transactionId: txn.id,
-          idempotencyKey: input.idempotencyKey?.trim() || null,
-          paidAmountWon: paymentWon,
-          paidAt,
-        },
-      });
-    } catch (error) {
-      if (input.idempotencyKey?.trim()) {
-        const race = await tx.gatheringMemberDuePayment.findFirst({
-          where: { groupId, idempotencyKey: input.idempotencyKey.trim() },
-          include: { due: true, transaction: true },
-        });
-        if (race) return { due: race.due, transactionId: race.transactionId };
-      }
-      throw error;
-    }
+    const payment = await tx.gatheringMemberDuePayment.create({
+      data: {
+        groupId,
+        dueId: due.id,
+        transactionId: txn.id,
+        idempotencyKey: trimmedKey || null,
+        paidAmountWon: paymentWon,
+        paidAt,
+      },
+    });
     const nextPaid = due.paidAmountWon + paymentWon;
     const nextAmount = Math.max(due.amountWon, nextPaid);
     const status = input.status ?? dueStanding(nextAmount, nextPaid);

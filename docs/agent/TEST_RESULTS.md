@@ -536,11 +536,21 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 회원 선택 납부 → 거래 1건·잔액 1회 | `gathering-dues-simple.test.ts` | PASS |
 | 수동 이름·멱등·마감 409·403·타 모임 차단 | 동일 | PASS |
 | 구형 청구 API 회귀(거래 미생성·합계 유지) | 동일 | PASS |
+| 동시 멱등 요청(Promise.all)·거래·결제 1건 | 동일 | PASS |
+| 회비 연동 거래 삭제 후 합계·미납 일관 | 동일 | PASS |
+| 연동 거래 금액 동기화·연도·방향 409 | 동일 | PASS |
+| 구형 upsert 연동 Due 보호 `DUE_LEDGER_PROTECTED` | 동일 | PASS |
+| 신형 회비+인계 마감 closingBalance 1회 집계 | 동일 | PASS |
 | 이중 집계 방지 `legacyDuesPaidWon` | `dues-balance.test.ts` | PASS |
-| 회원 회비 탭 UI(청구 제거·납부일·금액) | `gathering-dues-tab-view.test.ts` | PASS |
+| 회원 회비 탭 UI·멱등 키·in-flight 가드 | `gathering-dues-tab-view.test.ts` | PASS |
 | 추가형 마이그레이션 | `gathering-migration-additive.test.ts` | PASS |
-| 전체 회귀 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS (77 files / **658** tests) |
+| 전체 회귀 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS (77 files / **664** tests) |
 | 타입·린트 | `npm run typecheck`, `npm run lint` | PASS |
+
+### STEP07b orchestrator 회계 리뷰 보강 (2026-12-02 KST)
+- 멱등 경합: `recordLedgerDuePayment`에서 lock 후 트랜잭션 내 idempotencyKey 선조회, catch 재조회 제거.
+- 회비 연동 거래 수정·삭제: 결제·Due 동기화, `DUE_LINKED_TRANSACTION`·`DUE_LEDGER_PROTECTED`.
+- 모바일: 회원 선택·수동 모드 전환 시 멱등 키 갱신, 저장 in-flight 가드 유지.
 
 회계연도: 서버 현행 달력 연(1/1~12/31 KST) 유지. 12/24~12/23 경계는 D-OPEN-8 결정 대기(클라이언트 재정의 없음).
 

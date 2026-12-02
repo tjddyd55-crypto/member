@@ -105,7 +105,7 @@ describe('STEP07b 회비 납부 단순화', () => {
     const group = await createGroup(owner.tokens.accessToken, '회비 모임');
     await join(owner.tokens.accessToken, member.tokens.accessToken, group.id);
     const year = group.financeYear.year;
-    const paidAt = '2026-05-10T03:00:00.000Z';
+    const paidAt = `${year}-05-10T03:00:00.000Z`;
     const due = await app.inject({
       method: 'POST',
       url: `/api/gathering/groups/${group.id}/finance/dues`,
@@ -147,7 +147,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         manualPayerName: '외부인 가',
         year,
         paidAmountWon: 12_000,
-        paidAt: '2026-06-01T03:00:00.000Z',
+        paidAt: `${year}-06-01T03:00:00.000Z`,
         increment: true,
         idempotencyKey: randomUUID(),
       },
@@ -175,7 +175,7 @@ describe('STEP07b 회비 납부 단순화', () => {
       userId: member.user.id,
       year: group.financeYear.year,
       paidAmountWon: 5_000,
-      paidAt: '2026-06-02T03:00:00.000Z',
+      paidAt: `${group.financeYear.year}-06-02T03:00:00.000Z`,
       increment: true,
       idempotencyKey: key,
     };
@@ -215,7 +215,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         userId: member.user.id,
         year: group.financeYear.year,
         paidAmountWon: 1000,
-        paidAt: '2026-06-03T03:00:00.000Z',
+        paidAt: `${group.financeYear.year}-06-03T03:00:00.000Z`,
         increment: true,
         idempotencyKey: randomUUID(),
       },
@@ -229,7 +229,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         userId: member.user.id,
         year: group.financeYear.year,
         paidAmountWon: 1000,
-        paidAt: '2026-06-03T03:00:00.000Z',
+        paidAt: `${group.financeYear.year}-06-03T03:00:00.000Z`,
         increment: true,
         idempotencyKey: randomUUID(),
       },
@@ -256,7 +256,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         membershipId: membershipB.id,
         year: groupA.financeYear.year,
         paidAmountWon: 1000,
-        paidAt: '2026-06-04T03:00:00.000Z',
+        paidAt: `${groupA.financeYear.year}-06-04T03:00:00.000Z`,
         increment: true,
         idempotencyKey: randomUUID(),
       },
@@ -307,7 +307,7 @@ describe('STEP07b 회비 납부 단순화', () => {
       userId: member.user.id,
       year: group.financeYear.year,
       paidAmountWon: 7_000,
-      paidAt: '2026-06-05T03:00:00.000Z',
+      paidAt: `${group.financeYear.year}-06-05T03:00:00.000Z`,
       increment: true,
       idempotencyKey: key,
     };
@@ -339,7 +339,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         userId: member.user.id,
         year,
         paidAmountWon: 25_000,
-        paidAt: '2026-06-06T03:00:00.000Z',
+        paidAt: `${year}-06-06T03:00:00.000Z`,
         increment: true,
         idempotencyKey: randomUUID(),
       },
@@ -364,6 +364,54 @@ describe('STEP07b 회비 납부 단순화', () => {
     expect(summary.dues.find((row: { paidAmountWon: number }) => row.paidAmountWon > 0)).toBeUndefined();
   });
 
+  it('구형 납부가 있는 회원의 회비 연동 거래를 삭제·수정해도 구형 납부액은 보존된다', async () => {
+    const owner = await register('혼합회장');
+    const member = await register('혼합회원');
+    const group = await createGroup(owner.tokens.accessToken, '혼합 모임');
+    await join(owner.tokens.accessToken, member.tokens.accessToken, group.id);
+    const year = group.financeYear.year;
+    const base = `/api/gathering/groups/${group.id}`;
+    const legacy = await app.inject({
+      method: 'POST',
+      url: `${base}/finance/dues`,
+      headers: auth(owner.tokens.accessToken),
+      payload: { userId: member.user.id, year, amountWon: 30_000, paidAmountWon: 30_000 },
+    });
+    expect(legacy.statusCode).toBe(200);
+    const summaryOf = async () =>
+      (await app.inject({ method: 'GET', url: `${base}/finance?year=${year}`, headers: auth(owner.tokens.accessToken) })).json();
+    const before = await summaryOf();
+    const paid = await app.inject({
+      method: 'POST',
+      url: `${base}/finance/dues`,
+      headers: auth(owner.tokens.accessToken),
+      payload: {
+        userId: member.user.id,
+        year,
+        paidAmountWon: 10_000,
+        paidAt: `${year}-06-09T03:00:00.000Z`,
+        increment: true,
+        idempotencyKey: randomUUID(),
+      },
+    });
+    expect(paid.statusCode).toBe(200);
+    const due = await prisma.gatheringMemberDue.findFirstOrThrow({ where: { groupId: group.id, userId: member.user.id } });
+    expect(due.paidAmountWon).toBe(40_000);
+    expect((await summaryOf()).incomeWon).toBe(before.incomeWon + 10_000);
+
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `${base}/transactions/${paid.json().transactionId}`,
+      headers: auth(owner.tokens.accessToken),
+    });
+    expect(deleted.statusCode).toBe(200);
+    const afterDelete = await prisma.gatheringMemberDue.findUniqueOrThrow({ where: { id: due.id } });
+    expect(afterDelete.paidAmountWon).toBe(30_000);
+    const after = await summaryOf();
+    expect(after.incomeWon).toBe(before.incomeWon);
+    expect(after.balanceWon).toBe(before.balanceWon);
+  });
+
   it('회비 연동 거래 금액 수정은 결제·Due와 동기화하고 연도·방향 변경은 거절한다', async () => {
     const owner = await register('수정회장');
     const member = await register('수정회원');
@@ -378,7 +426,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         userId: member.user.id,
         year,
         paidAmountWon: 10_000,
-        paidAt: '2026-06-07T03:00:00.000Z',
+        paidAt: `${year}-06-07T03:00:00.000Z`,
         increment: true,
         idempotencyKey: randomUUID(),
       },
@@ -392,7 +440,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         direction: 'INCOME',
         label: '회비 · 수정회원',
         amountWon: 12_000,
-        paidAt: '2026-06-07T03:00:00.000Z',
+        paidAt: `${year}-06-07T03:00:00.000Z`,
       },
     });
     expect(updated.statusCode).toBe(200);
@@ -427,7 +475,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         direction: 'EXPENSE',
         label: '회비 · 수정회원',
         amountWon: 12_000,
-        paidAt: '2026-06-07T03:00:00.000Z',
+        paidAt: `${year}-06-07T03:00:00.000Z`,
       },
     });
     expect(rejectDirection.statusCode).toBe(409);
@@ -448,7 +496,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         userId: member.user.id,
         year,
         paidAmountWon: 8_000,
-        paidAt: '2026-06-08T03:00:00.000Z',
+        paidAt: `${year}-06-08T03:00:00.000Z`,
         increment: true,
         idempotencyKey: randomUUID(),
       },
@@ -462,7 +510,7 @@ describe('STEP07b 회비 납부 단순화', () => {
         year,
         amountWon: 10_000,
         paidAmountWon: 9_000,
-        paidAt: '2026-06-08T03:00:00.000Z',
+        paidAt: `${year}-06-08T03:00:00.000Z`,
       },
     });
     expect(blocked.statusCode).toBe(409);
@@ -479,7 +527,7 @@ describe('STEP07b 회비 납부 단순화', () => {
     await join(owner.tokens.accessToken, memberA.tokens.accessToken, group.id);
     await join(owner.tokens.accessToken, memberB.tokens.accessToken, group.id);
     const year = group.financeYear.year;
-    const paidAt = '2026-06-09T03:00:00.000Z';
+    const paidAt = `${year}-06-09T03:00:00.000Z`;
     await app.inject({
       method: 'POST',
       url: `/api/gathering/groups/${group.id}/finance/dues`,

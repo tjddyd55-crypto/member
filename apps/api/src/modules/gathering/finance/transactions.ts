@@ -203,8 +203,9 @@ export async function deleteTransaction(userId: string, groupId: string, transac
       where: { transactionId: current.id },
     });
     if (duePayment) {
+      const legacyPaidWon = await legacyPaidPartOfDue(tx, duePayment.dueId);
       await tx.gatheringMemberDuePayment.delete({ where: { id: duePayment.id } });
-      await recalcDueFromPayments(tx, duePayment.dueId);
+      await recalcDueFromPayments(tx, duePayment.dueId, legacyPaidWon);
     }
     await tx.gatheringFinanceTransaction.delete({ where: { id: current.id } });
     await writeGatheringAudit(tx, {
@@ -379,7 +380,21 @@ async function requireMutable(
 
 const dueLinkedMessage = '회비 거래는 회원 회비 탭에서 관리하세요.';
 
-async function recalcDueFromPayments(tx: Prisma.TransactionClient, dueId: string) {
+/** Paid amount on the due that predates ledger-linked payments (legacy absolute input). */
+async function legacyPaidPartOfDue(tx: Prisma.TransactionClient, dueId: string) {
+  const [due, linked] = await Promise.all([
+    tx.gatheringMemberDue.findUniqueOrThrow({ where: { id: dueId } }),
+    tx.gatheringMemberDuePayment.aggregate({ where: { dueId }, _sum: { paidAmountWon: true } }),
+  ]);
+  return Math.max(0, due.paidAmountWon - (linked._sum.paidAmountWon ?? 0));
+}
+
+/** Rebuild the due from its legacy part plus remaining linked payments (legacy part is preserved). */
+async function recalcDueFromPayments(
+  tx: Prisma.TransactionClient,
+  dueId: string,
+  legacyPaidWon: number,
+) {
   const [due, payments] = await Promise.all([
     tx.gatheringMemberDue.findUniqueOrThrow({ where: { id: dueId } }),
     tx.gatheringMemberDuePayment.findMany({
@@ -387,8 +402,8 @@ async function recalcDueFromPayments(tx: Prisma.TransactionClient, dueId: string
       orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
     }),
   ]);
-  const nextPaid = payments.reduce((sum, row) => sum + row.paidAmountWon, 0);
-  const latestPaidAt = payments[0]?.paidAt ?? null;
+  const nextPaid = legacyPaidWon + payments.reduce((sum, row) => sum + row.paidAmountWon, 0);
+  const latestPaidAt = payments[0]?.paidAt ?? (legacyPaidWon > 0 ? due.paidAt : null);
   const amountWon = Math.max(due.amountWon, nextPaid);
   const status = dueStanding(amountWon, nextPaid);
   await tx.gatheringMemberDue.update({
@@ -406,6 +421,7 @@ async function syncDueOnLinkedUpdate(
   const amountChanged = parsed.amountWon !== current.amountWon;
   const paidAtChanged = parsed.paidAt.getTime() !== current.paidAt.getTime();
   if (!amountChanged && !paidAtChanged) return;
+  const legacyPaidWon = await legacyPaidPartOfDue(tx, duePayment.dueId);
   await tx.gatheringMemberDuePayment.update({
     where: { id: duePayment.id },
     data: {
@@ -413,5 +429,5 @@ async function syncDueOnLinkedUpdate(
       ...(paidAtChanged ? { paidAt: parsed.paidAt } : {}),
     },
   });
-  await recalcDueFromPayments(tx, duePayment.dueId);
+  await recalcDueFromPayments(tx, duePayment.dueId, legacyPaidWon);
 }

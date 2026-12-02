@@ -3,7 +3,11 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
-import { MEMBER_PHOTO_MAX_BYTES, validateMemberPhotoUpload } from '@member/gathering-domain';
+import {
+  MEMBER_PHOTO_MAX_BYTES,
+  MEMBER_PHOTO_MIME_TYPES,
+  validateMemberPhotoUpload,
+} from '@member/gathering-domain';
 import { api } from '../../api/client';
 import { putPreparedFile } from '../media/prepare';
 import { MemberPhoto } from './MemberPhoto';
@@ -16,10 +20,17 @@ type Props = {
   previewHeight?: number;
 };
 
+const ORIGINAL_MIME_SET = new Set<string>(MEMBER_PHOTO_MIME_TYPES);
+
 function fileSize(uri: string) {
   const size = new File(uri).size;
   if (typeof size !== 'number' || size <= 0) throw new Error('파일 크기를 확인하지 못했습니다.');
   return size;
+}
+
+function originalMimeFromPicker(mimeType: string | undefined) {
+  if (mimeType && ORIGINAL_MIME_SET.has(mimeType)) return mimeType;
+  throw new Error('지원하지 않는 이미지 형식입니다.');
 }
 
 export function MemberPhotoEditor({
@@ -50,20 +61,13 @@ export function MemberPhotoEditor({
     try {
       const asset = picked.assets[0];
       const cropRect = computeCenterCrop3x4(asset.width ?? 0, asset.height ?? 0);
-      const originalMime = asset.mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
-
-      const originalManip = await ImageManipulator.manipulateAsync(asset.uri, [], {
-        compress: 0.92,
-        format: originalMime === 'image/png'
-          ? ImageManipulator.SaveFormat.PNG
-          : ImageManipulator.SaveFormat.JPEG,
-      });
-      const originalSize = fileSize(originalManip.uri);
+      const originalMime = originalMimeFromPicker(asset.mimeType);
+      const originalSize = fileSize(asset.uri);
       const originalCheck = validateMemberPhotoUpload(originalMime, originalSize);
       if (!originalCheck.ok) throw new Error('원본 파일이 업로드 조건을 만족하지 않습니다.');
 
       const cropped = await ImageManipulator.manipulateAsync(
-        originalManip.uri,
+        asset.uri,
         [{
           crop: {
             originX: cropRect.x,
@@ -96,7 +100,7 @@ export function MemberPhotoEditor({
         size: croppedSize,
       });
 
-      await putPreparedFile(originalManip.uri, originalTarget.uploadUrl, originalTarget.headers, () => {});
+      await putPreparedFile(asset.uri, originalTarget.uploadUrl, originalTarget.headers, () => {});
       await putPreparedFile(cropped.uri, croppedTarget.uploadUrl, croppedTarget.headers, () => {});
 
       await api.localMemberPhotoCommit(localId, {

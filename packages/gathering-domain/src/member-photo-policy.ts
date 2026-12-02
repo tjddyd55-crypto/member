@@ -1,7 +1,13 @@
 export const MEMBER_PHOTO_MAX_BYTES = 10_000_000;
 
-/** 증명사진 업로드 허용 MIME(jpeg/png/heic 계열). */
-export const MEMBER_PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/heic', 'image/heif'] as const;
+/** 증명사진 원본 업로드 허용 MIME(피커 반환 형식). 크롭본은 클라이언트에서 JPEG로 생성한다. */
+export const MEMBER_PHOTO_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/heic',
+  'image/heif',
+  'image/webp',
+] as const;
 
 export type MemberPhotoRejectionCode = 'UNSUPPORTED_TYPE' | 'FILE_TOO_LARGE' | 'INVALID_CROP';
 

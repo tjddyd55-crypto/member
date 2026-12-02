@@ -184,7 +184,8 @@ describe('로컬 증명사진 API', () => {
   it('MIME·size 거절·크롭 비율·키 prefix 403·다른 로컬 403·PENDING 403', async () => {
     const target = await createProfile(member.id);
 
-    expectError(await requestUploadUrl(member, { kind: 'original', mimeType: 'image/webp', size: 1024 }), 400, 'UNSUPPORTED_TYPE');
+    expectError(await requestUploadUrl(member, { kind: 'original', mimeType: 'image/gif', size: 1024 }), 400, 'UNSUPPORTED_TYPE');
+    expect((await requestUploadUrl(member, { kind: 'original', mimeType: 'image/webp', size: 1024 })).statusCode).toBe(200);
     expectError(await requestUploadUrl(member, { kind: 'original', mimeType: 'image/jpeg', size: 10_000_001 }), 400, 'FILE_TOO_LARGE');
 
     const original = await requestUploadUrl(member, { kind: 'original', mimeType: 'image/jpeg', size: 1200 });
@@ -320,6 +321,83 @@ describe('로컬 증명사진 API', () => {
       headers: member.headers,
     });
     expect((detail.json() as { hasPhoto: boolean }).hasPhoto).toBe(false);
+  });
+
+  it('동일 업로드 쌍의 중복 commit 은 거절하고 사진은 유지된다', async () => {
+    const target = await createProfile(member.id);
+
+    const original = await requestUploadUrl(member, { kind: 'original', mimeType: 'image/jpeg', size: 1400 });
+    const cropped = await requestUploadUrl(member, { kind: 'cropped', mimeType: 'image/jpeg', size: 950 });
+    const originalJson = original.json() as { key: string; fileObjectId: string };
+    const croppedJson = cropped.json() as { key: string; fileObjectId: string };
+    fileObjectIds.push(originalJson.fileObjectId, croppedJson.fileObjectId);
+    storage.put(originalJson.key, jpegBody(1400));
+    storage.put(croppedJson.key, jpegBody(950));
+
+    const payload = {
+      originalKey: originalJson.key,
+      croppedKey: croppedJson.key,
+      crop: { x: 0, y: 0, width: 300, height: 400 },
+    };
+
+    const first = await commitPhoto(member, payload);
+    expect(first.statusCode).toBe(200);
+
+    const duplicate = await commitPhoto(member, payload);
+    expect([403, 409]).toContain(duplicate.statusCode);
+    if (duplicate.statusCode === 409) {
+      expectError(duplicate, 409, 'PHOTO_COMMIT_CONFLICT');
+    } else {
+      expectError(duplicate, 403, 'LOCAL_FORBIDDEN');
+    }
+
+    const originalFile = await prisma.fileObject.findUniqueOrThrow({ where: { id: originalJson.fileObjectId } });
+    const croppedFile = await prisma.fileObject.findUniqueOrThrow({ where: { id: croppedJson.fileObjectId } });
+    expect(originalFile.status).toBe('READY');
+    expect(croppedFile.status).toBe('READY');
+    expect(originalFile.deletedAt).toBeNull();
+    expect(croppedFile.deletedAt).toBeNull();
+
+    const photo = await app.inject({
+      method: 'GET',
+      url: `/api/local/${localId}/members/${target.id}/photo?variant=cropped`,
+      headers: member.headers,
+    });
+    expect(photo.statusCode).toBe(200);
+
+    const concurrentOriginal = await requestUploadUrl(member, { kind: 'original', mimeType: 'image/jpeg', size: 1500 });
+    const concurrentCropped = await requestUploadUrl(member, { kind: 'cropped', mimeType: 'image/jpeg', size: 1000 });
+    const co = concurrentOriginal.json() as { key: string; fileObjectId: string };
+    const cc = concurrentCropped.json() as { key: string; fileObjectId: string };
+    fileObjectIds.push(co.fileObjectId, cc.fileObjectId);
+    storage.put(co.key, jpegBody(1500));
+    storage.put(cc.key, jpegBody(1000));
+
+    const concurrentPayload = {
+      originalKey: co.key,
+      croppedKey: cc.key,
+      crop: { x: 5, y: 5, width: 300, height: 400 },
+    };
+
+    const [r1, r2] = await Promise.all([
+      commitPhoto(member, concurrentPayload),
+      commitPhoto(member, concurrentPayload),
+    ]);
+    const statuses = [r1.statusCode, r2.statusCode].sort();
+    expect(statuses).toEqual([200, 403]);
+    const loser = r1.statusCode === 200 ? r2 : r1;
+    expect([403, 409]).toContain(loser.statusCode);
+    if (loser.statusCode === 409) {
+      expectError(loser, 409, 'PHOTO_COMMIT_CONFLICT');
+    } else {
+      expectError(loser, 403, 'LOCAL_FORBIDDEN');
+    }
+
+    const after = await prisma.fileObject.findMany({
+      where: { id: { in: [co.fileObjectId, cc.fileObjectId] } },
+    });
+    const readyCount = after.filter((f) => f.status === 'READY' && f.deletedAt === null).length;
+    expect(readyCount).toBe(2);
   });
 });
 

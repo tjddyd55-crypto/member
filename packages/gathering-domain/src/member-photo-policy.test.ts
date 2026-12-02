@@ -4,7 +4,11 @@ import { validateMemberPhotoCrop, validateMemberPhotoUpload } from './member-pho
 describe('로컬 증명사진 업로드 정책', () => {
   it('MIME·크기를 검사한다', () => {
     expect(validateMemberPhotoUpload('image/jpeg', 1024).ok).toBe(true);
-    expect(validateMemberPhotoUpload('image/webp', 1024).ok).toBe(false);
+    expect(validateMemberPhotoUpload('image/png', 1024).ok).toBe(true);
+    expect(validateMemberPhotoUpload('image/heic', 1024).ok).toBe(true);
+    expect(validateMemberPhotoUpload('image/heif', 1024).ok).toBe(true);
+    expect(validateMemberPhotoUpload('image/webp', 1024).ok).toBe(true);
+    expect(validateMemberPhotoUpload('image/gif', 1024).ok).toBe(false);
     expect(validateMemberPhotoUpload('image/jpeg', 10_000_001).ok).toBe(false);
   });
 

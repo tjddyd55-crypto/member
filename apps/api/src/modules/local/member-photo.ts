@@ -199,23 +199,35 @@ export async function commitMemberPhoto(
     fail: () => markFileFailed(croppedRow.id),
   });
 
-  const profileBefore = await prisma.memberProfile.findFirstOrThrow({
-    where: { id: memberProfileId, localId, deletedAt: null },
-    select: {
-      photoOriginalFileId: true,
-      profileImageFileId: true,
-    },
-  });
-
-  const previousFileIds = [profileBefore.photoOriginalFileId, profileBefore.profileImageFileId].filter(
-    (id): id is string => !!id,
-  );
+  const committedOriginalId = originalRow.id;
+  const committedCroppedId = croppedRow.id;
 
   await prisma.$transaction(async (tx) => {
-    await tx.fileObject.updateMany({
-      where: { id: { in: [originalRow.id, croppedRow.id] } },
+    const claimed = await tx.fileObject.updateMany({
+      where: {
+        id: { in: [committedOriginalId, committedCroppedId] },
+        status: 'PENDING',
+        deletedAt: null,
+      },
       data: { status: 'READY' },
     });
+    if (claimed.count !== 2) {
+      throw new AppError(409, 'PHOTO_COMMIT_CONFLICT', '이미 처리되었거나 충돌한 업로드입니다.');
+    }
+
+    const profileBefore = await tx.memberProfile.findFirstOrThrow({
+      where: { id: memberProfileId, localId, deletedAt: null },
+      select: {
+        photoOriginalFileId: true,
+        profileImageFileId: true,
+      },
+    });
+
+    const committedIds = new Set([committedOriginalId, committedCroppedId]);
+    const previousFileIds = [profileBefore.photoOriginalFileId, profileBefore.profileImageFileId].filter(
+      (id): id is string => !!id && !committedIds.has(id),
+    );
+
     if (previousFileIds.length > 0) {
       await tx.fileObject.updateMany({
         where: { id: { in: previousFileIds }, deletedAt: null },
@@ -225,8 +237,8 @@ export async function commitMemberPhoto(
     await tx.memberProfile.update({
       where: { id: memberProfileId },
       data: {
-        photoOriginalFileId: originalRow.id,
-        profileImageFileId: croppedRow.id,
+        photoOriginalFileId: committedOriginalId,
+        profileImageFileId: committedCroppedId,
         photoCropX: body.crop.x,
         photoCropY: body.crop.y,
         photoCropWidth: body.crop.width,

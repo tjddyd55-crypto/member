@@ -12,6 +12,7 @@ import {
   type MemberProfileDetailView,
 } from '../../services/privacy.js';
 import { localMemberGuard } from './access.js';
+import { registerMemberProfileEditRoutes } from './member-profile-edit.js';
 
 type LocalParams = { Params: { localId: string } };
 type MemberRoute = { Params: { localId: string; memberProfileId: string } };
@@ -272,4 +273,6 @@ export const localMemberProfileRoutes: FastifyPluginAsync = async (app) => {
     );
     return { privacySettings };
   });
+
+  await registerMemberProfileEditRoutes(app);
 };

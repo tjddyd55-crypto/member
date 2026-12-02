@@ -665,6 +665,20 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - `JUSO_API_KEY` 실키 미발급 — 운영·통합 환경 Juso 연동 NOT_RUN.
 - Bugbot: NOT_RUN (push/PR 없음).
 
+### STEP09 P2-09 로컬 관리자 회원 등록·일괄 가져오기 API (2026-12-02 KST, Composer, worktree `feat/local-p2-admin-register`, base `origin/develop`)
+
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source /workspace/jci-codex/env.sh && npm run lint` | PASS | api·gathering-mobile 포함 |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | domain **281** + api **86 files / 727 tests** (신규 `local-admin-member-register.test.ts` 9건) |
+| migrate | `npx prisma migrate deploy` | PASS | 추가 `20261202153000_member_profile_roster_class` |
+
+- 추가 API: `POST/PATCH /api/local/:localId/admin/member-profiles`, `POST .../import/preview`, `POST .../import/commit` (`members.manage`, 분당 20회 import 제한, 미리보기 HMAC 토큰 15분·1회).
+- 스키마: `MemberProfile.memberClass` (미연결 명부 YB/OB, 추가만).
+- 모바일: `adminCreateMemberProfile` 등 4 메서드 (`apps/gathering-mobile/src/api/client.ts`).
+- Bugbot: NOT_RUN (push/PR 없음).
+
 ### STEP09 P2-08 로컬 회원 검색 API (2026-12-02 KST, Composer, worktree `feat/local-p2-member-search`, base `origin/develop`)
 
 | 항목 | 명령 | 결과 | 수치/비고 |

@@ -403,6 +403,7 @@ model MemberProfile {
   membershipCategoryId String?
   currentPositionText  String?
   joinedAt             DateTime?
+  memberClass          LocalMemberClass?
   status               MembershipStatus  @default(ACTIVE)
   spouseName           String?
   weddingAnniversary   DateTime?

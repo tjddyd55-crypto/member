@@ -1021,4 +1021,73 @@ export const api = {
     if (options.limit != null) params.set('limit', String(options.limit));
     return request<LocalMemberSearchResponse>(`/api/local/${localId}/members?${params.toString()}`);
   },
+  adminCreateMemberProfile(
+    localId: string,
+    body: {
+      name: string;
+      memberNumber?: string | null;
+      phone?: string | null;
+      birthDate?: string | null;
+      joinedAt?: string | null;
+      memberClass?: 'YB' | 'OB';
+      position?: string | null;
+      company?: { companyName?: string; position?: string | null; industry?: string | null };
+      homeAddress?: {
+        postalCode: string;
+        roadAddress: string;
+        jibunAddress?: string | null;
+        detailAddress?: string | null;
+      };
+      workAddress?: {
+        postalCode: string;
+        roadAddress: string;
+        jibunAddress?: string | null;
+        detailAddress?: string | null;
+      };
+    },
+  ) {
+    return request<{ profile: { id: string; name: string } }>(
+      `/api/local/${localId}/admin/member-profiles`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  adminPatchMemberProfile(
+    localId: string,
+    memberProfileId: string,
+    body: Record<string, unknown>,
+  ) {
+    return request<{ profile: { id: string } }>(
+      `/api/local/${localId}/admin/member-profiles/${memberProfileId}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    );
+  },
+  adminPreviewMemberImport(
+    localId: string,
+    body: { format: 'csv' | 'xlsx'; fileBase64: string },
+  ) {
+    return request<{
+      previewToken: string;
+      expiresInSeconds: number;
+      rows: Array<{
+        index: number;
+        values: Record<string, string | null>;
+        errors: string[];
+        duplicateInFile: string[];
+        duplicateExisting: string[];
+      }>;
+      summary: { total: number; withErrors: number; withDuplicates: number };
+    }>(`/api/local/${localId}/admin/member-profiles/import/preview`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  adminCommitMemberImport(
+    localId: string,
+    body: { previewToken: string; rows: Array<{ index: number; action: 'create' | 'skip' }> },
+  ) {
+    return request<{ createdCount: number; skippedCount: number; profileIds: string[] }>(
+      `/api/local/${localId}/admin/member-profiles/import/commit`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
 };

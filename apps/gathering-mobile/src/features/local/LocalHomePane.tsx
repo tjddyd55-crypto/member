@@ -15,7 +15,12 @@ import { ApiError, api } from '../../api/client';
 import { useAppAlert } from '../../design/dialog';
 import { Body, Button, ErrorState, LoadingState, Notice, Title } from '../../design/ui';
 import { theme } from '../../theme';
-import { LOCAL_HOME_TILES } from './local-tiles';
+import {
+  LOCAL_HOME_GRID_TILES,
+  LOCAL_MY_INFO_EDIT_ROUTE,
+  resolveLocalHomeTileTarget,
+  type LocalHomeGridTileId,
+} from './local-home-tiles';
 import { isLocalAdminRole } from './admin-member-form';
 import { LOCAL_COLORS } from './local-tokens';
 import {
@@ -52,13 +57,10 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
   const tileWidth = Math.floor((width - gutter * 2 - tileGap) / 2);
   const showAdmin = isLocalAdminRole(payload.membership?.role);
 
-  const onTile = (tileId: (typeof LOCAL_HOME_TILES)[number]['id']) => {
-    if (tileId === 'my-info') {
-      router.push('/(app)/local/me/edit');
-      return;
-    }
-    if (tileId === 'handbook') {
-      router.push('/(app)/local/members');
+  const onTile = (tileId: LocalHomeGridTileId) => {
+    const target = resolveLocalHomeTileTarget(tileId);
+    if (target.kind === 'route') {
+      router.push(target.href);
       return;
     }
     Alert.alert('준비 중', '이 기능은 이후 업데이트에서 제공됩니다.');
@@ -80,7 +82,9 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
           onPress={() => onTile('handbook')}
           style={styles.banner}
         >
-          <Text style={styles.bannerTitle}>{name} 회원수첩</Text>
+          <Text style={styles.bannerTitle} numberOfLines={2}>
+            {name} 회원수첩
+          </Text>
           <Text style={styles.bannerCaption}>회원명부 · 역대회장 · 연도별 임원</Text>
         </Pressable>
         {showAdmin ? (
@@ -102,7 +106,7 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
           </Pressable>
         ) : null}
         <View style={styles.tileGrid}>
-          {LOCAL_HOME_TILES.map((tile) => (
+          {LOCAL_HOME_GRID_TILES.map((tile) => (
             <Pressable
               key={tile.id}
               accessibilityRole="button"
@@ -112,12 +116,24 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
             >
               <View style={styles.tileTitleRow}>
                 <View style={styles.tileAccent} accessibilityElementsHidden importantForAccessibility="no" />
-                <Text style={styles.tileTitle}>{tile.title}</Text>
+                <Text style={styles.tileTitle} numberOfLines={2}>
+                  {tile.title}
+                </Text>
               </View>
-              <Text style={styles.tileSubtitle}>{tile.subtitle}</Text>
+              <Text style={styles.tileSubtitle} numberOfLines={2}>
+                {tile.subtitle}
+              </Text>
             </Pressable>
           ))}
         </View>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="내 정보 편집"
+          onPress={() => router.push(LOCAL_MY_INFO_EDIT_ROUTE)}
+          style={styles.myInfoEditLink}
+        >
+          <Text style={styles.myInfoEditLinkLabel}>내 정보 편집</Text>
+        </Pressable>
         <View style={styles.approvedBadge} accessibilityRole="text">
           <Text style={styles.approvedBadgeTitle}>로컬 가입 승인 완료</Text>
           <Text style={styles.approvedBadgeCaption}>승인된 소속 로컬만 접근할 수 있어요.</Text>
@@ -382,13 +398,23 @@ const styles = StyleSheet.create({
     padding: theme.space[12],
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: figma.line,
-    minHeight: 88,
+    minHeight: 100,
     gap: theme.space[4],
   },
   tileTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space[8] },
   tileAccent: { width: 3, height: 18, borderRadius: 2, backgroundColor: figma.gold },
-  tileTitle: { color: figma.ink, fontSize: 15, fontWeight: '700' },
-  tileSubtitle: { color: figma.subtle, fontSize: 12 },
+  tileTitle: { color: figma.ink, fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  tileSubtitle: { color: figma.subtle, fontSize: 12, flexShrink: 1 },
+  myInfoEditLink: {
+    alignSelf: 'flex-start',
+    paddingVertical: theme.space[4],
+  },
+  myInfoEditLinkLabel: {
+    color: figma.navy,
+    fontSize: 14,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+  },
   approvedBadge: {
     backgroundColor: figma.green,
     borderRadius: theme.radius[12],

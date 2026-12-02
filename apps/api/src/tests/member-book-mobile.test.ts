@@ -144,7 +144,9 @@ describe('회원수첩 모바일 화면 소스', () => {
     expect(detailPane).toContain('MEMBER_BOOK_DETAIL_PHOTO');
     expect(detailPane).toContain('resolveMemberBookPhotoVariant');
     const home = readFileSync(new URL('src/features/local/LocalHomePane.tsx', mobile), 'utf8');
-    expect(home).toContain("router.push('/(app)/local/members')");
+    expect(home).toContain('resolveLocalHomeTileTarget');
+    const tiles = readFileSync(new URL('src/features/local/local-home-tiles.ts', mobile), 'utf8');
+    expect(tiles).toContain("/(app)/local/members");
     const editRoute = readFileSync(new URL('app/(app)/local/me/edit.tsx', mobile), 'utf8');
     expect(editRoute).toContain('내 정보 편집');
   });

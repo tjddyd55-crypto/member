@@ -706,6 +706,21 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 로컬 홈 승인(D) 회원수첩 타일·배너 → 목록. `app-menu` 하드웨어 뒤로: 목록→로컬 홈, 상세→목록.
 - 빈 검색: 클라이언트 `q` 생략 → 서버 전체 명단. (제거: 기본 검색어 `이` hack).
 - 실기기·Figma 360/390/430px 스크린샷 대조: NOT_RUN. Bugbot: NOT_RUN (push/PR 없음).
+
+### STEP09 내 정보 편집 — P2-13 모바일 (2026-12-02 KST, Composer, worktree `feat/local-p2-myinfo-mobile`, base `origin/develop`)
+
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source /workspace/jci-codex/env.sh && npm run lint` | PASS | api·gathering-mobile |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | domain **281** + api **90 files / 761 tests** (신규 `my-info-edit-mobile.test.ts` 8건, `gathering-local-ui`·`member-book-mobile` 갱신) |
+
+- 모바일: `/(app)/local/me/edit` — 섹션별 저장(기본·주소 HOME/WORK/MAIL/GIFT·가족 동의·사업체 10개·공개·변경 이력), `MemberPhotoEditor`·`AddressSearchField`, 잠금 필드 안내, 나가기 dirty 확인.
+- 로컬 홈 타일 `내 정보`·본인 상세 `편집` 진입.
+- 클라이언트: `patchLocalMyProfile`·주소·가족·사업체·`getLocalMyProfileHistory`·`putLocalMyPrivacy`.
+- 헬퍼·검증: `src/features/local/my-info-edit.ts` + 단위 테스트.
+- 실기기·실제 사진 업로드·Figma 폭 스크린샷: NOT_RUN. Bugbot: NOT_RUN (push/PR 없음).
+
 ## 모임 설정 허브 통합 (feat/group-settings-hub, t150u)
 - lint·typecheck PASS, API 테스트 729 PASS (신규 `gathering-group-name.test.ts`, `gathering-settings-hub.test.ts`; drawer·invalidation 갱신), 모바일 도메인 281 PASS. migrate 없음.
 - 메뉴: 드로어 `모임 설정`·`관리`·`집행부` 3개 → `모임 설정` 1개(탭 기본 설정/집행부/회원·초대, 권한별 노출). `/manage`·`/officers` 는 설정 허브로 Redirect.

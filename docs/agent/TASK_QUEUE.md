@@ -72,6 +72,7 @@
 | P2-10 | 중복 후보 탐지(이름·회원번호·연락처)·병합 없이 연결(관리자 확인) | TODO |
 | P2-11 | 수첩 필드 갭 반영(PHASE0_ANALYSIS §10.6): 직장·자택 전화/팩스 구분, 자녀 이름 목록, 회원 소개 문구 등 추가형 컬럼. 결혼기념일·배우자 생일 컬럼은 추가하지 않음(D-15) | REVIEW |
 | P2-12 | 모바일 회원수첩 목록·상세 (Figma 02, Expo Router, P2-08 검색·프로필 조회 API) | REVIEW |
+| P2-13 | 모바일 내 정보 편집 (섹션 저장·주소·가족·사업체·공개·이력, MemberPhotoEditor) | REVIEW |
 
 ## PHASE 3 — Figma 기반 로컬 UI (gathering-mobile)
 | ID | 작업 | 상태 |

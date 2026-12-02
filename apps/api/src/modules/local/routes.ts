@@ -8,6 +8,7 @@ import { localAdminMemberRoutes } from './admin-members.js';
 import { localAdminProfileLinkRoutes } from './admin-profile-link.js';
 import { localMemberPhotoRoutes } from './member-photo.js';
 import { localMemberProfileRoutes } from './member-profile.js';
+import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
 type LocalRoute = { Params: { localId: string } };
 
@@ -33,9 +34,17 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
 
   const auth = { preHandler: [app.authenticateGathering] };
   const joinLimiter = new SlidingWindowLimiter(30, 60_000);
+  const addressSearchLimiter = new SlidingWindowLimiter(30, 60_000);
   const emptyBody = z.object({}).strict().optional();
 
   app.get('/api/local/me', auth, (request) => getLocalMe(requireGatheringUserId(request)));
+
+  app.get('/api/local/address-search', auth, async (request) => {
+    const userId = requireGatheringUserId(request);
+    addressSearchLimiter.assert(userId);
+    const query = parseAddressSearchQuery(request.query as { keyword?: string; page?: string; size?: string });
+    return searchAddresses(query);
+  });
 
   app.post<LocalRoute>('/api/local/:localId/join-request', auth, async (request, reply) => {
     const userId = requireGatheringUserId(request);

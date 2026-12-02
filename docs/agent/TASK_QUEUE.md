@@ -24,6 +24,13 @@
 규칙: 한 번에 하나만 IN_PROGRESS. DONE은 PR·CI·테스트 증빙(`PROGRESS.md`, `TEST_RESULTS.md`)이 있을 때만.
 작업 브랜치 `feat/local-<id>` → PR → `develop`.
 
+## 인증 세션 복구 (Issue #106, 단일 ID)
+모임 앱이 네트워크 단절·시간 초과·429·5xx에서 저장된 로그인을 지우던 문제. 서버·DB 변경 없음. JCI-6·뒤로가기(#104)와 별도이며, 그 작업의 완료로 표시하지 않는다.
+
+| ID | 작업 | 상태 | 비고 |
+|---|---|---|---|
+| AUTH-106 | 부팅·refresh에서 일시적 오류와 세션 만료를 구분하고, 연결 실패 시 재시도 화면을 보인다 | REVIEW | 브랜치 `cursor/issue-106-session-recovery`, PR #108. STEP03/#106 경합 수정(2026-12-02): epoch·로그아웃·딥링크. DONE 아님 |
+
 ## PHASE 0 — 분석
 | ID | 작업 | 상태 | 비고 |
 |---|---|---|---|

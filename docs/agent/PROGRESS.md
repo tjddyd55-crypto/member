@@ -4,6 +4,12 @@
 
 PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` / `SKIPPED(사유)` / `NOT_RUN`으로 남긴다(D-21).
 
+## AUTH-106 모임 앱 세션 복구 (Issue #106)
+| 날짜(KST) | 항목 | 증빙 |
+|---|---|---|
+| 2026-12-01 22:15 | AUTH-106 REVIEW. 최초 `refreshMe` 실패와 refresh의 모든 비정상 HTTP가 토큰을 지우던 경로를 고쳤다. 네트워크 단절, 시간 초과, 429, 5xx, 깨진 본문, 일반 403은 토큰을 유지하고 다시 시도 화면을 보인다. 세션을 지우는 경우는 refresh의 `401 INVALID_REFRESH`, `403 USER_BLOCKED`, 리프레시 토큰 누락, 갱신 직후 `401 UNAUTHORIZED`, 사용자 로그아웃뿐이다. 서버·DB 변경 없음. DONE으로 올리지 않는다 | `session-recovery.ts`, `refresh-session.ts`, `AuthProvider.tsx`, `gathering-session-recovery.test.ts`, `TEST_RESULTS.md` |
+| 2026-12-02 14:01 | STEP03/#106 (PR #108). 늦은 401·로그아웃 경합 epoch 가드, 로그아웃 로컬 우선·서버 revoke timeout, `SESSION_CHANGED`, 딥링크 부팅 순수 로직. 서버 인증 정책 변경 없음. push·Bugbot 없음 | `client.ts`, `logout-session.ts`, `post-boot-navigation.ts`, `AuthProvider.tsx`, `app/index.tsx`, `gathering-session-recovery.test.ts`, `TEST_RESULTS.md` STEP03 |
+
 ## 통합 프로젝트 이전 (모임 앱, 참고)
 - 모임 앱·관리자 웹·JC 조직 데이터(16지구/312로컬) 운영 반영 완료 — `docs/gathering/*`, PR #1–#59 이력 참고.
 - develop `8ad67a7` (PR #58 EAS Update), main `1a63143` (PR #59).

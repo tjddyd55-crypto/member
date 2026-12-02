@@ -19,6 +19,7 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 |---|---|---|---|---|
 | 2026-12-01 00:25 | [#82](https://github.com/tjddyd55-crypto/member/pull/82) | `c23e2ac` | NOT_RUN | 이전 커밋 `e5d0a94`에는 자동 Bugbot이 달렸으나, 최종 커밋 `c23e2ac`은 대기(queued) 후 CI(`verify` PASS, run 46445237755)만 확인하고 병합됨. 해당 SHA에는 Cursor Bugbot 체크가 없음 |
 | 2026-12-01 00:43 | [#83](https://github.com/tjddyd55-crypto/member/pull/83) | `b7f4877` | RUN(once) | 단순 UI·문구·스타일 PR이 아님. 찬조 폼 검증(`sponsorship-form.ts`), 클라이언트 회계 쓰기·첨부 업로드, finance 무효화가 포함되어 정책상 1회 검사가 필요하다. 서버 런타임·스키마는 변경 없음. Bugbot이 병합 커밋 `b7f4877`을 1회 검토함(체크 `Cursor Bugbot` conclusion `neutral`, 이슈 5건, Autofix OFF). 이 실행은 High effort였음. 이후 기본은 Low/Default |
+| 2026-12-01 22:15 | Issue #106 Draft PR | `cursor/issue-106-session-recovery` | NOT_RUN | 인증 변경이라 D-21상 코드 안정 후 1회가 필요하다. 이번 에이전트는 `bugbot run`을 게시하지 않았다(봇이 달면 Bugbot이 무시함, 수동 정책 유지, Autofix 없음). 사용자가 최종 커밋에서 1회 실행 |
 
 ## 기준선 (PHASE 0)
 | 날짜 | 대상 | 방법 | 결과 | 증빙 |
@@ -439,6 +440,41 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 | 인증 GET 스모크(`/home`, finance 요약, ledger, archive) | 기존 Dev 테스트 계정 | BLOCKED | 박스에 기존 Dev 모임 테스트 계정 자격증명 없음. 신규 계정 미생성(쓰기 금지). Prod 심사용 계정 미사용 |
 | 2026-12-01 | production `gathering-api` 배포 설정(REL용, 읽기 전용) | describe-service (production env, 설정만) | 확인 | preDeployCommand `npm run db:migrate:deploy`(스크립트는 `prisma migrate deploy --schema prisma/schema.prisma`), startCommand `npm run start -w @member/api`, branch `main`, healthcheck `/health`. 설정·배포·DB 변경 없음. 최근 production 배포는 2026-11-28 17:37 KST SUCCESS(이번 작업에서 미접촉) |
 
+## AUTH-106 — 모임 앱 로그인 세션 복구 (2026-12-01)
+
+서버 계약: refresh는 `401 INVALID_REFRESH`(없음·만료·폐기·재사용)와 `403 USER_BLOCKED`만 세션 종료. 갱신으로 받은 액세스 토큰이 다시 `401 UNAUTHORIZED`이면 종료. 그 외 HTTP와 전송 실패는 토큰을 유지한다. 일반 403은 세션 무효가 아니다.
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-01 22:15 | 세션 복구·요청 헤더 | `npm run test -w @member/api -- src/tests/gathering-session-recovery.test.ts src/tests/gathering-client-headers.test.ts` | PASS | 2 files / 27 tests. 부팅 성공, 네트워크·시간 초과·5xx·429·일반 403 후 재시도, 401 후 refresh 성공, refresh 일시 실패 후 복구, 만료·차단·누락, 갱신 후 401, 로그인 실패 유지, 동시 갱신 1회, 계정 전환·로그아웃 경합, 화면 게이트 |
+| 2026-12-01 22:15 | 도메인 테스트(SharedRefreshGate 포함) | `npm run test -w @member/gathering-domain` | PASS | 18 files / 279 tests. `session-gate.test.ts` 2개 포함 |
+| 2026-12-01 22:15 | 패키지·API 빌드 | `npx prisma generate --schema prisma/schema.prisma`, `npm run build` | PASS | shared, contracts, gathering-domain, api. 종료 코드 0 |
+| 2026-12-01 22:15 | 모임 앱 타입 검사 | `npm run typecheck -w @member/gathering-mobile` | PASS | 종료 코드 0. 이 패키지 lint는 같은 tsc |
+| 2026-12-01 22:15 | 전체 `npm test` | Postgres | NOT_RUN | 로컬 5432·55432 닫힘, Docker 없음. DB 통합 모임 회귀는 이 환경에서 실행하지 못함. 변경은 모임 앱 클라이언트 인증 경로뿐이며 API 테스트 소스는 세션 복구 테스트만 추가 |
+| 2026-12-01 22:15 | 실기기 부팅·비행기 모드·계정 전환 | — | NOT_RUN | 기기 없음 |
+| 2026-12-01 22:15 | Cursor Bugbot | 수동 1회 | NOT_RUN | D-21. 에이전트가 `bugbot run`을 달지 않음. Autofix 없음 |
+
+## STEP03 PR108 — 로그인 경합 안정화 (2026-12-02)
+
+| 항목 | 구현·테스트 이름 | 자동 검증 | 실기기 |
+|---|---|---|---|
+| (1) 늦은 401·epoch | `client.ts` `retryAfterRefresh` / `액세스 토큰 갱신 경로 > 늦은 401이 다른 계정 로그인 뒤 도착하면 갱신·재시도하지 않는다` | PASS | NOT_RUN |
+| (2) 로그아웃 상태 epoch | `AuthProvider.tsx` `shouldApplyLogoutState` / `명시 로그아웃 > 로컬 토큰을 먼저 지우고 epoch가 바뀌면 B 세션 상태를 건드리지 않는다` | PASS | NOT_RUN |
+| (3) 로그아웃 로컬 우선·timeout | `logout-session.ts` `revokeRefreshTokenOnServer` / `명시 로그아웃 > 서버 revoke는 제한 시간이 있고 늦은 응답이 새 토큰을 바꾸지 않는다` | PASS | NOT_RUN |
+| (4) 일시 오류 토큰 유지 | `refresh-session.ts`, `sessionBootDecision` / `부팅 복구 판단`·`리프레시 토큰 회전` 각 케이스 | PASS | NOT_RUN |
+| (5) 확정 인증 실패만 삭제 | `session-recovery.ts`, `client.ts` / `확정된 인증 실패는 로그인으로 보낸다`, `갱신 만료와 갱신 뒤 다시 401은 세션을 끝낸다` | PASS | NOT_RUN |
+| (6) 부팅 me() 일시 실패 유지 | `restore-session.ts` / `연결 오류 뒤 다시 조회하면 재로그인 없이 복구한다` 등 | PASS | NOT_RUN |
+| (7) 시나리오·딥링크 | `post-boot-navigation.ts`, 기존 refresh·부팅 테스트 / `딥링크·부팅 후 이동 > …`, `동시에 두 요청이 401이어도 갱신은 한 번이다` | PASS | NOT_RUN (재실행·딥링크 실기기 상위 에이전트 확인 예정) |
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-02 14:00 | STEP03 회귀 | `npm run test -w @member/api -- src/tests/gathering-session-recovery.test.ts` | PASS | 29 tests |
+| 2026-12-02 14:01 | 전체 테스트 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS | 70 files / 582 tests |
+| 2026-12-02 14:01 | 타입·린트 | `npm run typecheck`, `npm run lint` | PASS | 종료 코드 0 |
+| 2026-12-02 | 실기기 재실행·계정 전환·딥링크 | — | NOT_RUN | 상위 에이전트 확인 예정 |
+| 2026-12-02 | iOS | — | NOT_RUN | B-005 |
+| 2026-12-02 | Cursor Bugbot | — | NOT_RUN | STEP03 정책상 미실행 |
+
 ## STEP06 #112 — 초대·사진 폴더 원터치 링크 (2026-12-02)
 
 | 테스트명 | 방법 | 결과 | Android/iOS 실기기 |
@@ -483,3 +519,7 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 ### STEP06 #112 orchestrator 리뷰 보강 (2026-12-02 KST)
 - 리뷰 지적: 안정 초대 링크가 생성 시점의 requiresApproval을 고정 → 모임이 나중에 승인 필요로 바꿔도 기존 링크로 즉시 가입 가능. 수정: 안정 링크는 미리보기·수락 시 모임의 현재 `inviteRequiresApproval`을 따름(레거시 초대는 스냅샷 유지).
 - 테스트 추가: '링크 복사 후 모임 승인 설정을 켜면 같은 안정 링크도 현재 설정(승인 대기)을 따른다'. one-tap 13/13, 전체 api 607 + domain 279 PASS, typecheck/lint PASS.
+
+### STEP03 PR108 Bugbot 1회 반영 (2026-12-02 KST)
+- Bugbot(abf5444, Medium) "Ignored restore can stick booting": 부팅 중 로그인/가입이 epoch를 올려 초기 복구가 ignored되고 그 로그인이 실패하면 booting 고착. 수정: login/register 실패 시 epoch가 그대로면 booting→ready(로그인 화면 노출), 예외는 그대로 전달.
+- 테스트 추가 1건(session-recovery 30/30). 전체 api 637 + domain 279 PASS, typecheck/lint PASS. Bugbot 재실행 안 함(1회 정책). 실기기 S25/iOS NOT_RUN.

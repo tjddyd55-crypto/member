@@ -46,6 +46,7 @@ import {
   type EventTab,
 } from '../../../../../src/features/events/detail';
 import { theme } from '../../../../../src/theme';
+import { groupHomeHref } from '../../../../../src/features/group/app-menu';
 
 export default function EventDetailScreen() {
   const params = useLocalSearchParams<{ groupId: string; eventId: string; tab?: string }>();
@@ -214,7 +215,9 @@ function EventDetail({
             accessibilityLabel="뒤로"
             style={styles.back}
             onPress={() =>
-              router.canGoBack() ? router.back() : router.replace(`/(app)/groups/${groupId}`)
+              router.canGoBack()
+                ? router.back()
+                : router.replace(groupHomeHref(groupId, `/groups/${groupId}/events/${eventId}`))
             }
           >
             <Text style={styles.backLabel}>←</Text>

@@ -4,6 +4,12 @@
 
 PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` / `SKIPPED(사유)` / `NOT_RUN`으로 남긴다(D-21).
 
+## AUTH-106 모임 앱 세션 복구 (Issue #106)
+| 날짜(KST) | 항목 | 증빙 |
+|---|---|---|
+| 2026-12-01 22:15 | AUTH-106 REVIEW. 최초 `refreshMe` 실패와 refresh의 모든 비정상 HTTP가 토큰을 지우던 경로를 고쳤다. 네트워크 단절, 시간 초과, 429, 5xx, 깨진 본문, 일반 403은 토큰을 유지하고 다시 시도 화면을 보인다. 세션을 지우는 경우는 refresh의 `401 INVALID_REFRESH`, `403 USER_BLOCKED`, 리프레시 토큰 누락, 갱신 직후 `401 UNAUTHORIZED`, 사용자 로그아웃뿐이다. 서버·DB 변경 없음. DONE으로 올리지 않는다 | `session-recovery.ts`, `refresh-session.ts`, `AuthProvider.tsx`, `gathering-session-recovery.test.ts`, `TEST_RESULTS.md` |
+| 2026-12-02 14:01 | STEP03/#106 (PR #108). 늦은 401·로그아웃 경합 epoch 가드, 로그아웃 로컬 우선·서버 revoke timeout, `SESSION_CHANGED`, 딥링크 부팅 순수 로직. 서버 인증 정책 변경 없음. push·Bugbot 없음 | `client.ts`, `logout-session.ts`, `post-boot-navigation.ts`, `AuthProvider.tsx`, `app/index.tsx`, `gathering-session-recovery.test.ts`, `TEST_RESULTS.md` STEP03 |
+
 ## 통합 프로젝트 이전 (모임 앱, 참고)
 - 모임 앱·관리자 웹·JC 조직 데이터(16지구/312로컬) 운영 반영 완료 — `docs/gathering/*`, PR #1–#59 이력 참고.
 - develop `8ad67a7` (PR #58 EAS Update), main `1a63143` (PR #59).
@@ -70,6 +76,7 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-01 02:18 KST | PR #92 merge commit으로 `release/gathering-ha`에 병합(`7450862`, head `afdd1b8`). 로컬 전체 505 PASS(DB 포함). CI verify PASS(run 46471186530). Bugbot SKIPPED/NOT_RUN(테스트만) | https://github.com/tjddyd55-crypto/member/pull/92 |
 
 | 2026-12-01 02:24–02:29 KST | HA-14 DONE(읽기 전용): development `api` `b2b06a10`·`gathering-admin` `80386a69`가 develop `7545061` 자동 배포 SUCCESS. 마이그레이션 `20261204090000_gathering_sponsorship_carry_over`는 2026-11-30 22:27 KST(#78 배포)에 적용, 현재 배포는 pending 없음(29 migrations). `/health` 200. 비로그인 finance/home GET 401. 인증 GET 스모크 BLOCKED(Dev 테스트 계정 없음). 수동 migrate/배포 없음. production `gathering-api` preDeploy는 `npm run db:migrate:deploy`(읽기 확인만) | Railway development 배포/로그, Dev `/health`, `TEST_RESULTS.md` |
+| 2026-12-02 KST | STEP02/#103 REVIEW: PR #104 뒤로가기 10경로 코드·테스트 보완(`groupTabBackView`·`groupHomeHref`), 588 tests PASS, typecheck/lint PASS, Android/iOS 실기기 미검증 | `fix/issue-103-gathering-tab-back`, `TEST_RESULTS.md` STEP02 |
 
 ## JCI-7 초대장 연동 (별도 워크스트림)
 | 날짜(KST) | 항목 | 증빙 |

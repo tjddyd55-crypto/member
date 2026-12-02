@@ -34,6 +34,21 @@ import type {
   JcLocalSearchResult,
   JcOrgChoice,
 } from '@member/contracts';
+import { readSessionEpoch, runSessionWrite } from '../auth/session-epoch';
+import {
+  AUTH_REQUEST_TIMEOUT_MS,
+  SESSION_CHANGED_CODE,
+  SESSION_CHANGED_MESSAGE,
+  SESSION_INVALID_CODE,
+  SESSION_INVALID_MESSAGE,
+  TRANSIENT_SESSION_CODE,
+  TRANSIENT_SESSION_MESSAGE,
+  readErrorCode,
+  repeatedUnauthorizedEndsSession,
+  sessionEpochMatches,
+  type RefreshOutcome,
+} from '../auth/session-recovery';
+import { fetchWithTimeout, refreshStoredSession } from './refresh-session';
 import { tokenStorage } from '../storage/secure';
 
 const extra = Constants.expoConfig?.extra as { apiBaseUrl?: string } | undefined;
@@ -60,49 +75,98 @@ export class ApiError extends Error {
 type ErrorBody = { error?: { code?: string; message?: string } };
 
 export async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  return execute(path, init, retry, false);
+}
+
+async function execute<T>(
+  path: string,
+  init: RequestInit,
+  retry: boolean,
+  afterRefresh: boolean,
+): Promise<T> {
+  const epoch = readSessionEpoch();
+  const response = await send(path, init);
+  if (response.status === 401 && retry && !path.includes('/auth/login')) {
+    return retryAfterRefresh(path, init, epoch);
+  }
+  return readBody(response, path, init, epoch, afterRefresh);
+}
+
+function throwSessionChanged() {
+  throw new ApiError(SESSION_CHANGED_MESSAGE, 409, SESSION_CHANGED_CODE);
+}
+
+async function send(path: string, init: RequestInit) {
   const accessToken = await tokenStorage.getAccessToken();
   const headers: Record<string, string> = {
     ...(init.body != null ? { 'Content-Type': 'application/json' } : {}),
     ...(init.headers as Record<string, string> | undefined),
   };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
-  if (response.status === 401 && retry && !path.includes('/auth/login')) {
-    const refreshed = await refreshTokens();
-    if (refreshed) return request<T>(path, init, false);
+  const url = `${API_BASE}${path}`;
+  const next = { ...init, headers };
+  if (path === '/api/gathering/auth/me') {
+    return fetchWithTimeout(url, next, AUTH_REQUEST_TIMEOUT_MS, fetch);
   }
+  return fetch(url, next);
+}
+
+async function retryAfterRefresh<T>(path: string, init: RequestInit, requestEpoch: number): Promise<T> {
+  if (!sessionEpochMatches(requestEpoch, readSessionEpoch)) throwSessionChanged();
+  const outcome = await refreshTokens();
+  if (!sessionEpochMatches(requestEpoch, readSessionEpoch)) throwSessionChanged();
+  if (outcome === 'refreshed') {
+    if (!sessionEpochMatches(requestEpoch, readSessionEpoch)) throwSessionChanged();
+    return execute(path, init, false, true);
+  }
+  if (outcome === 'invalid') {
+    throw new ApiError(SESSION_INVALID_MESSAGE, 401, SESSION_INVALID_CODE);
+  }
+  throw new ApiError(TRANSIENT_SESSION_MESSAGE, 503, TRANSIENT_SESSION_CODE);
+}
+
+async function readBody<T>(
+  response: Response,
+  path: string,
+  init: RequestInit,
+  epoch: number,
+  afterRefresh: boolean,
+): Promise<T> {
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as ErrorBody;
-    throw new ApiError(
-      body.error?.message ?? `요청 실패 (${response.status})`,
-      response.status,
-      body.error?.code,
-    );
+    const code = readErrorCode(body);
+    if (afterRefresh && repeatedUnauthorizedEndsSession(response.status, code)) {
+      await clearOwnedSession(epoch);
+    }
+    throw new ApiError(body.error?.message ?? `요청 실패 (${response.status})`, response.status, code);
   }
+  if (!sessionEpochMatches(epoch, readSessionEpoch)) throwSessionChanged();
   const result = (await response.json()) as T;
   invalidateMutation(path, init.method ?? 'GET');
   return result;
 }
 
+let lastRefreshOutcome: RefreshOutcome = 'transient';
+
 async function performRefresh() {
-  const refreshToken = await tokenStorage.getRefreshToken();
-  if (!refreshToken) {
-    await clearStoredSession();
+  try {
+    const outcome = await refreshStoredSession({
+      apiBase: API_BASE,
+      epochAtStart: readSessionEpoch(),
+      readEpoch: readSessionEpoch,
+      getRefreshToken: () => tokenStorage.getRefreshToken(),
+      save: (tokens) => tokenStorage.save(tokens),
+      clear: () => tokenStorage.clear(),
+      fetchImpl: fetch,
+      timeoutMs: AUTH_REQUEST_TIMEOUT_MS,
+    });
+    lastRefreshOutcome = outcome;
+    if (outcome === 'invalid') refreshGate.notifyCleared();
+    return outcome === 'refreshed';
+  } catch {
+    lastRefreshOutcome = 'transient';
     return false;
   }
-  const response = await fetch(`${API_BASE}/api/gathering/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  });
-  if (!response.ok) {
-    await clearStoredSession();
-    return false;
-  }
-  const data = (await response.json()) as { tokens: { accessToken: string; refreshToken: string } };
-  await tokenStorage.save(data.tokens);
-  return true;
 }
 
 const refreshGate = new SharedRefreshGate(performRefresh);
@@ -111,13 +175,17 @@ export function onSessionCleared(listener: () => void) {
   return refreshGate.subscribe(listener);
 }
 
-function refreshTokens() {
-  return refreshGate.run();
+function refreshTokens(): Promise<RefreshOutcome> {
+  return refreshGate.run().then((refreshed) => (refreshed ? 'refreshed' : lastRefreshOutcome));
 }
 
-async function clearStoredSession() {
-  await tokenStorage.clear();
-  refreshGate.notifyCleared();
+async function clearOwnedSession(epoch: number) {
+  const cleared = await runSessionWrite(async () => {
+    if (readSessionEpoch() !== epoch) return false;
+    await tokenStorage.clear();
+    return true;
+  });
+  if (cleared) refreshGate.notifyCleared();
 }
 
 function receiptPath(groupId: string, scope: string | number) {
@@ -251,6 +319,12 @@ export const api = {
         body: JSON.stringify({ decision }),
       },
     );
+  },
+  inviteLink(groupId: string) {
+    return request<{ url: string }>(`/api/gathering/groups/${groupId}/invite-link`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
   },
   createInvite(groupId: string) {
     return request<GatheringInviteCreated>(`/api/gathering/groups/${groupId}/invites`, {
@@ -405,6 +479,12 @@ export const api = {
   deleteFolder(groupId: string, folderId: string) {
     return request<{ ok: boolean }>(`/api/gathering/groups/${groupId}/folders/${folderId}`, {
       method: 'DELETE',
+    });
+  },
+  copyUploadLink(groupId: string, body: { eventId?: string; folderId?: string }) {
+    return request<{ url: string }>(`/api/gathering/groups/${groupId}/upload-link`, {
+      method: 'POST',
+      body: JSON.stringify(body),
     });
   },
   createUploadLink(groupId: string, body: { eventId?: string; folderId?: string }) {

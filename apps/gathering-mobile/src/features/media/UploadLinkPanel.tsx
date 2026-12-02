@@ -1,143 +1,51 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Share, Text, View } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { API_BASE, api, type UploadLinkView } from '../../api/client';
-import { Button, Notice } from '../../design/ui';
+import { API_BASE, api } from '../../api/client';
+import { Button, FormError } from '../../design/ui';
+import { useToast } from '../../design/toast';
 import { theme } from '../../theme';
-import { formatKoreanDateTime, uploadLinkStatus } from '../forms/values';
 
 type Target =
   | { groupId: string; eventId: string; folderId?: undefined }
   | { groupId: string; folderId: string; eventId?: undefined };
 
 export function UploadLinkPanel(props: Target & { compact?: boolean }) {
+  const toast = useToast();
   const { groupId } = props;
   const eventId = props.eventId;
   const folderId = props.folderId;
   const scope = eventId ? { eventId } : { folderId: folderId ?? '' };
-  const [expanded, setExpanded] = useState(false);
-  const [items, setItems] = useState<UploadLinkView[]>([]);
-  const [fresh, setFresh] = useState<{ id: string; url: string } | null>(null);
-  const freshRef = useRef(fresh);
-  freshRef.current = fresh;
-  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  const load = useCallback(async () => {
-    try {
-      const listed = await api.uploadLinks(
-        groupId,
-        eventId ? { eventId } : { folderId: folderId ?? '' },
-      );
-      setItems(listed.items);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : '업로드 링크를 불러오지 못했습니다.');
-    }
-  }, [eventId, folderId, groupId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const create = async () => {
-    setMessage('');
-    setCopied(false);
-    try {
-      const created = await api.createUploadLink(groupId, scope);
-      setFresh({
-        id: created.id,
-        url: `${API_BASE}/api/gathering/public/uploads/${created.token}`,
-      });
-      await load();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : '업로드 링크를 만들지 못했습니다.');
-    }
-  };
-
   const copy = async () => {
-    if (!fresh) return;
-    await Clipboard.setStringAsync(fresh.url);
-    setCopied(true);
-  };
-
-  const share = async () => {
-    if (!fresh) return;
-    await Share.share({
-      message: `사진과 영상을 올리는 링크입니다.\n${fresh.url}`,
-      title: '업로드 링크',
-    });
-  };
-
-  const change = async (linkId: string, action: 'pause' | 'resume' | 'revoke') => {
+    if (busy) return;
+    setBusy(true);
     setMessage('');
     try {
-      await api.setUploadLinkState(groupId, linkId, action);
-      if (action === 'revoke' && freshRef.current?.id === linkId) {
-        setFresh(null);
-        setCopied(false);
-      }
-      await load();
+      const { url } = await api.copyUploadLink(groupId, scope);
+      const absolute = url.startsWith('http') ? url : `${API_BASE}${url}`;
+      await Clipboard.setStringAsync(absolute);
+      toast('복사되었습니다');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '업로드 링크를 바꾸지 못했습니다.');
+      setMessage(
+        error instanceof Error ? error.message : '링크를 복사하지 못했습니다. 다시 시도하세요.',
+      );
+    } finally {
+      setBusy(false);
     }
   };
 
-  if (props.compact && !expanded)
-    return <Button label="업로드 링크" variant="text" onPress={() => setExpanded(true)} />;
   return (
     <View style={{ gap: theme.space[8] }}>
       <Button
-        label="업로드 링크 만들기"
+        label="링크 복사"
         variant={props.compact ? 'text' : 'secondary'}
-        onPress={() => void create()}
+        disabled={busy}
+        onPress={() => void copy()}
       />
-      {fresh ? (
-        <>
-          <Text selectable style={{ color: theme.colors.text.primary }}>
-            {fresh.url}
-          </Text>
-          <Button
-            label={copied ? '복사했습니다' : '링크 복사'}
-            variant="secondary"
-            onPress={() => void copy()}
-          />
-          <Button label="링크 공유" variant="secondary" onPress={() => void share()} />
-        </>
-      ) : null}
-      {items.map((link) => {
-        const status = uploadLinkStatus(link);
-        const closed = status === '폐기됨' || status === '만료됨';
-        return (
-          <View key={link.id} style={{ gap: theme.space[8] }}>
-            <Text style={{ color: theme.colors.text.primary }}>
-              {status} · {formatKoreanDateTime(link.expiresAt)}까지
-            </Text>
-            {closed ? null : (
-              <>
-                {status === '일시중지' ? (
-                  <Button
-                    label="다시 열기"
-                    variant="secondary"
-                    onPress={() => void change(link.id, 'resume')}
-                  />
-                ) : (
-                  <Button
-                    label="일시중지"
-                    variant="secondary"
-                    onPress={() => void change(link.id, 'pause')}
-                  />
-                )}
-                <Button
-                  label="폐기"
-                  variant="secondary"
-                  onPress={() => void change(link.id, 'revoke')}
-                />
-              </>
-            )}
-          </View>
-        );
-      })}
-      {message ? <Notice>{message}</Notice> : null}
+      {message ? <FormError>{message}</FormError> : null}
     </View>
   );
 }

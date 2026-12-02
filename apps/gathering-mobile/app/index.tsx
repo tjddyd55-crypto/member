@@ -4,19 +4,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect } from 'expo-router';
 import { APP_NAME, DISCLAIMER } from '../src/copy';
 import { useAuth } from '../src/auth/AuthProvider';
+import { SessionRecoveryScreen } from '../src/auth/SessionRecoveryScreen';
+import { resolveSplashNavigation } from '../src/auth/post-boot-navigation';
+import { sessionGate } from '../src/auth/session-recovery';
 import { recoveryReveal } from '../src/session/recovery-reveal';
 import { inviteStorage } from '../src/storage/secure';
 import { theme } from '../src/theme';
 
 export default function SplashScreen() {
-  const { booting, user } = useAuth();
+  const { sessionStatus, user, retrySession, logout, retrying } = useAuth();
   const [pendingInvite, setPendingInvite] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     void inviteStorage.get().then((token) => setPendingInvite(token));
   }, [user]);
 
-  if (booting || pendingInvite === undefined) {
+  const gate = sessionGate(sessionStatus, Boolean(user));
+  const navigation = resolveSplashNavigation(gate, pendingInvite, recoveryReveal.has());
+
+  if (navigation.kind === 'loading') {
     return (
       <SafeAreaView style={styles.screen}>
         <Text style={styles.mark}>{APP_NAME}</Text>
@@ -27,10 +33,16 @@ export default function SplashScreen() {
     );
   }
 
-  if (!user) return <Redirect href="/(auth)/login" />;
-  if (recoveryReveal.has()) return <Redirect href="/(auth)/recovery-codes" />;
-  if (pendingInvite) return <Redirect href={`/invite/${pendingInvite}`} />;
-  return <Redirect href="/(app)/groups" />;
+  if (navigation.kind === 'recovery') {
+    return (
+      <SessionRecoveryScreen
+        onRetry={() => void retrySession()}
+        onLogout={() => void logout()}
+        retrying={retrying}
+      />
+    );
+  }
+  return <Redirect href={navigation.href} />;
 }
 
 const styles = StyleSheet.create({

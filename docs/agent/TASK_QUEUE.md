@@ -24,6 +24,13 @@
 규칙: 한 번에 하나만 IN_PROGRESS. DONE은 PR·CI·테스트 증빙(`PROGRESS.md`, `TEST_RESULTS.md`)이 있을 때만.
 작업 브랜치 `feat/local-<id>` → PR → `develop`.
 
+## 인증 세션 복구 (Issue #106, 단일 ID)
+모임 앱이 네트워크 단절·시간 초과·429·5xx에서 저장된 로그인을 지우던 문제. 서버·DB 변경 없음. JCI-6·뒤로가기(#104)와 별도이며, 그 작업의 완료로 표시하지 않는다.
+
+| ID | 작업 | 상태 | 비고 |
+|---|---|---|---|
+| AUTH-106 | 부팅·refresh에서 일시적 오류와 세션 만료를 구분하고, 연결 실패 시 재시도 화면을 보인다 | REVIEW | 브랜치 `cursor/issue-106-session-recovery`, PR #108. STEP03/#106 경합 수정(2026-12-02): epoch·로그아웃·딥링크. DONE 아님 |
+
 ## PHASE 0 — 분석
 | ID | 작업 | 상태 | 비고 |
 |---|---|---|---|
@@ -151,6 +158,7 @@
 | HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | DONE | `test/home-accounting-suite` → PR #92 `7450862` | 공용 픽스처·커버리지 31. preview/실기기 NOT_RUN/BLOCKED. Composer 2.5 + executor 검토 |
 | HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | DONE | develop `7545061` 자동 배포(수동 배포 없음) | 2026-12-01. api·gathering-admin SUCCESS. `20261204090000_gathering_sponsorship_carry_over` 이미 적용(최초 #78 배포 2026-11-30 22:27 KST). `/health` 200. 인증 GET 스모크는 Dev 테스트 계정 자격증명 부재로 BLOCKED. D-13 |
 | REL | 출시: `release/gathering-ha` → `main` 승격 PR(merge commit) · Production 배포/HA 추가형 마이그레이션 운영 DB 적용 · vc17 AAB · Play 업로드 — **각 단계 사용자 승인**, 운영 데이터 무변경, EAS Update(#58) **포함**, 출시 전 실기기 OTA 검증 | TODO | `release/gathering-ha` | 박스 `/workspace/jci-codex/prompts/release.md` |
+| STEP02/#103 | 모임 탭·상세 뒤로가기 검증·보완 (PR #104) | REVIEW | `fix/issue-103-gathering-tab-back` | 588 tests PASS; Android 실기기 PENDING, iOS NOT_RUN |
 
 ## 초대장 연동 (JCI-7, 별도 워크스트림)
 기준: 사용자 지시문 t135u·t138u (2026-11-30) · 설계 `docs/gathering/20-invitation-integration-plan.md` · 결정 D-20, INV-D1~INV-D12, INV-OPEN-1·4·5.

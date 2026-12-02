@@ -384,7 +384,9 @@ describe('로컬 증명사진 API', () => {
       commitPhoto(member, concurrentPayload),
     ]);
     const statuses = [r1.statusCode, r2.statusCode].sort();
-    expect(statuses).toEqual([200, 403]);
+    // 동시 요청은 경합 시점에 따라 403(대기 파일 없음) 또는 409(점유 충돌)로 거절된다.
+    expect(statuses[0]).toBe(200);
+    expect([403, 409]).toContain(statuses[1]);
     const loser = r1.statusCode === 200 ? r2 : r1;
     expect([403, 409]).toContain(loser.statusCode);
     if (loser.statusCode === 409) {

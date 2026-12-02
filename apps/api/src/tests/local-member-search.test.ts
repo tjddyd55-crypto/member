@@ -48,6 +48,8 @@ async function createSearchProfile(input: {
   name: string;
   position?: string;
   memberClass?: 'YB' | 'OB';
+  profileMemberClass?: 'YB' | 'OB';
+  rosterOnly?: boolean;
   linkUserId?: string;
   company?: {
     companyName: string;
@@ -88,12 +90,13 @@ async function createSearchProfile(input: {
       phone: input.phone ?? null,
       birthDate: input.birthDate ?? null,
       joinedAt: input.joinedAt ?? null,
+      memberClass: input.profileMemberClass ?? null,
     },
   });
   profileIds.push(profile.id);
 
   let membershipId: string | undefined;
-  if (input.linkUserId || input.memberClass) {
+  if (!input.rosterOnly && (input.linkUserId || input.memberClass)) {
     const membership = await prisma.localMembership.create({
       data: {
         userId: input.linkUserId ?? (await signup()).id,
@@ -631,6 +634,40 @@ describe('로컬 회원 검색 API', () => {
     expect(selfItem.id).toBe(subject.profile.id);
     expect(selfItem.phone).toBe(targetPhone);
     expect(selfItem.birthDate).toBe('1990-03-15');
+  it('명부만 등록된 회원은 프로필 memberClass로 분류·필터된다', async () => {
+    const tag = randomUUID().slice(0, 6);
+    const name = `명부특우-${tag}`;
+    await createSearchProfile({
+      name,
+      rosterOnly: true,
+      profileMemberClass: 'OB',
+      company: { companyName: `명부회사-${tag}` },
+    });
+
+    const byName = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: name, field: 'name' }),
+      headers: viewer.headers,
+    });
+    expect(byName.statusCode).toBe(200);
+    expect(byName.json().items).toHaveLength(1);
+    expect(byName.json().items[0].memberClass).toBe('OB');
+
+    const obOnly = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: tag, class: 'OB' }),
+      headers: viewer.headers,
+    });
+    expect(obOnly.statusCode).toBe(200);
+    const names = (obOnly.json().items as Array<{ name: string }>).map((i) => i.name);
+    expect(names).toContain(name);
+
+    const ybOnly = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: name, field: 'name', class: 'YB' }),
+      headers: viewer.headers,
+    });
+    expect(ybOnly.json().items).toHaveLength(0);
   });
 
   it('회사명 비공개 시 부회사 포함 회사 필드로는 매칭되지 않는다', async () => {

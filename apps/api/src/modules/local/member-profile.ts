@@ -85,6 +85,7 @@ async function loadMemberBundle(localId: string, memberProfileId: string) {
       helpWanted: true,
       photoOriginalFileId: true,
       profileImageFileId: true,
+      memberClass: true,
       membership: { select: { memberClass: true, userId: true } },
       addresses: true,
       companies: {
@@ -134,7 +135,7 @@ function buildMemberView(profile: Awaited<ReturnType<typeof loadMemberBundle>>):
     introduction: profile.introduction,
     helpOffer: profile.helpOffer,
     helpWanted: profile.helpWanted,
-    memberClass: profile.membership?.memberClass ?? null,
+    memberClass: profile.membership?.memberClass ?? profile.memberClass ?? null,
     hasPhoto: !!(profile.photoOriginalFileId ?? profile.profileImageFileId),
     addresses,
     companies: profile.companies.map((c) => ({

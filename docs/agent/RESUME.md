@@ -8,7 +8,8 @@
 ## ⚠⚠ 최신 지시 (2026-12-02, t147u · D-22) — 아래 모든 내용보다 우선
 - 모임 단독 출시 폐기 → 로컬 회원수첩 + GLOBAL INVITATION 포함 통합 앱 정식 출시(Play·App Store). 실행 순서는 `TASK_QUEUE.md` 상단 STEP 01~26.
 - 총괄 Grok Bot. 코드 작성은 박스 `cursor-agent --model composer-2.5`(D-19), 작업마다 worktree `/workspace/jci-wt-<작업>`(테스트 DB `member_wt<작업>`, `env.sh`가 PWD로 선택). cursor-gate/GPT 예약 경로는 쓰지 않는다.
-- 2026-12-02 14시 KST 기준: develop `7ebcb91`, main `cfa6815`(PR #101 핫픽스·production OTA `bef0d0d4`). 진행: STEP02(PR #104)·STEP03(PR #108) Composer 실행, STEP04(PR #114) 429 테스트 추가 후 CI 대기.
+- 2026-12-02 15:45 KST 기준: develop `1205b8f`, main `cfa6815`(변경 없음). STEP01~07 develop 병합 완료(#116·#114·#117·#104·#118·#108·#119). STEP07b 회비 단순화 PR #120 REVIEW(2차 보강, worktree `/workspace/jci-wt-s07b`). STEP08 P1-09 진행(worktree `/workspace/jci-wt-p109`, 브랜치 `feat/local-p1-09`) → P1-10 → STEP09 PHASE 2.
+- worktree 주의: 공유 node_modules의 `@member/*`·`@prisma/client`는 `/workspace/jci-gathering-ha`를 가리킨다. 패키지·스키마를 바꾸는 작업은 `/workspace/jci-codex/localize-nm.sh <worktree>`로 `@member/*`를 분리하고 prisma client를 worktree 로컬로 복사·generate 한다(공유 client는 develop 스키마로 유지).
 - 사용량 소진 시: 이 섹션에 재개 STEP·브랜치·마지막 커밋을 적고 WAITING_QUOTA. 무한 재시도·유료 모델 전환 금지.
 - 확인 필요: D-OPEN-8(회계연도 12/24 기준 vs 현행 달력 연도).
 

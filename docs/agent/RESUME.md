@@ -1,5 +1,11 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
+## STEP09 진행 (2026-12-02 18:45 KST)
+- develop 병합: #124(P2-03), #125(P2-01·P2-11), #127(P2-02, `cdc4200`), #126(P2-04~07, `028e08a`), #128(P2-08, `45e5645`). 모두 스키마 변경 없음(추가 마이그레이션은 #125만). Dev api·gathering-admin 배포 SUCCESS.
+- **다음 작업**: P2-09 관리자 직접 등록 + CSV/엑셀 대량 등록(미리보기·중복 확인) → P2-10 중복 후보·계정 연결 → 모바일 회원수첩 목록·상세(검색 API 사용) → 내 정보 편집 화면(증명사진 MemberPhotoEditor·주소 AddressSearchField·가족·사업체 연결) → S25 실기기 확인.
+- worktree `jci-wt-p2photo`·`jci-wt-p2edit`·`jci-wt-p2search`는 병합 완료(재사용 금지, 새 작업은 mkwt-full.sh로 새로).
+- 검증 스크립트: `/workspace/jci-codex/verify-wt.sh <worktree>`(패키지 dist 재빌드·generate·migrate·lint·typecheck·test).
+
 ## STEP08 완료 후 다음 (2026-12-02)
 - P1-09 PR #122 병합(`777ca22`), P1-10 PR #123. **다음 작업: STEP09 PHASE 2(P2-01~P2-11, 회원수첩·내 정보, Figma SSdT1N1zyaaOjFBteoksYo)**. 새 worktree는 `/workspace/jci-codex/mkwt-full.sh <이름> <브랜치>`(전용 prisma client·패키지 dist·시드된 DB). 공유 dist 심볼릭에 `npm run build` 하지 말 것.
 - worktree DB `member_wtp109` foundation 시드 없으면 `npm test` 12건 회원수첩 회귀 실패 — CI(깨끗한 DB) 기준 재확인 필요.

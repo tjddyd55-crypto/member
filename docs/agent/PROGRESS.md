@@ -105,6 +105,9 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-02 16:15 | STEP08 P1-09 PR #122 병합 `777ca22`(내 로컬 드로어 진입·A/B/C/D, Codex P2 새로고침 표시 `c195549` 반영, api 688, CI 46830674830). 웹 스크린샷 NOT_RUN(Metro가 worktree 심볼릭 node_modules 미해석) | PR #122 |
 | 2026-12-02 16:30 | STEP08 P1-10 PR #123(PHASE 1 HTTP 통합 테스트·모임 응답 키 회귀, 앱 버그 없음) | PR #123 |
 | 2026-12-02 16:40 | STEP09 P2-01+P2-11 로컬 회원 프로필 PHASE2 스키마·조회·공개범위 API(worktree `jci-wt-p2a`, 마이그레이션 `20261206000000`) | 로컬 커밋 |
+| 2026-12-02 18:45 | STEP09 P2-02 증명사진 PR #127 develop 병합(merge `cdc4200`, head `9b333fb`). Codex 리뷰 P2 2건 반영(commit 원자 점유·중복 commit 409/403, 원본 MIME 그대로 업로드). CI verify PASS(run 46845306731). Dev 배포 SUCCESS(라우트 401 확인) | DONE(develop)·실기기 NOT_RUN |
+| 2026-12-02 18:45 | STEP09 P2-04~07 내 정보 수정 API PR #126 develop 병합(merge `028e08a`, head `f720a77`). Codex 리뷰 P2 4건 반영(주소 삭제 시 레거시 값 정리, 대표 사업체 재조회, 순서 중복 거부, 엄격 날짜). CI verify PASS(run 46846079898). Dev 배포 SUCCESS | DONE(develop)·모바일 편집 화면 TODO |
+| 2026-12-02 18:45 | STEP09 P2-08 회원 검색 API PR #128 develop 병합(merge `45e5645`, head `ad8e3e9`). Codex 리뷰 P2 2건 반영(JS 단일 정렬·커서 일치, 부회사 포함 검색·비공개 미매칭). 로컬 domain 281 + api 718 PASS, CI verify PASS(run 46846974125). Dev 배포 SUCCESS(`/api/local/:id/members` 401) | DONE(develop)·모바일 목록 화면 TODO |
 | 2026-12-02 17:10 | STEP09 P2-04~P2-07 내 정보 수정 API(worktree `jci-wt-p2edit`, 스키마 변경 없음, `local-member-profile-edit.test.ts`) | 로컬 커밋 |
 | 2026-12-02 17:10 | STEP09 P2-02 증명사진 API·모바일 MemberPhoto/Editor(worktree `jci-wt-p2photo`, 스키마 변경 없음) | 로컬 커
 | 2026-12-02 16:40 | STEP09 P2-03 도로명주소 검색 API·Mock/Juso provider·모바일 AddressSearchField(미연결), mock 동작·테스트 700 PASS | worktree feat/local-p2-address-search |

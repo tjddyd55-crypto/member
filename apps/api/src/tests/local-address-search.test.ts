@@ -237,4 +237,10 @@ describe('AddressSearchField 컴포넌트', () => {
     expect(source).toContain('label="주소 검색"');
     expect(source).toContain('api.addressSearch');
   });
+
+  it('검색 결과가 한 페이지보다 많으면 다음 페이지를 이어서 불러온다', () => {
+    const source = readFileSync(new URL('src/features/local/AddressSearchField.tsx', mobile), 'utf8');
+    expect(source).toContain('label="결과 더 보기"');
+    expect(source).toContain('api.addressSearch(searchedKeyword, nextPage, PAGE_SIZE)');
+  });
 });

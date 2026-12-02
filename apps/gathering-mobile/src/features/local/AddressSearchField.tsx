@@ -5,6 +5,8 @@ import { Body, Button, KeyboardSheet, TextField } from '../../design/ui';
 import { theme } from '../../theme';
 import { api, type AddressSearchItem, type AddressSearchResponse } from '../../api/client';
 
+const PAGE_SIZE = 10;
+
 export type AddressFieldValue = {
   postalCode: string;
   roadAddress: string;
@@ -24,6 +26,8 @@ export function AddressSearchField({ label = '주소', value, onChange }: Props)
   const [results, setResults] = useState<AddressSearchResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [page, setPage] = useState(1);
+  const [searchedKeyword, setSearchedKeyword] = useState('');
 
   const close = useCallback(() => {
     if (busy) return;
@@ -42,8 +46,10 @@ export function AddressSearchField({ label = '주소', value, onChange }: Props)
     setBusy(true);
     setError('');
     try {
-      const response = await api.addressSearch(trimmed);
+      const response = await api.addressSearch(trimmed, 1, PAGE_SIZE);
       setResults(response);
+      setPage(1);
+      setSearchedKeyword(trimmed);
     } catch (caught: unknown) {
       setResults(null);
       setError(caught instanceof Error ? caught.message : '주소를 검색하지 못했습니다.');
@@ -51,6 +57,24 @@ export function AddressSearchField({ label = '주소', value, onChange }: Props)
       setBusy(false);
     }
   }, [keyword]);
+
+  const loadMore = useCallback(async () => {
+    if (!results || busy || !searchedKeyword) return;
+    const nextPage = page + 1;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await api.addressSearch(searchedKeyword, nextPage, PAGE_SIZE);
+      setResults({ ...response, items: [...results.items, ...response.items] });
+      setPage(nextPage);
+    } catch (caught: unknown) {
+      setError(caught instanceof Error ? caught.message : '주소를 더 불러오지 못했습니다.');
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, page, results, searchedKeyword]);
+
+  const hasMore = Boolean(results && results.items.length < results.total && results.items.length >= page * PAGE_SIZE);
 
   const selectItem = useCallback(
     (item: AddressSearchItem) => {
@@ -136,6 +160,9 @@ export function AddressSearchField({ label = '주소', value, onChange }: Props)
                   </Text>
                 </Pressable>
               ))}
+              {hasMore ? (
+                <Button label="결과 더 보기" variant="secondary" loading={busy} onPress={() => void loadMore()} />
+              ) : null}
               {results && results.items.length === 0 ? (
                 <Text style={{ ...theme.typography.bodySmall, color: theme.colors.text.secondary }}>
                   검색 결과가 없습니다.

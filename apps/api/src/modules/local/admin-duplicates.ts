@@ -356,7 +356,7 @@ async function listUnlinkedMemberships(localId: string, query: z.infer<typeof un
     },
   });
   const page = rows.slice(0, query.limit);
-  const nextCursor = rows.length > query.limit ? rows[query.limit]!.id : null;
+  const nextCursor = rows.length > query.limit ? page[page.length - 1]!.id : null;
   return {
     items: page.map(({ id, role, user }) => ({
       membershipId: id,

@@ -234,10 +234,18 @@ describe('로컬 중복 후보·연결 제안', () => {
       .find((i) => i.membershipId === targetMembership.id);
     expect(matched?.suggestionCount).toBeGreaterThan(0);
 
-    if (page1.nextCursor) {
-      const second = await call('GET', `unlinked-memberships?limit=50&cursor=${encodeURIComponent(page1.nextCursor)}`);
-      expect(second.statusCode).toBe(200);
+    const allIds = (full.json() as { items: Array<{ membershipId: string }> }).items.map((i) => i.membershipId);
+    const paged: string[] = [];
+    let cursor: string | null = null;
+    for (let guard = 0; guard < allIds.length + 2; guard += 1) {
+      const res = await call('GET', `unlinked-memberships?limit=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+      expect(res.statusCode).toBe(200);
+      const body = res.json() as { items: Array<{ membershipId: string }>; nextCursor: string | null };
+      paged.push(...body.items.map((i) => i.membershipId));
+      cursor = body.nextCursor;
+      if (!cursor) break;
     }
+    expect(paged).toEqual(allIds);
     expect((await call('GET', 'unlinked-memberships?limit=0')).statusCode).toBe(400);
     expectError(await call('GET', 'unlinked-memberships', undefined, member), 403, 'LOCAL_FORBIDDEN');
   });

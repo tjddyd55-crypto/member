@@ -204,6 +204,56 @@ export type LocalMemberProfileDetail = {
   families: LocalMemberFamily[];
 };
 
+export type LocalAdminStructuredAddress = {
+  postalCode: string;
+  roadAddress: string;
+  jibunAddress?: string | null;
+  detailAddress?: string | null;
+};
+
+export type LocalAdminMemberCompanyInput = {
+  companyName?: string;
+  position?: string | null;
+  industry?: string | null;
+};
+
+export type LocalAdminMemberProfileWriteBody = {
+  name: string;
+  memberNumber?: string | null;
+  phone?: string | null;
+  birthDate?: string | null;
+  joinedAt?: string | null;
+  memberClass?: 'YB' | 'OB';
+  position?: string | null;
+  company?: LocalAdminMemberCompanyInput;
+  homeAddress?: LocalAdminStructuredAddress;
+  workAddress?: LocalAdminStructuredAddress;
+};
+
+export type LocalAdminMemberCreateResponse = { profile: { id: string; name: string } };
+export type LocalAdminMemberPatchResponse = { profile: { id: string } };
+
+export type LocalAdminImportPreviewRow = {
+  index: number;
+  values: Record<string, string | null>;
+  errors: string[];
+  duplicateInFile: string[];
+  duplicateExisting: string[];
+};
+
+export type LocalAdminImportPreviewResponse = {
+  previewToken: string;
+  expiresInSeconds: number;
+  rows: LocalAdminImportPreviewRow[];
+  summary: { total: number; withErrors: number; withDuplicates: number };
+};
+
+export type LocalAdminImportCommitResponse = {
+  createdCount: number;
+  skippedCount: number;
+  profileIds: string[];
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,

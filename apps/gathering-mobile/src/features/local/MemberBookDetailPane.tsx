@@ -5,6 +5,7 @@ import { ApiError, api, type LocalMemberProfileDetail } from '../../api/client';
 import { ErrorState, LoadingState } from '../../design/ui';
 import { theme } from '../../theme';
 import { MemberPhoto } from './MemberPhoto';
+import { isLocalAdminRole } from './admin-member-form';
 import {
   MEMBER_BOOK_COLORS,
   MEMBER_BOOK_DETAIL_PHOTO,
@@ -169,16 +170,33 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
         />
       }
     >
-      {viewerMemberProfileId === memberProfileId ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="내 정보 편집"
-          onPress={() => router.push('/(app)/local/me/edit')}
-          style={styles.editLink}
-        >
-          <Text style={styles.editLinkLabel}>편집</Text>
-        </Pressable>
-      ) : null}
+      <View style={styles.editRow}>
+        {viewerMemberProfileId === memberProfileId ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="내 정보 편집"
+            onPress={() => router.push('/(app)/local/me/edit')}
+            style={styles.editLink}
+          >
+            <Text style={styles.editLinkLabel}>편집</Text>
+          </Pressable>
+        ) : null}
+        {isLocalAdminRole(viewerRole) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="관리자 수정"
+            onPress={() =>
+              router.push({
+                pathname: '/(app)/local/admin/member-edit',
+                params: { memberProfileId },
+              })
+            }
+            style={styles.editLink}
+          >
+            <Text style={styles.editLinkLabel}>관리자 수정</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       <View style={styles.hero}>
         <View style={styles.photoWrap}>
@@ -341,6 +359,7 @@ const styles = StyleSheet.create({
   feedbackText: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 13, textAlign: 'center' },
   listLink: { alignSelf: 'center', padding: theme.space[12] },
   listLinkLabel: { color: MEMBER_BOOK_COLORS.navy, fontSize: 15, fontWeight: '600' },
-  editLink: { alignSelf: 'flex-end', paddingHorizontal: theme.space[8], paddingVertical: theme.space[4] },
+  editRow: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: theme.space[4] },
+  editLink: { paddingHorizontal: theme.space[8], paddingVertical: theme.space[4] },
   editLinkLabel: { color: MEMBER_BOOK_COLORS.navy, fontSize: 14, fontWeight: '700' },
 });

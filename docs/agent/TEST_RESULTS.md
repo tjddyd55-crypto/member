@@ -474,3 +474,52 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-02 | 실기기 재실행·계정 전환·딥링크 | — | NOT_RUN | 상위 에이전트 확인 예정 |
 | 2026-12-02 | iOS | — | NOT_RUN | B-005 |
 | 2026-12-02 | Cursor Bugbot | — | NOT_RUN | STEP03 정책상 미실행 |
+
+## STEP06 #112 — 초대·사진 폴더 원터치 링크 (2026-12-02)
+
+| 테스트명 | 방법 | 결과 | Android/iOS 실기기 |
+|---|---|---|---|
+| 안정 초대 링크 반복·재시작·동시(5건) | `gathering-one-tap-links.test.ts` | PASS | NOT_RUN |
+| 폐기·만료 후 새 URL, 옛 토큰 차단 | 동일 | PASS | NOT_RUN |
+| 승인 필요 모임 승인 흐름 | 동일 | PASS | NOT_RUN |
+| INVITE_MANAGE 403·타 모임 격리·랜덤 토큰 호환 | 동일 | PASS | NOT_RUN |
+| 감사로그 토큰 평문 미기록 | 동일 | PASS | NOT_RUN |
+| 사진 폴더 upload-link 반복·동시·공개 접근 | 동일 | PASS | NOT_RUN |
+| 모바일 관리·UploadLinkPanel 소스 검사 | 동일 | PASS | NOT_RUN |
+| 전체 회귀 | `npm test` (70 files / 565 tests) | PASS | NOT_RUN |
+| 타입·린트 | `npm run typecheck`, `npm run lint` | PASS | NOT_RUN |
+
+## STEP02 PR104 — 모임 뒤로가기 검증·보완 (Issue #103, 2026-12-02)
+
+브랜치 `fix/issue-103-gathering-tab-back` · `origin/develop`(`7ebcb91`) rebase 후 수정 · 서버 런타임 변경 없음.
+
+| 명령 | 결과 | 증빙 |
+|---|---|---|
+| `npm test` (env.sh, 로컬 Postgres) | PASS | 70 files / **588** tests |
+| `npm run typecheck` | PASS | 종료 코드 0 |
+| `npm run lint` | PASS | 종료 코드 0 |
+
+### 경로별 뒤로 동작 (코드 추적 + 단위·소스 테스트)
+
+| # | 경로 | Android 하드웨어 (AppChrome) | 앱 헤더 뒤로 | iOS 스와이프 (Stack) | 수정 |
+|---|---|---|---|---|---|
+| 1 | 모임 목록 → 모임 홈 → **회원 탭** → 뒤로 → **같은 모임 홈**(view=home) | `shouldReturnToGroupHome` → `setParams({ view:'home' })` | 하단 탭 화면: 전용 헤더 뒤로 없음(드로어·하드웨어만) | `headerShown:false` Stack 기본 제스처; 탭 URL은 `?view=` 유지 | 없음(기존) |
+| 2 | **사진 탭** → 뒤로 → 모임 홈 | 동일 | 동일 | 동일 | 없음 |
+| 3 | **일정 탭** → 뒤로 → 모임 홈 | 동일 | 동일 | 동일 | 없음 |
+| 4 | **회계 탭** → 뒤로 → 모임 홈 | 동일 | 동일 | 동일 | 없음 |
+| 5 | **자료실 탭** → 뒤로 → 모임 홈 | 동일 (`documents` 라우트는 `?view=documents` 리다이렉트) | 동일 | 동일 | 없음 |
+| 6 | **회원 상세**(찬조·협찬) → 회원 탭 | 스택 있음: `null`(네이티브 pop). 없음: `hardwareBackDestination` → `?view=members` | 닫기: `router.back()` | pop 시 회원 탭 유지(진입 스택 가정) | **보완** (`groupHomeHref`·`groupTabBackView`) |
+| 7 | **사진 상세**(앨범/폴더) → 사진 탭 | 스택 없음: `?view=photos` | `AlbumGallery` 헤더: `back` 또는 `groupHomeHref` | pop 또는 폴백 | **보완** (헤더·하드웨어 view 복원) |
+| 8 | **일정 상세** → 일정 탭 | 스택 없음: `?view=schedule` | `[eventId].tsx` 헤더 동일 규칙 | pop 또는 폴백 | **보완** |
+| 9 | **회계 상세**/입력(`finance/add` 등) → 진입 화면 | 스택 있음: pop(`EntryFormScreen` 등). 없음: `?view=finance` | 폼·상세는 `router.back()` (EntryForm 변경 없음) | pop | **보완** (하드웨어·탭 view만; `/finance/*`는 `/events`보다 먼저 매칭) |
+| 10 | **모임 홈**(view=home) → 전체 모임 목록 | `hardwareBackDestination` → `/(app)/groups` | 전역 헤더에 뒤로 아이콘 없음 | 단일 화면이면 제스처 무발; reset 진입 후 스택 1칸이면 하드웨어와 동일 규칙 | 없음 |
+
+실기기: Android **NOT_RUN(PENDING)**(상위 에이전트) · iOS **NOT_RUN** (B-005).
+
+### STEP06 #112 orchestrator 리뷰 보강 (2026-12-02 KST)
+- 리뷰 지적: 안정 초대 링크가 생성 시점의 requiresApproval을 고정 → 모임이 나중에 승인 필요로 바꿔도 기존 링크로 즉시 가입 가능. 수정: 안정 링크는 미리보기·수락 시 모임의 현재 `inviteRequiresApproval`을 따름(레거시 초대는 스냅샷 유지).
+- 테스트 추가: '링크 복사 후 모임 승인 설정을 켜면 같은 안정 링크도 현재 설정(승인 대기)을 따른다'. one-tap 13/13, 전체 api 607 + domain 279 PASS, typecheck/lint PASS.
+
+### STEP03 PR108 Bugbot 1회 반영 (2026-12-02 KST)
+- Bugbot(abf5444, Medium) "Ignored restore can stick booting": 부팅 중 로그인/가입이 epoch를 올려 초기 복구가 ignored되고 그 로그인이 실패하면 booting 고착. 수정: login/register 실패 시 epoch가 그대로면 booting→ready(로그인 화면 노출), 예외는 그대로 전달.
+- 테스트 추가 1건(session-recovery 30/30). 전체 api 637 + domain 279 PASS, typecheck/lint PASS. Bugbot 재실행 안 함(1회 정책). 실기기 S25/iOS NOT_RUN.

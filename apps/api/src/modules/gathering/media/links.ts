@@ -1,10 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto';
+import type { GatheringUploadLink } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { MEDIA_PAGE_LIMIT } from '@member/gathering-domain';
 import { AppError } from '../../../lib/errors.js';
 import { prisma } from '../../../lib/prisma.js';
 import { writeGatheringAudit } from '../audit.js';
 import { GatheringAuditAction } from '../constants.js';
+import {
+  isStableGatheringUploadLink,
+  stableGatheringUploadToken,
+  uploadLinkPublicPath,
+} from '../crypto.js';
 import { lockGroup } from '../locks.js';
 import { gatheringPublicGalleryLimiter, gatheringUploadLimiter } from '../rate-limit.js';
 import { cursorFilter, decodeMediaCursor, encodeMediaCursor } from './present.js';
@@ -45,6 +51,93 @@ async function assertLinkManager(userId: string, groupId: string) {
     throw new AppError(403, 'FORBIDDEN', '회장이나 총무만 업로드 링크를 관리합니다.');
   }
   return access;
+}
+
+function pickUsableStableUploadLink(
+  rows: GatheringUploadLink[],
+  now = Date.now(),
+): GatheringUploadLink | null {
+  for (const row of rows) {
+    if (!isStableGatheringUploadLink(row)) continue;
+    if (row.revokedAt) continue;
+    if (row.pausedAt) continue;
+    if (row.expiresAt.getTime() <= now) continue;
+    return row;
+  }
+  return null;
+}
+
+type UploadLinkDb = Pick<typeof prisma, 'gatheringUploadLink'>;
+
+async function findUsableStableUploadLink(
+  groupId: string,
+  filter: { eventId?: string; folderId?: string },
+  client: UploadLinkDb = prisma,
+) {
+  const now = new Date();
+  const rows = await client.gatheringUploadLink.findMany({
+    where: {
+      groupId,
+      revokedAt: null,
+      pausedAt: null,
+      expiresAt: { gt: now },
+      ...(filter.folderId ? { folderId: filter.folderId } : { eventId: filter.eventId }),
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+  return pickUsableStableUploadLink(rows);
+}
+
+export async function getOrCreateUploadLinkUrl(
+  userId: string,
+  groupId: string,
+  target: { eventId?: string; folderId?: string },
+) {
+  await assertLinkManager(userId, groupId);
+  if (!target.eventId === !target.folderId) {
+    throw new AppError(400, 'LINK_TARGET', '행사 또는 폴더 중 하나만 지정하세요.');
+  }
+  if (target.eventId) {
+    const event = await prisma.gatheringEvent.findFirst({
+      where: { id: target.eventId, groupId, deletedAt: null },
+    });
+    if (!event) throw new AppError(404, 'EVENT_NOT_FOUND', '행사를 찾을 수 없습니다.');
+  }
+  if (target.folderId) {
+    const folder = await prisma.gatheringMediaFolder.findFirst({
+      where: { id: target.folderId, groupId, deletedAt: null },
+    });
+    if (!folder) throw new AppError(404, 'FOLDER_NOT_FOUND', '사진 폴더를 찾을 수 없습니다.');
+  }
+
+  const existing = await findUsableStableUploadLink(groupId, target);
+  if (existing) {
+    const token = stableGatheringUploadToken(existing.id);
+    return { url: uploadLinkPublicPath(token) };
+  }
+
+  const created = await prisma.$transaction(async (tx) => {
+    await lockGroup(tx, groupId);
+    const again = await findUsableStableUploadLink(groupId, target, tx);
+    if (again) return again;
+    const placeholder = randomBytes(24).toString('hex');
+    const link = await tx.gatheringUploadLink.create({
+      data: {
+        groupId,
+        eventId: target.eventId ?? null,
+        folderId: target.folderId ?? null,
+        tokenHash: hashToken(placeholder),
+        expiresAt: new Date(Date.now() + LINK_TTL_MS),
+        createdByUserId: userId,
+      },
+    });
+    const token = stableGatheringUploadToken(link.id);
+    return tx.gatheringUploadLink.update({
+      where: { id: link.id },
+      data: { tokenHash: hashToken(token) },
+    });
+  });
+  return { url: uploadLinkPublicPath(stableGatheringUploadToken(created.id)) };
 }
 
 export async function createUploadLink(

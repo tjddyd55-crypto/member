@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Share, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import type { GatheringInviteView, GatheringMemberView } from '@member/contracts';
+import type { GatheringMemberView } from '@member/contracts';
 import { api } from '../../../../src/api/client';
 import {
   Body,
@@ -15,30 +15,23 @@ import {
   Title,
 } from '../../../../src/design/ui';
 import { useAppAlert } from '../../../../src/design/dialog';
+import { useToast } from '../../../../src/design/toast';
 import { theme } from '../../../../src/theme';
 
-function inviteState(invite: GatheringInviteView) {
-  if (invite.revokedAt) return '폐기됨';
-  if (new Date(invite.expiresAt).getTime() < Date.now()) return '만료됨';
-  return `사용 ${invite.useCount}회`;
-}
-
 export default function ManageScreen() {
+  const toast = useToast();
   const { alert, dialog } = useAppAlert();
   const [memberBusy, setMemberBusy] = useState(false);
   const [memberError, setMemberError] = useState('');
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteError, setInviteError] = useState('');
   const params = useLocalSearchParams<{ groupId: string }>();
   const groupId = typeof params.groupId === 'string' ? params.groupId : '';
   const [canInvite, setCanInvite] = useState(false);
   const [canSettings, setCanSettings] = useState(false);
   const [canManage, setCanManage] = useState(false);
   const [approval, setApproval] = useState(false);
-  const [invites, setInvites] = useState<GatheringInviteView[]>([]);
   const [pending, setPending] = useState<GatheringMemberView[]>([]);
-  const [issuedId, setIssuedId] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
 
@@ -53,7 +46,6 @@ export default function ManageScreen() {
       setCanSettings(settings);
       setCanManage(members);
       setApproval(group.inviteRequiresApproval);
-      if (inviteAllowed) setInvites((await api.invites(groupId)).items);
       if (members) setPending((await api.members(groupId, 'PENDING')).items);
       setStatus('ready');
     } catch (caught) {
@@ -66,39 +58,21 @@ export default function ManageScreen() {
     void load();
   }, [load]);
 
-  const createInvite = async () => {
-    setError(null);
-    setCopied(false);
+  const copyInviteLink = async () => {
+    if (inviteBusy) return;
+    setInviteBusy(true);
+    setInviteError('');
     try {
-      const created = await api.createInvite(groupId);
-      setIssuedId(created.invite.id);
-      setLink(created.link);
-      const listed = await api.invites(groupId);
-      setInvites(listed.items);
+      const { url } = await api.inviteLink(groupId);
+      await Clipboard.setStringAsync(url);
+      toast('복사되었습니다');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : '초대 링크를 만들지 못했습니다.');
+      const text =
+        caught instanceof Error ? caught.message : '초대 링크를 복사하지 못했습니다. 다시 시도하세요.';
+      setInviteError(text);
+    } finally {
+      setInviteBusy(false);
     }
-  };
-
-  const copyLink = async () => {
-    if (!link) return;
-    await Clipboard.setStringAsync(link);
-    setCopied(true);
-  };
-
-  const shareLink = async () => {
-    if (!link) return;
-    await Share.share({ message: `모임 초대 링크입니다.\n${link}`, title: '모임 초대' });
-  };
-
-  const revokeInvite = async (inviteId: string) => {
-    await api.revokeInvite(groupId, inviteId);
-    if (inviteId === issuedId) {
-      setIssuedId(null);
-      setLink(null);
-      setCopied(false);
-    }
-    if (canInvite) setInvites((await api.invites(groupId)).items);
   };
 
   async function resolveMember(action: () => Promise<unknown>) {
@@ -142,45 +116,11 @@ export default function ManageScreen() {
           {canInvite ? (
             <>
               <Button
-                label={invites.length > 0 ? '초대 링크 다시 발급' : '초대 링크 만들기'}
-                onPress={() => void createInvite()}
+                label="초대 링크 복사"
+                disabled={inviteBusy}
+                onPress={() => void copyInviteLink()}
               />
-              {link ? (
-                <View style={{ gap: theme.space[8] }}>
-                  <Notice>이 주소는 지금만 전체 표시됩니다. 복사하거나 공유해 두세요.</Notice>
-                  <Text selectable style={{ color: theme.colors.text.primary }}>
-                    {link}
-                  </Text>
-                  <Button
-                    label={copied ? '복사했습니다' : '링크 복사'}
-                    variant="secondary"
-                    onPress={() => void copyLink()}
-                  />
-                  <Button
-                    label="공유 (카카오 등)"
-                    variant="secondary"
-                    onPress={() => void shareLink()}
-                  />
-                </View>
-              ) : null}
-              {error ? <FormError>{error}</FormError> : null}
-              <Body>발급한 링크</Body>
-              {invites.length === 0 ? <Body>아직 없습니다.</Body> : null}
-              {invites.map((invite) => (
-                <View key={invite.id} style={{ gap: theme.space[8] }}>
-                  <Text style={{ color: theme.colors.text.primary }}>
-                    {new Date(invite.expiresAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
-                    까지 · {inviteState(invite)}
-                  </Text>
-                  {invite.revokedAt ? null : (
-                    <Button
-                      label="폐기"
-                      variant="secondary"
-                      onPress={() => void revokeInvite(invite.id)}
-                    />
-                  )}
-                </View>
-              ))}
+              {inviteError ? <FormError>{inviteError}</FormError> : null}
             </>
           ) : null}
           {memberError ? <FormError>{memberError}</FormError> : null}
@@ -246,6 +186,7 @@ export default function ManageScreen() {
                 </View>
               ))
             : null}
+          {canManage && pending.length === 0 ? <Body>승인 대기 중인 회원이 없습니다.</Body> : null}
         </View>
       ) : null}
     </Screen>

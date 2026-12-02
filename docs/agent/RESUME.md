@@ -1,5 +1,11 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
+## STEP09 진행 3 (2026-12-02 19:50 KST)
+- develop 병합: #134(P2-10, `2534317`), #135(P2-13 내 정보 편집, `7917f6e`). Dev JUSO 실연동 확인(provider juso).
+- **다음 작업**: P2-09 관리자 등록/가져오기·P2-10 중복 후보 모바일 관리자 UI(Figma 06) → S25 실기기 확인(내 정보 편집·회원수첩) → STEP10(PHASE 3).
+- NOT_RUN: S25 실기기, 실제 사진 업로드(dev R2), 360/390/430 시각 확인, 인증 dev에서 P2-10 관리자 성공 경로.
+- 병합 완료 worktree `jci-wt-p210`·`jci-wt-p2myinfo` 재사용 금지.
+
 ## STEP09 진행 2 (2026-12-02 19:10 KST)
 - develop 병합: #131(P2-09 API, `c0003b1`, 마이그레이션 `20261207000000_member_profile_roster_class`), #132(P2-12 모바일 회원수첩 목록·상세, `5f5f288`). Dev 배포 SUCCESS. Dev JUSO 실연동 PASS(provider juso).
 - **다음 작업**: P2-10 중복 후보·관리자 확인 계정 연결(기존 `admin-profile-link.ts` 재사용, 자동 연결·병합 금지) → P2-09 관리자 등록/가져오기 UI(모바일 로컬 관리자 Figma 06) → 모바일 내 정보 편집 화면(MemberPhotoEditor 3:4·AddressSearchField·가족·사업체, P2-04~07 API) → S25 확인.

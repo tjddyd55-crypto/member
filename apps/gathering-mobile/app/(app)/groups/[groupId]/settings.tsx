@@ -1,66 +1,113 @@
-import { useInvalidatedRefresh, useRefreshLoad } from '../../../../src/state/useInvalidatedRefresh';
-import { useCallback, useRef, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
-import type { GatheringFinanceSummary, GatheringGroupDetail } from '@member/contracts';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import type { GatheringGroupDetail } from '@member/contracts';
 import { api } from '../../../../src/api/client';
-import { Body, Button, ErrorState, LoadingState, Notice, Screen, Title } from '../../../../src/design/ui';
-
-function formatRange(startsAt: string, endsAt: string) {
-  const options: Intl.DateTimeFormatOptions = { timeZone: 'Asia/Seoul', dateStyle: 'long' };
-  return `${new Date(startsAt).toLocaleDateString('ko-KR', options)} ~ ${new Date(endsAt).toLocaleDateString('ko-KR', options)}`;
-}
+import { ErrorState, LoadingState, Screen, Title } from '../../../../src/design/ui';
+import { useInvalidatedRefresh } from '../../../../src/state/useInvalidatedRefresh';
+import { theme } from '../../../../src/theme';
+import { BasicSection } from '../../../../src/features/group/settings/BasicSection';
+import { MembersSection } from '../../../../src/features/group/settings/MembersSection';
+import { OfficersSection } from '../../../../src/features/group/settings/OfficersSection';
+import {
+  resolveSettingsSection,
+  SETTINGS_SECTION_LABELS,
+  type SettingsSectionId,
+  visibleSettingsSections,
+} from '../../../../src/features/group/settings/sections';
 
 export default function GroupSettingsScreen() {
-  const params = useLocalSearchParams<{ groupId: string }>();
+  const params = useLocalSearchParams<{ groupId: string; section?: string }>();
   const groupId = typeof params.groupId === 'string' ? params.groupId : '';
   const [group, setGroup] = useState<GatheringGroupDetail | null>(null);
-  const [summary, setSummary] = useState<GatheringFinanceSummary | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
 
-  const selectedYear = useRef<number | undefined>(undefined);
-  const read = useCallback(async (year?: number) => {
-    if (year !== undefined) selectedYear.current = year;
-    setMessage('');
+  const load = useCallback(async () => {
     setStatus('loading');
     try {
-      const [nextGroup, nextSummary] = await Promise.all([api.group(groupId), api.finance(groupId, selectedYear.current)]);
-      setGroup(nextGroup);
-      setSummary(nextSummary);
+      setGroup(await api.group(groupId));
       setStatus('ready');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '설정을 불러오지 못했습니다.');
+      setMessage(error instanceof Error ? error.message : '모임 설정을 불러오지 못했습니다.');
       setStatus('error');
     }
   }, [groupId]);
 
-  const load = useRefreshLoad(read);
-  useInvalidatedRefresh(groupId, 'finance', load);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  const selected = summary?.years.find((item) => item.year === summary.year) ?? null;
+  useInvalidatedRefresh(groupId, 'group', load);
+
+  const visible = group ? visibleSettingsSections(group.permissions) : [];
+  const sectionParam = typeof params.section === 'string' ? params.section : undefined;
+  const active = resolveSettingsSection(sectionParam, visible);
+
+  const selectSection = (id: SettingsSectionId) => {
+    if (id === active) return;
+    router.setParams({ section: id });
+  };
 
   return (
     <Screen>
       <Title>모임 설정</Title>
       {status === 'loading' ? <LoadingState /> : null}
       {status === 'error' ? <ErrorState message={message} onRetry={() => void load()} /> : null}
-      {status === 'ready' && group && summary && selected ? (
-        <>
-          <Body>회계연도는 매년 1월 1일부터 12월 31일까지입니다 (자동).</Body>
-          <Notice>{`${selected.year} 회계연도 ${selected.status === 'CLOSED' ? '마감' : '열림'}`}</Notice>
-          <Notice>{formatRange(selected.startsAt, selected.endsAt)}</Notice>
-          <Body>볼 회계연도</Body>
-          {summary.years.map((item) => (
-            <Button
-              key={item.year}
-              label={item.year === summary.year ? `${item.year} 보는 중` : `${item.year}`}
-              variant={item.year === summary.year ? 'primary' : 'secondary'}
-              onPress={() => void load(item.year)}
-            />
-          ))}
-          {message ? <Notice>{message}</Notice> : null}
-        </>
+      {status === 'ready' && visible.length > 0 ? (
+        <View style={styles.stack}>
+          {visible.length > 1 ? (
+            <View style={styles.segmentRow}>
+              {visible.map((id) => (
+                <Pressable
+                  key={id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active === id }}
+                  onPress={() => selectSection(id)}
+                  style={[styles.segment, active === id ? styles.segmentActive : null]}
+                >
+                  <Text
+                    style={[styles.segmentLabel, active === id ? styles.segmentLabelActive : null]}
+                    numberOfLines={1}
+                  >
+                    {SETTINGS_SECTION_LABELS[id]}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {active === 'basic' ? <BasicSection groupId={groupId} /> : null}
+          {active === 'officers' ? <OfficersSection groupId={groupId} /> : null}
+          {active === 'members' ? <MembersSection groupId={groupId} /> : null}
+        </View>
       ) : null}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: theme.space[16] },
+  segmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[8] },
+  segment: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: theme.space[8],
+    borderRadius: theme.radius[8],
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.colors.border.default,
+    backgroundColor: theme.colors.bg.subtle,
+  },
+  segmentActive: {
+    backgroundColor: theme.colors.primary.default,
+    borderColor: theme.colors.primary.default,
+  },
+  segmentLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.text.primary,
+  },
+  segmentLabelActive: { color: '#fff' },
+});

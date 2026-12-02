@@ -33,6 +33,13 @@ enum PrivacyVisibility {
   PRIVATE
 }
 
+enum MemberAddressKind {
+  HOME
+  WORK
+  MAIL
+  GIFT
+}
+
 enum BirthCalendarType {
   SOLAR
   LUNAR
@@ -108,6 +115,7 @@ model Local {
   positionMasters      PositionMaster[]
   positionHistories    MemberPositionHistory[]
   privacySettings      PrivacySetting[]
+  memberAddresses      MemberAddress[]
   fileObjects          FileObject[]
   events               Event[]
   notices              Notice[]
@@ -400,9 +408,18 @@ model MemberProfile {
   weddingAnniversary   DateTime?
   homeAddress          String?
   homePhone            String?
+  homeFax              String?
   hobby                String?
   specialty            String?
   introduction         String?
+  helpOffer            String?
+  helpWanted           String?
+  photoOriginalFileId  String?
+  photoCropX           Int?
+  photoCropY           Int?
+  photoCropWidth       Int?
+  photoCropHeight      Int?
+  photoUpdatedAt       DateTime?
   adminMemo            String?
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
@@ -414,6 +431,7 @@ model MemberProfile {
   membership         LocalMembership?
   companies          MemberCompany[]
   families           MemberFamily[]
+  addresses          MemberAddress[]
   businessCard       MemberBusinessCard?
   positionHistories  MemberPositionHistory[]
   profileLinks       LocalMemberProfileLink[]
@@ -435,6 +453,11 @@ model MemberCompany {
   phone           String?
   fax             String?
   website         String?
+  email           String?
+  businessField   String?
+  description     String?
+  services        String?
+  sortOrder       Int      @default(0)
   isPrimary       Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -443,6 +466,26 @@ model MemberCompany {
   member  MemberProfile @relation(fields: [memberProfileId], references: [id])
 
   @@index([localId, memberProfileId])
+}
+
+model MemberAddress {
+  id              String            @id @default(cuid())
+  localId         String
+  memberProfileId String
+  kind            MemberAddressKind
+  postalCode      String?
+  roadAddress     String?
+  jibunAddress    String?
+  detailAddress   String?
+  sameAsKind      MemberAddressKind?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  local  Local         @relation(fields: [localId], references: [id])
+  member MemberProfile @relation(fields: [memberProfileId], references: [id])
+
+  @@unique([memberProfileId, kind])
+  @@index([localId])
 }
 
 model MemberFamily {
@@ -454,9 +497,12 @@ model MemberFamily {
   birthDate       DateTime?
   phone           String?
   memo            String?
-  sortOrder       Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  sortOrder        Int       @default(0)
+  consentAt        DateTime?
+  consentByUserId  String?
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   local  Local         @relation(fields: [localId], references: [id])
   member MemberProfile @relation(fields: [memberProfileId], references: [id])

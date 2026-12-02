@@ -53,7 +53,7 @@ describe('member-book helpers', () => {
         joinedAt: '2015-06-01',
         memberNumber: 'JCI-1',
       }),
-    ).toBe('2015-06-01 · JCI-1');
+    ).toBe('가입 2015-06-01 · JCI-1');
   });
 
   it('buildMemberBookRowLines는 있는 필드만 조합한다', () => {

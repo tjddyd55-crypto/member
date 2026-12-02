@@ -176,7 +176,7 @@ export function formatMemberBookListContactLine(
     : null;
   if (birth) parts.push(birth);
   const joined = item.joinedAt?.trim();
-  if (joined) parts.push(joined);
+  if (joined) parts.push(`가입 ${joined}`);
   const number = item.memberNumber?.trim();
   if (number) parts.push(number);
   return parts.length ? parts.join(' · ') : null;

@@ -775,3 +775,8 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - #135 P2-13 → develop `7917f6e`: domain 281 + api 762 PASS, CI verify PASS(run 46863186323). Codex P2 2건(섹션 저장 시 타 섹션 미저장 편집 유지, `beforeRemove` 이탈 확인) 반영.
 - Dev JUSO: 인증된 dev 테스트 계정으로 `GET /api/local/address-search?keyword=고양시 장항동` → 200, `provider: juso`, total 1560(목 아님). 박스에서 JUSO 직접 호출이 빈 응답이던 것과 달리 dev API 경유는 정상.
 - Dev 배포: `/health` 200, P2-10 관리자 경로 비인증 401(라우트 존재). 인증 관리자 성공 경로·S25 실기기·실제 사진 업로드: NOT_RUN. Bugbot: NOT_RUN(미사용).
+
+## STEP09 관리자 UI 병합 확인 (2026-12-02 20:40 KST)
+- #137 P2-09 관리자 UI → develop `e1391b3`: 로컬 lint·typecheck·domain 281 + api 776 PASS(신규 9), CI verify PASS(develop run 46869976502). Bugbot SKIPPED(UI 전용, 권한 로직 무변경).
+- #138 P2-10 관리자 UI → develop `c948f60`: 로컬 lint·typecheck·domain 281 + api 783 PASS(연결 본문 빌더 부정 테스트, POST가 확인 핸들러 한 곳에서만 호출됨을 검증하는 소스 테스트 추가), CI verify PASS(develop run 46872887269). Bugbot SKIPPED.
+- NOT_RUN: S25 실기기, 360/390/430 시각 확인, 실제 파일 업로드 E2E, dev 인증 관리자 성공 경로, 실제 사진 업로드(dev R2).

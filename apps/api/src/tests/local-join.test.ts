@@ -155,7 +155,6 @@ describe('내 로컬 및 수동 가입 요청', () => {
 
   it.each([
     ['ACTIVE', 409, 'LOCAL_ALREADY_MEMBER'],
-    ['REJECTED', 409, 'LOCAL_REQUEST_REJECTED'],
     ['SUSPENDED', 403, 'LOCAL_SUSPENDED'],
   ] as const)('%s 상태를 표시하고 가입 요청을 거부한다', async (status, httpStatus, code) => {
     await createMembership(status);
@@ -183,6 +182,51 @@ describe('내 로컬 및 수동 가입 요청', () => {
         targetType: 'LocalMembership', targetId: membership.id, metaJson: null,
       }),
     ]);
+  });
+
+  it('거절된 요청은 같은 행으로 다시 신청하고 거절 감사로그를 남긴다', async () => {
+    const approvedAt = new Date('2020-01-01T00:00:00.000Z');
+    const membership = await prisma.localMembership.create({
+      data: {
+        userId: user.id, localId, status: 'REJECTED', role: 'LOCAL_ADMIN', memberClass: 'YB',
+        memberProfileId: profileIds[0], joinedAt: approvedAt, approvedAt, approvedByUserId: other.id,
+      },
+    });
+    const reason = '가상 거절 사유';
+    const rejection = await prisma.auditLog.create({
+      data: {
+        action: 'LOCAL_JOIN_REJECTED', actorUserId: other.id, localId, targetId: membership.id,
+        targetType: 'LocalMembership', metaJson: JSON.stringify({ membershipId: membership.id, reason }),
+      },
+    });
+    const foreign = await createMembership('REJECTED', otherLocalId, other.id);
+
+    const responses = await Promise.all([join(), join()]);
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 200]);
+    for (const response of responses) expect(response.json()).toEqual({ membership: pending });
+
+    const saved = await prisma.localMembership.findUniqueOrThrow({ where: { id: membership.id } });
+    expect(saved).toMatchObject({
+      status: 'PENDING', role: 'MEMBER', memberClass: null, memberProfileId: null,
+      joinedAt: null, approvedAt: null, approvedByUserId: null,
+    });
+    expect(saved.id).toBe(membership.id);
+    await expectState('PENDING', pending);
+    expectError(await app.inject({ url: `/api/local/${localId}/ping`, headers: user.headers }), 403, 'LOCAL_PENDING');
+
+    const repeated = await join();
+    expect(repeated.statusCode).toBe(200);
+    expect(repeated.json()).toEqual({ membership: pending });
+    expect(await prisma.auditLog.findUnique({ where: { id: rejection.id } })).toMatchObject({
+      action: 'LOCAL_JOIN_REJECTED', actorUserId: other.id, targetId: membership.id, metaJson: rejection.metaJson,
+    });
+    expect(await prisma.auditLog.count({
+      where: { localId, targetId: membership.id, action: 'LOCAL_JOIN_REQUESTED' },
+    })).toBe(1);
+    expect(await prisma.localMembership.findUnique({ where: { id: foreign.id } })).toMatchObject({
+      status: 'REJECTED', localId: otherLocalId, userId: other.id,
+    });
+    expectError(await join('POST', otherLocalId), 403, 'LOCAL_AFFILIATION_MISMATCH');
   });
 
   it('타인의 요청을 건드리지 않고 본인 요청을 취소한 후 같은 행으로 재요청한다', async () => {

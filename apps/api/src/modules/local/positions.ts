@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { localMemberGuard, localPermissionGuard } from './access.js';
+import { DEFAULT_POSITIONS_BY_ORGANIZATION } from './position-defaults.js';
 
 type LocalParams = { Params: { localId: string } };
 type PositionParams = { Params: { localId: string; positionId: string } };
@@ -51,6 +52,15 @@ const upsertSlotsBodySchema = z.object({
   slots: z.array(slotItemSchema).min(1),
 }).strict();
 
+const ensureDefaultsBodySchema = z
+  .object({
+    organization: organizationSchema.optional(),
+    year: z.number().int().min(1900).max(2200).optional(),
+  })
+  .strict();
+
+type EnsureDefaultsItem = { positionId: string; name: string; organization: PositionOrganization };
+
 const positionSelect = {
   id: true,
   localId: true,
@@ -93,6 +103,16 @@ async function lockPositionNameScope(
   organization: PositionOrganization,
 ) {
   const scopeKey = `${localId}:${organization}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
+}
+
+// Serialize all slot writers for a local/year, including defaults and manual updates.
+async function lockPositionYearScope(
+  tx: Pick<typeof prisma, '$executeRaw'>,
+  localId: string,
+  year: number,
+) {
+  const scopeKey = `local-position-year:${localId}:${year}`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
 }
 
@@ -286,6 +306,7 @@ async function upsertYearSlots(
   }
 
   return prisma.$transaction(async (tx) => {
+    await lockPositionYearScope(tx, localId, year);
     const results: Array<{ id: string; positionId: string }> = [];
     for (const slot of body.slots) {
       const master = masterById.get(slot.positionId)!;
@@ -330,6 +351,137 @@ async function upsertYearSlots(
   });
 }
 
+type DefaultsTx = Pick<typeof prisma, 'positionMaster' | 'positionYearSlot' | 'auditLog' | '$executeRaw'>;
+
+async function ensurePositionDefaults(
+  localId: string,
+  actorUserId: string,
+  body: z.infer<typeof ensureDefaultsBodySchema>,
+) {
+  const organizations: PositionOrganization[] = body.organization ? [body.organization] : ['ACTIVE', 'OB'];
+  const year = body.year ?? null;
+
+  return prisma.$transaction(async (tx: DefaultsTx) => {
+    // Take the year lock before organization name locks; manual slot writes use the same lock.
+    if (year !== null) await lockPositionYearScope(tx, localId, year);
+    const created: EnsureDefaultsItem[] = [];
+    const skipped: EnsureDefaultsItem[] = [];
+    let slotsCreated = 0;
+
+    for (const organization of organizations) {
+      await lockPositionNameScope(tx, localId, organization);
+      const definitions = DEFAULT_POSITIONS_BY_ORGANIZATION[organization];
+      for (const def of definitions) {
+        const existing =
+          (await tx.positionMaster.findFirst({
+            where: { localId, organization, name: def.name },
+            select: {
+              id: true,
+              name: true,
+              organization: true,
+              isActive: true,
+              defaultCapacity: true,
+            },
+          })) ??
+          (await tx.positionMaster.findFirst({
+            where: {
+              localId,
+              organization,
+              category: def.category,
+              sortOrder: def.sortOrder,
+            },
+            select: {
+              id: true,
+              name: true,
+              organization: true,
+              isActive: true,
+              defaultCapacity: true,
+            },
+          }));
+
+        let masterId: string;
+        let masterActive: boolean;
+        let slotCapacity: number;
+
+        if (existing) {
+          skipped.push({
+            positionId: existing.id,
+            name: existing.name,
+            organization: existing.organization,
+          });
+          masterId = existing.id;
+          masterActive = existing.isActive;
+          slotCapacity = existing.defaultCapacity;
+        } else {
+          const position = await tx.positionMaster.create({
+            data: {
+              localId,
+              name: def.name,
+              organization: def.organization,
+              category: def.category,
+              defaultCapacity: def.defaultCapacity,
+              sortOrder: def.sortOrder,
+            },
+            select: {
+              id: true,
+              name: true,
+              organization: true,
+              isActive: true,
+              defaultCapacity: true,
+            },
+          });
+          created.push({
+            positionId: position.id,
+            name: position.name,
+            organization: position.organization,
+          });
+          masterId = position.id;
+          masterActive = position.isActive;
+          slotCapacity = position.defaultCapacity;
+        }
+
+        if (year !== null && masterActive) {
+          const slotExists = await tx.positionYearSlot.findFirst({
+            where: { localId, year, positionMasterId: masterId },
+            select: { id: true },
+          });
+          if (!slotExists) {
+            await tx.positionYearSlot.create({
+              data: {
+                localId,
+                year,
+                positionMasterId: masterId,
+                capacity: slotCapacity,
+                sortOrder: def.sortOrder,
+                isActive: true,
+              },
+            });
+            slotsCreated += 1;
+          }
+        }
+      }
+    }
+
+    await tx.auditLog.create({
+      data: {
+        action: 'LOCAL_POSITION_DEFAULTS_ENSURED',
+        localId,
+        actorUserId,
+        targetType: 'PositionMaster',
+        targetId: localId,
+        metaJson: JSON.stringify({
+          organizations,
+          year,
+          createdCount: created.length,
+          slotsCreatedCount: slotsCreated,
+        }),
+      },
+    });
+
+    return { created, skipped, slotsCreated, year };
+  });
+}
+
 export const localPositionRoutes: FastifyPluginAsync = async (app) => {
   const member = { preHandler: [app.authenticateGathering, localMemberGuard] };
   const manage = { preHandler: [app.authenticateGathering, localPermissionGuard('positions.manage')] };
@@ -355,6 +507,11 @@ export const localPositionRoutes: FastifyPluginAsync = async (app) => {
   app.post<LocalParams>(base, manage, async (request) => {
     const { localId, userId } = request.localAccess!;
     return createPositionMaster(localId, userId, createBodySchema.parse(request.body));
+  });
+
+  app.post<LocalParams>(`${base}/defaults`, manage, async (request) => {
+    const { localId, userId } = request.localAccess!;
+    return ensurePositionDefaults(localId, userId, ensureDefaultsBodySchema.parse(request.body));
   });
 
   app.patch<PositionParams>(`${base}/:positionId`, manage, async (request) => {

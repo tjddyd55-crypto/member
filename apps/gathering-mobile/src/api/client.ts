@@ -251,6 +251,12 @@ export const api = {
       },
     );
   },
+  inviteLink(groupId: string) {
+    return request<{ url: string }>(`/api/gathering/groups/${groupId}/invite-link`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
   createInvite(groupId: string) {
     return request<GatheringInviteCreated>(`/api/gathering/groups/${groupId}/invites`, {
       method: 'POST',
@@ -404,6 +410,12 @@ export const api = {
   deleteFolder(groupId: string, folderId: string) {
     return request<{ ok: boolean }>(`/api/gathering/groups/${groupId}/folders/${folderId}`, {
       method: 'DELETE',
+    });
+  },
+  copyUploadLink(groupId: string, body: { eventId?: string; folderId?: string }) {
+    return request<{ url: string }>(`/api/gathering/groups/${groupId}/upload-link`, {
+      method: 'POST',
+      body: JSON.stringify(body),
     });
   },
   createUploadLink(groupId: string, body: { eventId?: string; folderId?: string }) {

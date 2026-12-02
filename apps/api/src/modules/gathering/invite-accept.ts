@@ -5,7 +5,7 @@ import { prisma } from '../../lib/prisma.js';
 import { writeGatheringAudit } from './audit.js';
 import { GatheringAuditAction } from './constants.js';
 import { sha256 } from './crypto.js';
-import { assertInviteUsable } from './invite-service.js';
+import { assertInviteUsable, effectiveInviteRequiresApproval } from './invite-service.js';
 
 export async function acceptGatheringInvite(userId: string, token: string) {
   const profile = await prisma.gatheringProfile.findUnique({ where: { userId } });
@@ -25,7 +25,12 @@ async function acceptInside(tx: Prisma.TransactionClient, userId: string, token:
   const matched = user.phone && await tx.gatheringMembership.findFirst({
     where: { groupId: invite.groupId, userId: null, status: 'ACTIVE', manualPhone: user.phone },
   });
-  const status = invite.requiresApproval || matched ? 'PENDING' : 'ACTIVE';
+  const group = await tx.gatheringGroup.findUniqueOrThrow({
+    where: { id: invite.groupId },
+    select: { inviteRequiresApproval: true },
+  });
+  const requiresApproval = effectiveInviteRequiresApproval(invite, group);
+  const status = requiresApproval || matched ? 'PENDING' : 'ACTIVE';
   const membership = await upsertMembership(tx, invite.groupId, userId, status);
   if (status === 'ACTIVE') {
     await ensureMemberRole(tx, invite.groupId, membership.id, userId);

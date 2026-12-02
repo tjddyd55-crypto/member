@@ -439,6 +439,20 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 | 인증 GET 스모크(`/home`, finance 요약, ledger, archive) | 기존 Dev 테스트 계정 | BLOCKED | 박스에 기존 Dev 모임 테스트 계정 자격증명 없음. 신규 계정 미생성(쓰기 금지). Prod 심사용 계정 미사용 |
 | 2026-12-01 | production `gathering-api` 배포 설정(REL용, 읽기 전용) | describe-service (production env, 설정만) | 확인 | preDeployCommand `npm run db:migrate:deploy`(스크립트는 `prisma migrate deploy --schema prisma/schema.prisma`), startCommand `npm run start -w @member/api`, branch `main`, healthcheck `/health`. 설정·배포·DB 변경 없음. 최근 production 배포는 2026-11-28 17:37 KST SUCCESS(이번 작업에서 미접촉) |
 
+## STEP06 #112 — 초대·사진 폴더 원터치 링크 (2026-12-02)
+
+| 테스트명 | 방법 | 결과 | Android/iOS 실기기 |
+|---|---|---|---|
+| 안정 초대 링크 반복·재시작·동시(5건) | `gathering-one-tap-links.test.ts` | PASS | NOT_RUN |
+| 폐기·만료 후 새 URL, 옛 토큰 차단 | 동일 | PASS | NOT_RUN |
+| 승인 필요 모임 승인 흐름 | 동일 | PASS | NOT_RUN |
+| INVITE_MANAGE 403·타 모임 격리·랜덤 토큰 호환 | 동일 | PASS | NOT_RUN |
+| 감사로그 토큰 평문 미기록 | 동일 | PASS | NOT_RUN |
+| 사진 폴더 upload-link 반복·동시·공개 접근 | 동일 | PASS | NOT_RUN |
+| 모바일 관리·UploadLinkPanel 소스 검사 | 동일 | PASS | NOT_RUN |
+| 전체 회귀 | `npm test` (70 files / 565 tests) | PASS | NOT_RUN |
+| 타입·린트 | `npm run typecheck`, `npm run lint` | PASS | NOT_RUN |
+
 ## STEP02 PR104 — 모임 뒤로가기 검증·보완 (Issue #103, 2026-12-02)
 
 브랜치 `fix/issue-103-gathering-tab-back` · `origin/develop`(`7ebcb91`) rebase 후 수정 · 서버 런타임 변경 없음.
@@ -465,3 +479,7 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 10 | **모임 홈**(view=home) → 전체 모임 목록 | `hardwareBackDestination` → `/(app)/groups` | 전역 헤더에 뒤로 아이콘 없음 | 단일 화면이면 제스처 무발; reset 진입 후 스택 1칸이면 하드웨어와 동일 규칙 | 없음 |
 
 실기기: Android **NOT_RUN(PENDING)**(상위 에이전트) · iOS **NOT_RUN** (B-005).
+
+### STEP06 #112 orchestrator 리뷰 보강 (2026-12-02 KST)
+- 리뷰 지적: 안정 초대 링크가 생성 시점의 requiresApproval을 고정 → 모임이 나중에 승인 필요로 바꿔도 기존 링크로 즉시 가입 가능. 수정: 안정 링크는 미리보기·수락 시 모임의 현재 `inviteRequiresApproval`을 따름(레거시 초대는 스냅샷 유지).
+- 테스트 추가: '링크 복사 후 모임 승인 설정을 켜면 같은 안정 링크도 현재 설정(승인 대기)을 따른다'. one-tap 13/13, 전체 api 607 + domain 279 PASS, typecheck/lint PASS.

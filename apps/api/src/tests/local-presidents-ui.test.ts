@@ -13,6 +13,8 @@ import {
   type PresidentEntry,
 } from '../../../gathering-mobile/src/features/local/presidents';
 
+import { hardwareBackDestination, routeHeaderTitle } from '../../../gathering-mobile/src/features/group/app-menu';
+
 const mobileRoot = new URL('../../../gathering-mobile/', import.meta.url);
 
 const fictional = {
@@ -158,5 +160,10 @@ describe('presidents · 모바일 라우트·컴포넌트 소스', () => {
   it('로컬 홈 역대회장 타일 연결', () => {
     const tiles = readFileSync(new URL('src/features/local/local-home-tiles.ts', mobileRoot), 'utf8');
     expect(tiles).toContain("/(app)/local/presidents");
+  });
+
+  it('역대회장 화면은 헤더 제목과 하드웨어 뒤로가기가 내 로컬로 돌아간다', () => {
+    expect(routeHeaderTitle('/local/presidents')).toBe('역대회장');
+    expect(hardwareBackDestination('/local/presidents', false)).toBe('/(app)/local');
   });
 });

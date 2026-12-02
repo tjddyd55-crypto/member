@@ -131,6 +131,8 @@ describe('presidents · 모바일 라우트·컴포넌트 소스', () => {
     expect(pane).toContain('loadPresidents');
     expect(pane).toContain('등록된 역대회장이 아직 없습니다.');
     expect(pane).toContain('로컬 관리자가 등록하면 이곳에 표시됩니다.');
+    expect(pane).toContain('emptyWrap');
+    expect(pane).toMatch(/emptyWrap:[\s\S]*?paddingHorizontal:\s*theme\.layout\.horizontalGutter/);
   });
 
   it('IdPhoto3x4·MemberPhoto·LOCAL_PHOTO_SIZES·LOCAL_COLORS, 민감 필드 없음', () => {

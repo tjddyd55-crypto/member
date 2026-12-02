@@ -213,6 +213,8 @@ describe('회원수첩 모바일 화면 소스', () => {
     expect(listPane).toContain('resetting');
     expect(listPane).toContain('errorBanner');
     expect(listPane).toContain('shouldBlockMemberBookListPagination');
+    expect(listPane).not.toContain('minWidth: 100');
+    expect(listPane).not.toMatch(/classChips:[\s\S]*?flexWrap/);
     const memberPhoto = readFileSync(new URL('src/features/local/MemberPhoto.tsx', mobile), 'utf8');
     expect(memberPhoto).toMatch(/IdPhoto3x4/);
     const route = readFileSync(new URL('app/(app)/local/members/index.tsx', mobile), 'utf8');

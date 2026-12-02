@@ -303,7 +303,11 @@ export function MemberBookListPane() {
             onPress={() => setMemberClass(chip.id)}
             style={[styles.classChip, memberClass === chip.id && styles.classChipOn]}
           >
-            <Text style={[styles.classChipLabel, memberClass === chip.id && styles.classChipLabelOn]}>
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={[styles.classChipLabel, memberClass === chip.id && styles.classChipLabelOn]}
+            >
               {chip.label}
             </Text>
           </Pressable>
@@ -434,16 +438,18 @@ const styles = StyleSheet.create({
   chipOn: { borderColor: MEMBER_BOOK_COLORS.navy, backgroundColor: MEMBER_BOOK_COLORS.light },
   chipLabel: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 13 },
   chipLabelOn: { color: MEMBER_BOOK_COLORS.navy, fontWeight: '700' },
-  classChips: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[8] },
+  classChips: { flexDirection: 'row', gap: theme.space[8] },
   classChip: {
-    flexGrow: 1,
-    minWidth: 100,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
     borderRadius: theme.radius[12],
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: MEMBER_BOOK_COLORS.line,
     backgroundColor: MEMBER_BOOK_COLORS.paper,
     paddingVertical: theme.space[12],
     alignItems: 'center',
+    justifyContent: 'center',
   },
   classChipOn: { borderColor: MEMBER_BOOK_COLORS.navy, backgroundColor: MEMBER_BOOK_COLORS.navy },
   classChipLabel: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 14 },

@@ -180,10 +180,12 @@ export function PresidentsPane() {
   }
 
   const empty = (
-    <EmptyState
-      title="등록된 역대회장이 아직 없습니다."
-      description="로컬 관리자가 등록하면 이곳에 표시됩니다."
-    />
+    <View style={styles.emptyWrap}>
+      <EmptyState
+        title="등록된 역대회장이 아직 없습니다."
+        description="로컬 관리자가 등록하면 이곳에 표시됩니다."
+      />
+    </View>
   );
 
   if (kind === 'active') {
@@ -287,4 +289,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.layout.horizontalGutter,
   },
   footer: { paddingVertical: theme.space[16] },
+  emptyWrap: {
+    paddingHorizontal: theme.layout.horizontalGutter,
+    paddingTop: theme.space[12],
+  },
 });

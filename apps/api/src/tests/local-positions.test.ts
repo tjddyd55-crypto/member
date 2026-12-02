@@ -1,4 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
@@ -214,6 +217,7 @@ describe('로컬 직책 구조(P4-01)', () => {
     try {
       expectError(await call('PATCH', `/${foreign.id}`, { name: '침범' }), 404, 'POSITION_NOT_FOUND');
     } finally {
+      await prisma.positionYearSlot.deleteMany({ where: { positionMasterId: foreign.id } });
       await prisma.positionMaster.delete({ where: { id: foreign.id } });
     }
   });
@@ -262,11 +266,59 @@ describe('로컬 직책 구조(P4-01)', () => {
         'POSITION_NOT_FOUND',
       );
     } finally {
+      await prisma.positionYearSlot.deleteMany({ where: { positionMasterId: foreign.id } });
       await prisma.positionMaster.delete({ where: { id: foreign.id } });
     }
 
     expectError(await call('PUT', '/years/1899/slots', { slots: [{ positionId: masterIds[0] }] }), 400, 'POSITION_YEAR_INVALID');
     expectError(await call('GET', '/years/3000'), 400, 'POSITION_YEAR_INVALID');
+  });
+
+  it('동일 직책명 동시 생성 시 하나만 성공하고 나머지는 409이다', async () => {
+    const raceName = `경합${randomUUID().slice(0, 8)}`;
+    const payload = { name: raceName, organization: 'ACTIVE' as const, category: 'OFFICER' as const };
+    const responses = await Promise.all(
+      Array.from({ length: 4 }, () => call('POST', '', payload)),
+    );
+    const success = responses.filter((r) => r.statusCode === 200);
+    const conflicts = responses.filter((r) => r.statusCode === 409);
+    expect(success).toHaveLength(1);
+    expect(conflicts).toHaveLength(3);
+    for (const r of conflicts) {
+      expect(r.json().error.code).toBe('POSITION_DUPLICATE');
+    }
+    positionIds.push(success[0]!.json().position.id as string);
+    const count = await prisma.positionMaster.count({
+      where: { localId, organization: 'ACTIVE', name: raceName },
+    });
+    expect(count).toBe(1);
+  });
+
+  it('seed 정리 시 PositionYearSlot을 PositionMaster보다 먼저 삭제한다', () => {
+    const seedPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../../prisma/seed.ts');
+    const src = readFileSync(seedPath, 'utf8');
+    const slotIdx = src.indexOf('positionYearSlot.deleteMany');
+    const masterIdx = src.indexOf('positionMaster.deleteMany');
+    expect(slotIdx).toBeGreaterThan(-1);
+    expect(masterIdx).toBeGreaterThan(-1);
+    expect(slotIdx).toBeLessThan(masterIdx);
+  });
+
+  it('슬롯이 있는 직책은 슬롯 선삭제 후 마스터를 삭제할 수 있다', async () => {
+    const created = await call('POST', '', {
+      name: `슬롯${randomUUID().slice(0, 8)}`,
+      organization: 'ACTIVE',
+      category: 'OFFICER',
+    });
+    const positionId = created.json().position.id as string;
+    const year = 2027;
+    await prisma.positionYearSlot.create({
+      data: { localId, year, positionMasterId: positionId, capacity: 1, sortOrder: 0 },
+    });
+    await prisma.positionYearSlot.deleteMany({ where: { localId, positionMasterId: positionId } });
+    await prisma.positionMaster.delete({ where: { id: positionId } });
+    const remaining = await prisma.positionMaster.findUnique({ where: { id: positionId } });
+    expect(remaining).toBeNull();
   });
 
   it('감사 로그에 직책명·전화번호 등 값이 없다', async () => {

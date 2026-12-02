@@ -203,6 +203,7 @@ async function main() {
   await prisma.localOwnerAssignment.deleteMany();
   await prisma.localMembership.deleteMany();
   await prisma.memberProfile.deleteMany();
+  await prisma.positionYearSlot.deleteMany();
   await prisma.positionMaster.deleteMany();
   await prisma.membershipCategory.deleteMany();
   await prisma.auditLog.deleteMany();

@@ -85,13 +85,25 @@ function parseYearParam(raw: string): number {
   return year;
 }
 
+type PositionMasterDb = Pick<typeof prisma, 'positionMaster' | '$executeRaw'>;
+
+async function lockPositionNameScope(
+  tx: PositionMasterDb,
+  localId: string,
+  organization: PositionOrganization,
+) {
+  const scopeKey = `${localId}:${organization}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
+}
+
 async function assertUniqueName(
+  db: PositionMasterDb,
   localId: string,
   organization: PositionOrganization,
   name: string,
   excludeId?: string,
 ) {
-  const existing = await prisma.positionMaster.findFirst({
+  const existing = await db.positionMaster.findFirst({
     where: {
       localId,
       organization,
@@ -119,8 +131,9 @@ async function listPositionMasters(localId: string, query: z.infer<typeof listQu
 }
 
 async function createPositionMaster(localId: string, actorUserId: string, body: z.infer<typeof createBodySchema>) {
-  await assertUniqueName(localId, body.organization, body.name);
   return prisma.$transaction(async (tx) => {
+    await lockPositionNameScope(tx, localId, body.organization);
+    await assertUniqueName(tx, localId, body.organization, body.name);
     const position = await tx.positionMaster.create({
       data: {
         localId,
@@ -164,9 +177,6 @@ async function patchPositionMaster(
 
   const nextName = body.name ?? current.name;
   const nextOrg = current.organization;
-  if (body.name !== undefined) {
-    await assertUniqueName(localId, nextOrg, nextName, positionId);
-  }
 
   const changedKeys = (Object.keys(body) as (keyof typeof body)[]).filter((k) => body[k] !== undefined);
   if (!changedKeys.length) {
@@ -178,6 +188,10 @@ async function patchPositionMaster(
   }
 
   return prisma.$transaction(async (tx) => {
+    if (body.name !== undefined) {
+      await lockPositionNameScope(tx, localId, nextOrg);
+      await assertUniqueName(tx, localId, nextOrg, nextName, positionId);
+    }
     const position = await tx.positionMaster.update({
       where: { id: positionId },
       data: {

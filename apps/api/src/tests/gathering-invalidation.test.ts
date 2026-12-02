@@ -59,7 +59,7 @@ describe('모임 데이터 무효화', () => {
     for (const file of [
       'media/AlbumsPane.tsx',
       'media/MediaPane.tsx',
-      'finance/FinancePanes.tsx',
+      'finance/event-receipt-pane.tsx',
     ]) {
       const pane = source(`src/features/${file}`);
       expect(pane).toContain('useInvalidatedRefresh(groupId,');

@@ -440,6 +440,15 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 | 인증 GET 스모크(`/home`, finance 요약, ledger, archive) | 기존 Dev 테스트 계정 | BLOCKED | 박스에 기존 Dev 모임 테스트 계정 자격증명 없음. 신규 계정 미생성(쓰기 금지). Prod 심사용 계정 미사용 |
 | 2026-12-01 | production `gathering-api` 배포 설정(REL용, 읽기 전용) | describe-service (production env, 설정만) | 확인 | preDeployCommand `npm run db:migrate:deploy`(스크립트는 `prisma migrate deploy --schema prisma/schema.prisma`), startCommand `npm run start -w @member/api`, branch `main`, healthcheck `/health`. 설정·배포·DB 변경 없음. 최근 production 배포는 2026-11-28 17:37 KST SUCCESS(이번 작업에서 미접촉) |
 
+## STEP07 #115 — 전체 회계·일정 재무 공통 입력 폼 (2026-12-02)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-02 | API·도메인 회귀 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS | 71 files / 568 tests |
+| 2026-12-02 | STEP07 전용 | `npm run test -w @member/api -- gathering-finance-entry-form gathering-entry-form-ui` | PASS | UI 5 + API 4 (savingRef·원장 일치·entry-events·타모임·403/409/이월) |
+| 2026-12-02 | 타입·린트 | `npm run typecheck`, `npm run lint` | PASS | 종료 코드 0 (`@member/contracts` build 포함) |
+| 2026-12-02 | Android/iOS 실기기 | 수동 탭·저장·복귀 | NOT_RUN | VM/CI 정적·API 검증만 |
+
 ## AUTH-106 — 모임 앱 로그인 세션 복구 (2026-12-01)
 
 서버 계약: refresh는 `401 INVALID_REFRESH`(없음·만료·폐기·재사용)와 `403 USER_BLOCKED`만 세션 종료. 갱신으로 받은 액세스 토큰이 다시 `401 UNAUTHORIZED`이면 종료. 그 외 HTTP와 전송 실패는 토큰을 유지한다. 일반 403은 세션 무효가 아니다.
@@ -523,3 +532,8 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 ### STEP03 PR108 Bugbot 1회 반영 (2026-12-02 KST)
 - Bugbot(abf5444, Medium) "Ignored restore can stick booting": 부팅 중 로그인/가입이 epoch를 올려 초기 복구가 ignored되고 그 로그인이 실패하면 booting 고착. 수정: login/register 실패 시 epoch가 그대로면 booting→ready(로그인 화면 노출), 예외는 그대로 전달.
 - 테스트 추가 1건(session-recovery 30/30). 전체 api 637 + domain 279 PASS, typecheck/lint PASS. Bugbot 재실행 안 함(1회 정책). 실기기 S25/iOS NOT_RUN.
+
+### STEP07 PR119 Bugbot 1회 반영 (2026-12-02 KST)
+- High "Past event ledger uses current year": 일정 재무 탭이 현재 회계연도 장부만 열어 지난해 행사 거래·찬조가 사라짐 → 행사 시작일이 속한 서버 회계연도(`financeYearOfInstant`, 끝 포함) 장부를 열도록 수정. 추가 버튼은 기존 규칙(열린 회계연도가 있으면 추가, 연도는 결제일 기준 서버 귀속) 유지.
+- Medium "Event ledger add does not lock": 단독 행사 장부(`finance/events/:eventId`)에서도 `eventContext=1`로 행사 고정.
+- 테스트 2건 추가. api 648 / domain 279 PASS, typecheck·lint PASS. Bugbot 재실행 안 함.

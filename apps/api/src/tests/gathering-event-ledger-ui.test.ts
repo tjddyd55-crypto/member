@@ -42,7 +42,7 @@ describe('HA-10 모바일 회계 UI', () => {
     expect(eventDetailSource).toContain('EVENT_SPONSORSHIP_NOTICE');
     expect(eventDetailSource).toContain('찬조·협찬 기록');
     expect(eventDetailSource).toContain('+ 거래 추가');
-    expect(eventDetailSource).toContain('eventId=${encodeURIComponent(eventId)}');
+    expect(eventDetailSource).toContain('eventContext');
     expect(addSource).toContain('initialEventId');
     expect(addSource).toContain('eventId');
   });

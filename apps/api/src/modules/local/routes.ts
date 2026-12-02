@@ -11,6 +11,7 @@ import { localAdminDuplicatesRoutes } from './admin-duplicates.js';
 import { localMemberPhotoRoutes } from './member-photo.js';
 import { localMemberProfileRoutes } from './member-profile.js';
 import { localMemberSearchRoutes } from './member-search.js';
+import { localPositionRoutes } from './positions.js';
 import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
 type LocalRoute = { Params: { localId: string } };
@@ -37,6 +38,7 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
   await app.register(localMemberSearchRoutes);
   await app.register(localMemberProfileRoutes);
   await app.register(localMemberPhotoRoutes);
+  await app.register(localPositionRoutes);
 
   const auth = { preHandler: [app.authenticateGathering] };
   const joinLimiter = new SlidingWindowLimiter(30, 60_000);

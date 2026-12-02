@@ -645,3 +645,16 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 추가 테스트: provider 선택·Juso 매핑·errorCode·502·400·401·429·`AddressSearchField` 소스 검사.
 - `JUSO_API_KEY` 실키 미발급 — 운영·통합 환경 Juso 연동 NOT_RUN.
 - Bugbot: NOT_RUN (push/PR 없음).
+
+### STEP09 P2-08 로컬 회원 검색 API (2026-12-02 KST, Composer, worktree `feat/local-p2-member-search`, base `origin/develop`)
+
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source /workspace/jci-codex/env.sh && npm run lint` | PASS | api·gathering-mobile 포함 |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | domain **279** + api **83 files / 706 tests** (신규 `local-member-search.test.ts` 1건) |
+| migrate | — | 없음 | 스키마 변경 없음 |
+
+- 추가 API: `GET /api/local/:localId/members` — 로컬 ACTIVE 회원 검색(필드·YB/OB·커서 페이지), 공개범위에 따라 비공개 회사 정보는 결과·매칭 모두 제외, 분당 60회 제한.
+- 모바일: `searchLocalMembers` (`apps/gathering-mobile/src/api/client.ts`).
+- Bugbot: NOT_RUN (push/PR 없음).

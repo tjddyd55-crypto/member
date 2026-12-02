@@ -91,6 +91,31 @@ export type AddressSearchResponse = {
   items: AddressSearchItem[];
 };
 
+export type LocalMemberSearchItem = {
+  id: string;
+  name: string;
+  position: string | null;
+  memberClass: 'YB' | 'OB' | null;
+  primaryCompany: { name: string | null; industry: string | null } | null;
+  hasCroppedPhoto: boolean;
+};
+
+export type LocalMemberSearchResponse = {
+  items: LocalMemberSearchItem[];
+  nextCursor: string | null;
+};
+
+export type LocalMemberSearchField =
+  | 'all'
+  | 'name'
+  | 'company'
+  | 'industry'
+  | 'service'
+  | 'area'
+  | 'position';
+
+export type LocalMemberSearchClass = 'YB' | 'OB' | 'all';
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -942,5 +967,22 @@ export const api = {
       size: String(size),
     });
     return request<AddressSearchResponse>(`/api/local/address-search?${params.toString()}`);
+  },
+  searchLocalMembers(
+    localId: string,
+    options: {
+      q: string;
+      field?: LocalMemberSearchField;
+      class?: LocalMemberSearchClass;
+      cursor?: string;
+      limit?: number;
+    },
+  ) {
+    const params = new URLSearchParams({ q: options.q });
+    if (options.field) params.set('field', options.field);
+    if (options.class) params.set('class', options.class);
+    if (options.cursor) params.set('cursor', options.cursor);
+    if (options.limit != null) params.set('limit', String(options.limit));
+    return request<LocalMemberSearchResponse>(`/api/local/${localId}/members?${params.toString()}`);
   },
 };

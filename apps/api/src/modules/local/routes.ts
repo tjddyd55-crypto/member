@@ -7,6 +7,7 @@ import { localMemberGuard, localPermissionGuard } from './access.js';
 import { localAdminMemberRoutes } from './admin-members.js';
 import { localAdminProfileLinkRoutes } from './admin-profile-link.js';
 import { localMemberProfileRoutes } from './member-profile.js';
+import { localMemberSearchRoutes } from './member-search.js';
 import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
 type LocalRoute = { Params: { localId: string } };
@@ -28,6 +29,7 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
 
   await app.register(localAdminMemberRoutes);
   await app.register(localAdminProfileLinkRoutes);
+  await app.register(localMemberSearchRoutes);
   await app.register(localMemberProfileRoutes);
 
   const auth = { preHandler: [app.authenticateGathering] };

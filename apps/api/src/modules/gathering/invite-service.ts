@@ -193,9 +193,17 @@ export async function previewGatheringInvite(token: string) {
   if (!group) throw new AppError(400, 'INVITE_INVALID', '초대 링크가 유효하지 않습니다.');
   return {
     groupName: group.name,
-    requiresApproval: invite.requiresApproval,
+    requiresApproval: effectiveInviteRequiresApproval(invite, group),
     expiresAt: invite.expiresAt.toISOString(),
   };
+}
+
+/** Stable one-tap links follow the group's current approval setting; legacy invites keep their snapshot. */
+export function effectiveInviteRequiresApproval(
+  invite: { id: string; tokenHash: string; requiresApproval: boolean },
+  group: { inviteRequiresApproval: boolean },
+) {
+  return isStableGatheringInvite(invite) ? group.inviteRequiresApproval : invite.requiresApproval;
 }
 
 export async function loadUsableInvite(token: string) {

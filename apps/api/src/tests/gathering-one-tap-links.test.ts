@@ -209,6 +209,31 @@ describe('STEP06 #112 원터치 링크', () => {
     expect(accepted.json().status).toBe('PENDING');
   });
 
+  it('링크 복사 후 모임 승인 설정을 켜면 같은 안정 링크도 현재 설정(승인 대기)을 따른다', async () => {
+    const owner = await register('설정변경원터치');
+    const guest = await register('설정변경대기');
+    const group = await createGroup(owner.tokens.accessToken, '설정변경 원터치');
+    await prisma.gatheringGroup.update({
+      where: { id: group.id },
+      data: { inviteRequiresApproval: false },
+    });
+    const url = await inviteLinkUrl(owner.tokens.accessToken, group.id);
+    await prisma.gatheringGroup.update({
+      where: { id: group.id },
+      data: { inviteRequiresApproval: true },
+    });
+    const token = tokenFromInviteUrl(url);
+    const preview = await app.inject({ method: 'GET', url: `/api/gathering/invites/${token}` });
+    expect(preview.json().requiresApproval).toBe(true);
+    const accepted = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/invites/${token}/accept`,
+      headers: authHeader(guest.tokens.accessToken),
+      payload: { directoryConsent: true },
+    });
+    expect(accepted.json().status).toBe('PENDING');
+  });
+
   it('INVITE_MANAGE 없는 회원은 403이다', async () => {
     const owner = await register('권한원터치회장');
     const member = await register('권한원터치회원');

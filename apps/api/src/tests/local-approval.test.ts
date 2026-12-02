@@ -197,6 +197,48 @@ describe('로컬 가입 승인과 기본 분류', () => {
     expect(await prisma.localMemberClassChange.count({ where: { membershipId: membership.id } })).toBe(0);
   });
 
+  it('거절 뒤 다시 요청하면 관리자가 재승인하거나 재거절하고 이전 사유는 남는다', async () => {
+    const { account, membership } = await apply();
+    const path = `join-requests/${membership.id}`;
+    const firstReason = '가상 첫 거절';
+    const secondReason = '가상 재거절';
+    expect((await call('POST', `${path}/reject`, { reason: firstReason })).statusCode).toBe(200);
+
+    const reopened = await app.inject({
+      method: 'POST', url: `/api/local/${localId}/join-request`, headers: account.headers,
+    });
+    expect(reopened.statusCode).toBe(200);
+    expect(reopened.json()).toEqual({ membership: { status: 'PENDING', role: 'MEMBER' } });
+    expectError(await ping(account), 403, 'LOCAL_PENDING');
+    expect((await call('GET', 'join-requests')).json().items.map(
+      (item: { membershipId: string }) => item.membershipId,
+    )).toContain(membership.id);
+
+    expect((await call('POST', `${path}/reject`, { reason: secondReason })).statusCode).toBe(200);
+    expectError(await call('POST', `${path}/approve`, { memberClass: 'OB' }), 409, 'LOCAL_REQUEST_NOT_PENDING');
+    expectError(await ping(account), 403, 'LOCAL_REJECTED');
+
+    const again = await app.inject({
+      method: 'POST', url: `/api/local/${localId}/join-request`, headers: account.headers,
+    });
+    expect(again.statusCode).toBe(200);
+    expect((await call('POST', `${path}/approve`, { memberClass: 'OB', note: '가상 재승인' })).statusCode).toBe(200);
+    const saved = await prisma.localMembership.findUniqueOrThrow({ where: { id: membership.id } });
+    expect(saved).toMatchObject({
+      id: membership.id, status: 'ACTIVE', role: 'MEMBER', memberClass: 'OB', approvedByUserId: admin.id,
+    });
+    expect((await ping(account)).statusCode).toBe(200);
+
+    const rejected = await prisma.auditLog.findMany({
+      where: { localId, targetId: membership.id, action: 'LOCAL_JOIN_REJECTED' },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rejected.map((audit) => JSON.parse(audit.metaJson!).reason)).toEqual([firstReason, secondReason]);
+    expect(await prisma.auditLog.count({
+      where: { localId, targetId: membership.id, action: 'LOCAL_JOIN_APPROVED' },
+    })).toBe(1);
+  });
+
   it('수동 전환과 동시 되돌리기에서 멤버십과 연결 이력을 보존한다', async () => {
     const { account, membership } = await apply();
     const path = `members/${membership.id}/class`;

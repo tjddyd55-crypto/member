@@ -5,12 +5,19 @@
 
 재개 절차: `git fetch` → develop/main·`release/gathering-ha` 최신 커밋·열린 PR 확인 → 이 파일 → `TASK_QUEUE.md` → `BLOCKERS.md` → Cursor CLI(`cursor-agent status`) 인증·Composer 사용 가능 여부 확인 → IN_PROGRESS/WAITING_QUOTA 작업부터. 고급·프리미엄 모델로 우회하지 말 것(D-19).
 
+## ⚠⚠ 최신 지시 (2026-12-02, t147u · D-22) — 아래 모든 내용보다 우선
+- 모임 단독 출시 폐기 → 로컬 회원수첩 + GLOBAL INVITATION 포함 통합 앱 정식 출시(Play·App Store). 실행 순서는 `TASK_QUEUE.md` 상단 STEP 01~26.
+- 총괄 Grok Bot. 코드 작성은 박스 `cursor-agent --model composer-2.5`(D-19), 작업마다 worktree `/workspace/jci-wt-<작업>`(테스트 DB `member_wt<작업>`, `env.sh`가 PWD로 선택). cursor-gate/GPT 예약 경로는 쓰지 않는다.
+- 2026-12-02 14시 KST 기준: develop `7ebcb91`, main `cfa6815`(PR #101 핫픽스·production OTA `bef0d0d4`). 진행: STEP02(PR #104)·STEP03(PR #108) Composer 실행, STEP04(PR #114) 429 테스트 추가 후 CI 대기.
+- 사용량 소진 시: 이 섹션에 재개 STEP·브랜치·마지막 커밋을 적고 WAITING_QUOTA. 무한 재시도·유료 모델 전환 금지.
+- 확인 필요: D-OPEN-8(회계연도 12/24 기준 vs 현행 달력 연도).
+
 ## AUTH-106 (2026-12-01 22:15 KST) — 모임 앱 세션 복구, REVIEW
 - Issue #106. 일시적 네트워크·서버 오류에서 로그인 토큰을 지우지 않고 다시 시도 화면을 보인다. 서버·DB 변경 없음.
 - 상태 REVIEW. DONE이 아니다. 같은 작업을 다시 구현하지 않는다. JCI-6·PR #104 완료로 바꾸지 않는다.
 - 상세는 `TASK_QUEUE.md` AUTH-106, `PROGRESS.md`, `TEST_RESULTS.md`.
 
-## ⚠ 우선순위 변경 (2026-11-30, D-16·D-17·D-18·D-19) — 아래 내용보다 우선
+## (대체됨, D-22) 우선순위 변경 (2026-11-30, D-16·D-17·D-18·D-19) — 아래 내용보다 우선
 - **모임 기능(JCI-6 홈·회계 개편) 먼저 → main → vc17 빌드 → Play 출시. 로컬·회원수첩(JCI-5 P1-09b/P1-09/P1-10 이후)은 출시 뒤 업데이트로.** 12/1 빌드는 연기.
 - 운영 데이터(운영 DB 행·R2 사진/영상·파일) 변경 절대 금지. Production·main·운영 DB 는 단계별 사용자 승인.
 - 기준 브랜치 `release/gathering-ha`(main `1a63143` + EAS Update #58 cherry-pick `48925ef` + develop `docs/` 만). 로컬 서버·관리자 코드와 로컬 마이그레이션 `20261129*` 는 포함하지 않음. HA PR → `release/gathering-ha` → 병합마다 `develop` 동기화 PR.

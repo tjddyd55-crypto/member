@@ -21,14 +21,16 @@ describe('drawer sections and permission gates', () => {
     expect(sections[2].items.map((i) => i.label)).toEqual(['내 로컬', '전체 일정', '내 정보 및 설정']);
     expect(drawerSections([], 'b', group(['PRESIDENT']))).toHaveLength(2);
   });
-  it.each(['MEMBER', 'EXECUTIVE', 'TREASURER'] as GatheringRole[])('%s can view documents and officers', (role) => {
-    expect(ids([role])).toEqual(['documents', 'officers']);
+  it.each(['MEMBER', 'EXECUTIVE', 'TREASURER'] as GatheringRole[])('%s can view documents and settings', (role) => {
+    expect(ids([role])).toEqual(['documents', 'settings']);
   });
-  it('uses the settings and management screen grants', () => {
-    expect(ids(['SECRETARY'])).toEqual(['documents', 'manage', 'officers']);
-    expect(ids(['PRESIDENT'])).toEqual(['documents', 'settings', 'manage', 'officers', 'handover']);
-    for (const permission of ['GROUP_SETTINGS', 'INVITE_MANAGE', 'MEMBER_MANAGE']) {
-      expect(groupMenuItems({ id: 'a', name: '모임', permissions: [permission] }).map((i) => i.id)).toContain('manage');
+  it('uses the consolidated settings hub grants', () => {
+    expect(ids(['SECRETARY'])).toEqual(['documents', 'settings']);
+    expect(ids(['PRESIDENT'])).toEqual(['documents', 'settings', 'handover']);
+    for (const permission of ['GROUP_SETTINGS', 'INVITE_MANAGE', 'MEMBER_MANAGE', 'MEMBER_READ']) {
+      expect(groupMenuItems({ id: 'a', name: '모임', permissions: [permission] }).map((i) => i.id)).toContain(
+        'settings',
+      );
     }
     expect(groupMenuItems({ id: 'a', name: '모임', permissions: [] }).map((item) => item.id)).toEqual(['documents']);
   });
@@ -72,7 +74,7 @@ describe('drawer loading', () => {
     input.loadHandover.mockImplementation(() => new Promise((done) => { resolve = done; }));
     const loading = loadDrawerGroup(input);
     await Promise.resolve();
-    expect(groupMenuItems(input.onGroup.mock.calls[0][0]).map((item) => item.id)).toEqual(['documents', 'settings', 'manage', 'officers']);
+    expect(groupMenuItems(input.onGroup.mock.calls[0][0]).map((item) => item.id)).toEqual(['documents', 'settings']);
     expect(input.onActions).not.toHaveBeenCalled();
     resolve({ actions });
     await loading;

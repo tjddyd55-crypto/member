@@ -414,6 +414,8 @@ describe('MemberPhoto 모바일 소스', () => {
       'utf8',
     );
     expect(photo).toMatch(/assertAspect3x4/);
+    expect(photo).toMatch(/status === 403/);
+    expect(photo).toMatch(/'cropped'/);
     expect(photo).toMatch(/#edf2f6/);
     expect(photo).toMatch(/#66768a/);
     expect(crop).toMatch(/3\s*\/\s*4/);

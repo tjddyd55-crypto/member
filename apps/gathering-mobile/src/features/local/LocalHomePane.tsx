@@ -60,7 +60,11 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
   const tileGap = theme.space[8];
   const tileWidth = Math.floor((width - gutter * 2 - tileGap) / 2);
 
-  const onTile = () => {
+  const onTile = (tileId: (typeof LOCAL_HOME_TILES)[number]['id']) => {
+    if (tileId === 'handbook') {
+      router.push('/(app)/local/members');
+      return;
+    }
     Alert.alert('준비 중', '이 기능은 이후 업데이트에서 제공됩니다.');
   };
 
@@ -77,7 +81,7 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${name} 회원수첩`}
-          onPress={onTile}
+          onPress={() => onTile('handbook')}
           style={styles.banner}
         >
           <Text style={styles.bannerTitle}>{name} 회원수첩</Text>
@@ -89,7 +93,7 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
               key={tile.id}
               accessibilityRole="button"
               accessibilityLabel={tile.title}
-              onPress={onTile}
+              onPress={() => onTile(tile.id)}
               style={[styles.tile, { width: tileWidth }]}
             >
               <View style={styles.tileTitleRow}>

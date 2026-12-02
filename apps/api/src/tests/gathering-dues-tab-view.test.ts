@@ -103,9 +103,21 @@ describe('dues-tab-view 목록', () => {
         paidAt: null,
         status: 'UNPAID',
       },
+      {
+        id: 'd5',
+        membershipId: null,
+        userId: null,
+        displayName: '외부 납부자',
+        manualPayerName: '외부 납부자',
+        amountWon: 0,
+        paidAmountWon: 0,
+        paidAt: null,
+        status: 'UNPAID',
+      },
     ];
     const parts = partitionDues(zeroPaid, members);
-    expect(parts.members).toHaveLength(1);
+    expect(parts.members).toHaveLength(0);
+    expect(parts.manualEntries).toHaveLength(0);
     expect(parts.unpaidMembers.map((row) => row.membershipId)).toEqual(['m1', 'm2']);
   });
 });

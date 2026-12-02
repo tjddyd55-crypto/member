@@ -13,12 +13,13 @@ export function partitionDues(
   const members: GatheringDueView[] = [];
   const manualEntries: GatheringDueView[] = [];
   for (const row of dues) {
+    // 납부 목록은 실제 납부가 있는 행만. 0원 행(구형 미납·연동 삭제 후)은 미납 회원 목록에서만 보인다.
+    if (row.paidAmountWon <= 0) continue;
     if (row.manualPayerName) manualEntries.push(row);
     else members.push(row);
   }
   const paidMemberKeys = new Set<string>();
   for (const row of members) {
-    if (row.paidAmountWon <= 0) continue;
     if (row.membershipId) paidMemberKeys.add(`m:${row.membershipId}`);
     else if (row.userId) paidMemberKeys.add(`u:${row.userId}`);
   }

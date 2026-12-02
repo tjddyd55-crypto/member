@@ -66,8 +66,9 @@ describe('내 로컬 UI 문자열·내비게이션', () => {
     expect(hardwareBackDestination('/local/members', false)).toBe('/(app)/local');
   });
 
-  it('승인 화면 타일 6개와 안내 문구', () => {
+  it('승인 화면 타일 7개와 안내 문구', () => {
     expect(LOCAL_HOME_TILES.map((tile) => tile.title)).toEqual([
+      '내 정보',
       '회원수첩',
       '역대회장',
       '정관 · 규정',

@@ -169,6 +169,17 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
         />
       }
     >
+      {viewerMemberProfileId === memberProfileId ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="내 정보 편집"
+          onPress={() => router.push('/(app)/local/me/edit')}
+          style={styles.editLink}
+        >
+          <Text style={styles.editLinkLabel}>편집</Text>
+        </Pressable>
+      ) : null}
+
       <View style={styles.hero}>
         <View style={styles.photoWrap}>
           <MemberPhoto
@@ -330,4 +341,6 @@ const styles = StyleSheet.create({
   feedbackText: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 13, textAlign: 'center' },
   listLink: { alignSelf: 'center', padding: theme.space[12] },
   listLinkLabel: { color: MEMBER_BOOK_COLORS.navy, fontSize: 15, fontWeight: '600' },
+  editLink: { alignSelf: 'flex-end', paddingHorizontal: theme.space[8], paddingVertical: theme.space[4] },
+  editLinkLabel: { color: MEMBER_BOOK_COLORS.navy, fontSize: 14, fontWeight: '700' },
 });

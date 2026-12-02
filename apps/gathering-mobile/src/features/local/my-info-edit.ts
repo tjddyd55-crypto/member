@@ -1,5 +1,6 @@
 import type { LocalMemberAddress, LocalMemberCompany, LocalMemberProfileDetail } from '../../api/client';
 import { familyRelationshipLabel } from './member-book';
+import { LOCAL_PHOTO_SIZES } from './local-tokens';
 
 export const MY_INFO_ADDRESS_KINDS = ['HOME', 'WORK', 'MAIL', 'GIFT'] as const;
 export type MyInfoAddressKind = (typeof MY_INFO_ADDRESS_KINDS)[number];
@@ -666,6 +667,21 @@ export function mergeEditableSectionsAfterBundle(
 /** 레이아웃 테스트용: 콘텐츠 폭 = 화면 폭 − 좌우 gutter 2회 */
 export function myInfoContentWidth(screenWidth: number, gutter = 12): number {
   return screenWidth - gutter * 2;
+}
+
+/** 내 정보 편집 상단 증명사진 — Figma 02 상세와 동일 3:4 크기 */
+export function myInfoEditPhotoDimensions(): Readonly<{ width: number; height: number }> {
+  return LOCAL_PHOTO_SIZES.detail;
+}
+
+/** 상세 화면과 같이 좌측 정렬 블록(회원수첩 상세 hero 패턴) */
+export function myInfoEditPhotoBlockStyle(): {
+  alignSelf: 'flex-start';
+  width: number;
+  maxWidth: '100%';
+} {
+  const { width } = LOCAL_PHOTO_SIZES.detail;
+  return { alignSelf: 'flex-start', width, maxWidth: '100%' };
 }
 
 export function familyRelationshipOptions() {

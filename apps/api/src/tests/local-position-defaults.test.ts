@@ -284,6 +284,32 @@ describe('로컬 기본 직책 자동 생성(P4-02)', () => {
     }
   });
 
+  it('기본 슬롯 생성과 관리자 슬롯 변경이 경합해도 관리자 설정을 보존한다', async () => {
+    const secretary = await prisma.positionMaster.findFirstOrThrow({
+      where: { localId, organization: 'ACTIVE', name: '사무국장' },
+    });
+    const year = 2031;
+    expect(await prisma.positionYearSlot.count({ where: { localId, year } })).toBe(0);
+
+    const [defaults, manual] = await Promise.all([
+      call('POST', '/defaults', { year }),
+      call('PUT', `/years/${year}/slots`, {
+        slots: [{ positionId: secretary.id, capacity: 4, sortOrder: 98, isActive: false }],
+      }),
+    ]);
+    expect(defaults.statusCode).toBe(200);
+    expect(manual.statusCode).toBe(200);
+
+    const rows = await prisma.positionYearSlot.findMany({
+      where: { localId, year, positionMasterId: secretary.id },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ capacity: 4, sortOrder: 98, isActive: false });
+    const activeMasters = await prisma.positionMaster.count({ where: { localId, isActive: true } });
+    expect(await prisma.positionYearSlot.count({ where: { localId, year } })).toBe(activeMasters);
+    expect((await call('POST', '/defaults', { year })).json().slotsCreated).toBe(0);
+  });
+
   it('감사 로그 메타에 직책 이름 문자열이 없다', async () => {
     const logs = await prisma.auditLog.findMany({
       where: { localId, action: 'LOCAL_POSITION_DEFAULTS_ENSURED' },

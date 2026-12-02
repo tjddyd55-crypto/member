@@ -106,6 +106,16 @@ async function lockPositionNameScope(
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
 }
 
+// Serialize all slot writers for a local/year, including defaults and manual updates.
+async function lockPositionYearScope(
+  tx: Pick<typeof prisma, '$executeRaw'>,
+  localId: string,
+  year: number,
+) {
+  const scopeKey = `local-position-year:${localId}:${year}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
+}
+
 async function assertUniqueName(
   db: PositionMasterDb,
   localId: string,
@@ -296,6 +306,7 @@ async function upsertYearSlots(
   }
 
   return prisma.$transaction(async (tx) => {
+    await lockPositionYearScope(tx, localId, year);
     const results: Array<{ id: string; positionId: string }> = [];
     for (const slot of body.slots) {
       const master = masterById.get(slot.positionId)!;
@@ -351,6 +362,8 @@ async function ensurePositionDefaults(
   const year = body.year ?? null;
 
   return prisma.$transaction(async (tx: DefaultsTx) => {
+    // Take the year lock before organization name locks; manual slot writes use the same lock.
+    if (year !== null) await lockPositionYearScope(tx, localId, year);
     const created: EnsureDefaultsItem[] = [];
     const skipped: EnsureDefaultsItem[] = [];
     let slotsCreated = 0;

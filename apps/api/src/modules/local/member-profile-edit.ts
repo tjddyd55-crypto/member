@@ -169,12 +169,12 @@ function rejectFamilyForbidden(body: Record<string, unknown>) {
   }
 }
 
-function emptyToNull(value: string | null | undefined): string | null | undefined {
+export function emptyToNull(value: string | null | undefined): string | null | undefined {
   if (value === '') return null;
   return value;
 }
 
-function parseStrictCalendarDate(value: string | null | undefined): Date | null | undefined {
+export function parseStrictCalendarDate(value: string | null | undefined): Date | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
   const d = new Date(`${value}T12:00:00.000Z`);
@@ -201,7 +201,7 @@ function changedStringKeys(
   return changed;
 }
 
-async function writeAudit(
+export async function writeAudit(
   tx: Prisma.TransactionClient,
   data: {
     localId: string;

@@ -105,4 +105,6 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-02 16:15 | STEP08 P1-09 PR #122 병합 `777ca22`(내 로컬 드로어 진입·A/B/C/D, Codex P2 새로고침 표시 `c195549` 반영, api 688, CI 46830674830). 웹 스크린샷 NOT_RUN(Metro가 worktree 심볼릭 node_modules 미해석) | PR #122 |
 | 2026-12-02 16:30 | STEP08 P1-10 PR #123(PHASE 1 HTTP 통합 테스트·모임 응답 키 회귀, 앱 버그 없음) | PR #123 |
 | 2026-12-02 16:40 | STEP09 P2-01+P2-11 로컬 회원 프로필 PHASE2 스키마·조회·공개범위 API(worktree `jci-wt-p2a`, 마이그레이션 `20261206000000`) | 로컬 커밋 |
+| 2026-12-02 17:10 | STEP09 P2-04~P2-07 내 정보 수정 API(worktree `jci-wt-p2edit`, 스키마 변경 없음, `local-member-profile-edit.test.ts`) | 로컬 커밋 |
+| 2026-12-02 17:10 | STEP09 P2-02 증명사진 API·모바일 MemberPhoto/Editor(worktree `jci-wt-p2photo`, 스키마 변경 없음) | 로컬 커
 | 2026-12-02 16:40 | STEP09 P2-03 도로명주소 검색 API·Mock/Juso provider·모바일 AddressSearchField(미연결), mock 동작·테스트 700 PASS | worktree feat/local-p2-address-search |

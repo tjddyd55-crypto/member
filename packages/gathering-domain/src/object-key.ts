@@ -61,6 +61,20 @@ export function buildMemberBookProfileKey(input: {
   return `${input.prefixEnv}/member-book/profiles/${input.userId}/${input.objectId}`;
 }
 
+/** 로컬 회원수첩 증명사진(비공개). localId·memberProfileId 로 격리한다. */
+export function buildLocalMemberPhotoKey(input: {
+  prefixEnv: string;
+  localId: string;
+  memberProfileId: string;
+  objectId: string;
+}) {
+  requirePrefix(input.prefixEnv);
+  requirePart(input.localId);
+  requirePart(input.memberProfileId);
+  requirePart(input.objectId);
+  return `${input.prefixEnv}/local/${input.localId}/member-photos/${input.memberProfileId}/${input.objectId}`;
+}
+
 export function buildGatheringFinanceReceiptKey(input: {
   prefixEnv: string;
   groupId: string;

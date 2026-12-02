@@ -960,6 +960,42 @@ export const api = {
       method: 'DELETE',
     });
   },
+  localMemberPhotoUploadUrl(
+    localId: string,
+    body: { kind: 'original' | 'cropped'; mimeType: string; size: number },
+  ) {
+    return request<{
+      key: string;
+      fileObjectId: string;
+      uploadUrl: string;
+      expiresAt: string;
+      headers: Record<string, string>;
+    }>(`/api/local/${localId}/me/photo/upload-url`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  localMemberPhotoCommit(
+    localId: string,
+    body: {
+      originalKey: string;
+      croppedKey: string;
+      crop: { x: number; y: number; width: number; height: number };
+    },
+  ) {
+    return request<{ ok: true }>(`/api/local/${localId}/me/photo/commit`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  localMemberPhotoDelete(localId: string) {
+    return request<{ ok: true }>(`/api/local/${localId}/me/photo`, { method: 'DELETE' });
+  },
+  localMemberPhotoUrl(localId: string, memberProfileId: string, variant: 'cropped' | 'original' = 'cropped') {
+    return request<{ url: string; expiresAt: string; mimeType: string }>(
+      `/api/local/${localId}/members/${memberProfileId}/photo?variant=${variant}`,
+    );
+  },
   addressSearch(keyword: string, page = 1, size = 10) {
     const params = new URLSearchParams({
       keyword,

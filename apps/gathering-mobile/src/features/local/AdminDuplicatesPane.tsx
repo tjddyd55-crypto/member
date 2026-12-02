@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import {
   ApiError,
   api,
@@ -143,58 +151,111 @@ export function AdminDuplicatesPane({ localId }: Props) {
   const [unlinked, setUnlinked] = useState<AdminUnlinkedMembershipItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [dupRefreshing, setDupRefreshing] = useState(false);
+  const [linkRefreshing, setLinkRefreshing] = useState(false);
 
-  const loadDuplicates = useCallback(async () => {
-    setDupStatus('loading');
-    setDupMessage('');
+  const dupGeneration = useRef(0);
+  const linkGeneration = useRef(0);
+  const nextCursorRef = useRef<string | null>(null);
+  const loadingMoreRef = useRef(false);
+  const dupStatusRef = useRef(dupStatus);
+  const linkStatusRef = useRef(linkStatus);
+  const groupsRef = useRef(groups);
+  const unlinkedRef = useRef(unlinked);
+  nextCursorRef.current = nextCursor;
+  loadingMoreRef.current = loadingMore;
+  dupStatusRef.current = dupStatus;
+  linkStatusRef.current = linkStatus;
+  groupsRef.current = groups;
+  unlinkedRef.current = unlinked;
+
+  const loadDuplicates = useCallback(async (opts?: { silent?: boolean }) => {
+    const silent = opts?.silent ?? false;
+    const run = ++dupGeneration.current;
+    if (silent) {
+      setDupRefreshing(true);
+    } else {
+      setDupStatus((s) => (s === 'ready' ? s : 'loading'));
+      setDupMessage('');
+    }
     try {
       const res = await api.adminListDuplicateCandidates(localId);
+      if (run !== dupGeneration.current) return;
       setGroups(res.groups);
       setDupStatus('ready');
     } catch (error) {
-      setDupMessage(offlineMessage(error));
-      setDupStatus('error');
+      if (run !== dupGeneration.current) return;
+      if (!silent) {
+        setDupMessage(offlineMessage(error));
+        setDupStatus('error');
+      }
+    } finally {
+      if (run === dupGeneration.current) setDupRefreshing(false);
     }
   }, [localId]);
 
   const loadUnlinked = useCallback(
-    async (mode: 'reset' | 'more') => {
+    async (mode: 'reset' | 'more', opts?: { silent?: boolean }) => {
+      const silent = opts?.silent ?? false;
       if (mode === 'more') {
-        if (!nextCursor || loadingMore) return;
+        if (!nextCursorRef.current || loadingMoreRef.current) return;
         setLoadingMore(true);
+        try {
+          const res = await api.adminListUnlinkedMemberships(localId, {
+            limit: 20,
+            cursor: nextCursorRef.current ?? undefined,
+          });
+          setUnlinked((prev) => [...prev, ...res.items]);
+          setNextCursor(res.nextCursor);
+          setLinkStatus('ready');
+        } catch (error) {
+          setLinkMessage(offlineMessage(error));
+        } finally {
+          setLoadingMore(false);
+        }
+        return;
+      }
+      const run = ++linkGeneration.current;
+      if (silent) {
+        setLinkRefreshing(true);
       } else {
-        setLinkStatus('loading');
+        setLinkStatus((s) => (s === 'ready' ? s : 'loading'));
         setLinkMessage('');
       }
       try {
         const res = await api.adminListUnlinkedMemberships(localId, {
           limit: 20,
-          cursor: mode === 'more' ? nextCursor ?? undefined : undefined,
+          cursor: undefined,
         });
-        setUnlinked((prev) => (mode === 'more' ? [...prev, ...res.items] : res.items));
+        if (run !== linkGeneration.current) return;
+        setUnlinked(res.items);
         setNextCursor(res.nextCursor);
         setLinkStatus('ready');
       } catch (error) {
-        if (mode === 'more') {
-          setLinkMessage(offlineMessage(error));
-        } else {
+        if (run !== linkGeneration.current) return;
+        if (!silent) {
           setLinkMessage(offlineMessage(error));
           setLinkStatus('error');
         }
       } finally {
-        setLoadingMore(false);
+        if (run === linkGeneration.current) setLinkRefreshing(false);
       }
     },
-    [localId, loadingMore, nextCursor],
+    [localId],
   );
 
-  useEffect(() => {
-    if (tab === 'duplicates' && dupStatus === 'idle') void loadDuplicates();
-  }, [tab, dupStatus, loadDuplicates]);
-
-  useEffect(() => {
-    if (tab === 'link' && linkStatus === 'idle') void loadUnlinked('reset');
-  }, [tab, linkStatus, loadUnlinked]);
+  useFocusEffect(
+    useCallback(() => {
+      const silentDup = dupStatusRef.current === 'ready' || groupsRef.current.length > 0;
+      const silentLink = linkStatusRef.current === 'ready' || unlinkedRef.current.length > 0;
+      void loadDuplicates({ silent: silentDup });
+      void loadUnlinked('reset', { silent: silentLink });
+      return () => {
+        dupGeneration.current += 1;
+        linkGeneration.current += 1;
+      };
+    }, [loadDuplicates, loadUnlinked]),
+  );
 
   return (
     <View style={styles.root}>
@@ -222,12 +283,19 @@ export function AdminDuplicatesPane({ localId }: Props) {
           style={styles.scroll}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={dupRefreshing}
+              onRefresh={() => void loadDuplicates({ silent: true })}
+              accessibilityLabel="새로 고침"
+            />
+          }
         >
-          {dupStatus === 'loading' ? <LoadingState /> : null}
+          {dupStatus === 'loading' && !groups.length ? <LoadingState /> : null}
           {dupStatus === 'error' ? (
             <ErrorState message={dupMessage} onRetry={() => void loadDuplicates()} />
           ) : null}
-          {dupStatus === 'ready' ? (
+          {dupStatus === 'ready' || groups.length ? (
             <>
               <Notice>
                 자동 병합은 제공하지 않습니다. 프로필을 열어 정보를 직접 수정하세요.
@@ -241,8 +309,15 @@ export function AdminDuplicatesPane({ localId }: Props) {
           style={styles.scroll}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={linkRefreshing}
+              onRefresh={() => void loadUnlinked('reset', { silent: true })}
+              accessibilityLabel="새로 고침"
+            />
+          }
         >
-          {linkStatus === 'loading' ? <LoadingState /> : null}
+          {linkStatus === 'loading' && !unlinked.length ? <LoadingState /> : null}
           {linkStatus === 'error' && !unlinked.length ? (
             <ErrorState message={linkMessage} onRetry={() => void loadUnlinked('reset')} />
           ) : null}

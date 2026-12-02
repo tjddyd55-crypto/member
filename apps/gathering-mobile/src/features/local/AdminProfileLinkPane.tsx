@@ -136,6 +136,7 @@ export function AdminProfileLinkPane({ localId, membershipId, accountDisplayName
   const [verificationNote, setVerificationNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchGeneration = useRef(0);
 
   // 검색어를 바꿔도 이미 고른 후보 이름을 확인창에 쓸 수 있도록 이름을 누적 보관한다.
   const profileNameCache = useRef(new Map<string, string>());
@@ -171,27 +172,34 @@ export function AdminProfileLinkPane({ localId, membershipId, accountDisplayName
     if (searchTimer.current) clearTimeout(searchTimer.current);
     const q = normalizeProfileLinkSearchQuery(searchText);
     if (!q) {
+      searchGeneration.current += 1;
       setSearchResults([]);
       setSearching(false);
+      setInlineMessage('');
       return;
     }
     setSearching(true);
+    const queryRun = ++searchGeneration.current;
     searchTimer.current = setTimeout(() => {
       void (async () => {
+        if (queryRun !== searchGeneration.current) return;
         try {
           const res = await api.adminListProfileLinkCandidates(localId, q);
+          if (queryRun !== searchGeneration.current) return;
           setSearchResults(res.items);
           setInlineMessage('');
         } catch (error) {
+          if (queryRun !== searchGeneration.current) return;
           setSearchResults([]);
           setInlineMessage(offlineMessage(error));
         } finally {
-          setSearching(false);
+          if (queryRun === searchGeneration.current) setSearching(false);
         }
       })();
     }, 300);
     return () => {
       if (searchTimer.current) clearTimeout(searchTimer.current);
+      searchGeneration.current += 1;
     };
   }, [localId, searchText]);
 

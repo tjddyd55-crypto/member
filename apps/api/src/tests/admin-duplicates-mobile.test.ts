@@ -114,6 +114,14 @@ describe('P2-10 관리자 중복·연결 모바일 소스', () => {
     expect(dupPane).not.toMatch(/console\.log/);
     expect(dupPane).not.toContain('merge');
     expect(dupPane).toContain('member-edit');
+    expect(dupPane).toContain('useFocusEffect');
+    expect(dupPane).toContain('dupGeneration');
+    expect(dupPane).toContain('linkGeneration');
+    expect(dupPane).toContain('RefreshControl');
+
+    expect(pane).toContain('searchGeneration');
+    expect(pane).toContain('profileNameCache');
+    expect(pane).not.toMatch(/setSelectedId\(['"]\s*['"]\)/);
 
     const client = readFileSync(new URL('src/api/client.ts', mobile), 'utf8');
     expect(client).toContain('adminListDuplicateCandidates');

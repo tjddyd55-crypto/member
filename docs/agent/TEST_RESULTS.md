@@ -633,6 +633,7 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 실기기·스토어: NOT_RUN.
 
 ### STEP09 P2-04~P2-07 내 정보 수정 API (2026-12-02 KST, Composer, worktree `jci-wt-p2edit`)
+### STEP09 P2-02 로컬 증명사진 (2026-12-02 KST, Composer, worktree `jci-wt-p2photo`)
 | 항목 | 명령 | 결과 | 수치/비고 |
 |---|---|---|---|
 | lint | `source env.sh && npm run lint` | PASS | api·mobile·gathering-mobile |
@@ -643,6 +644,12 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 
 - 추가 API: PATCH `me/profile`, PUT/DELETE `me/addresses/:kind`, CRUD `me/families`, CRUD+order `me/companies`, GET `me/profile/history`.
 - 감사 `metaJson`는 변경 필드 키만 기록(값 미포함).
+| test | `npm test` | PASS | domain **281** + api **82 files / 697 tests** (`local-member-photo.test.ts` 3, `member-photo-policy.test.ts` 2) |
+| build | `npm run build` | PASS | shared/contracts/gathering-domain/api |
+| migrate | `npx prisma migrate status` | PASS | 스키마 변경 없음, 기존 마이그레이션 유지 |
+
+- R2: 테스트는 `MemoryObjectStorage`만 사용, 실 R2 호출 없음.
+- Bugbot·실기기·스토어: NOT_RUN (push/PR 없음).
 ### STEP09 P2-03 도로명주소 검색 (2026-12-02 KST, Composer, worktree `feat/local-p2-address-search`, base develop `b221263`)
 
 | 항목 | 명령 | 결과 | 수치/비고 |

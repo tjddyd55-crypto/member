@@ -61,6 +61,10 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
   const tileWidth = Math.floor((width - gutter * 2 - tileGap) / 2);
 
   const onTile = (tileId: (typeof LOCAL_HOME_TILES)[number]['id']) => {
+    if (tileId === 'my-info') {
+      router.push('/(app)/local/me/edit');
+      return;
+    }
     if (tileId === 'handbook') {
       router.push('/(app)/local/members');
       return;

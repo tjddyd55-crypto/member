@@ -1,6 +1,26 @@
 # TASK QUEUE
 
-상태: `TODO` · `IN_PROGRESS` · `REVIEW` · `DONE` · `BLOCKED` · `WAITING_QUOTA`
+상태: `TODO` · `IN_PROGRESS` · `REVIEW` · `DONE` · `BLOCKED` · `WAITING_QUOTA` · `NOT_RUN`
+
+## ⚠ 2026-12-02 통합 출시 계획(D-22, 사용자 t147u) — 아래 PHASE 표보다 우선
+모임 단독 출시 계획(D-16)은 폐기. 로컬 회원수첩 + GLOBAL INVITATION 포함 통합 앱으로 Play/App Store 정식 출시. 총괄 Grok Bot, 코드는 Cursor 기본 Composer(`cursor-agent --model composer-2.5`). cursor-gate·GPT 예약은 필수 경로 아님.
+| STEP | 작업 | 기존 ID/Issue/PR | 상태 |
+|---|---|---|---|
+| 01 | 인수: 저장소·PR·이슈·외부 에이전트 확인, 문서 갱신 | — | DONE (이 문서 PR) |
+| 02 | 모임 뒤로가기 검증·보완 | #103 / PR #104 | IN_PROGRESS |
+| 03 | 로그인 안정화 경합 수정(리뷰 7313839819) + vc17→vc18 부팅 토큰 삭제 | #106 / PR #108 | IN_PROGRESS |
+| 04 | 로컬 거절 후 재요청 검토·통합(429 테스트 추가) | P1-09b · #113 / PR #114 | REVIEW |
+| 05 | 명칭 분리(모임=집행부/협의회장/총무/재무, 로컬=회장단/회장/사무국장/임원) — 표시명만 | — | TODO |
+| 06 | 초대 링크 상시·원클릭 복사, 사진 폴더 링크 복사, 토스트 | #112 | TODO |
+| 07 | 전체 회계·일정 재무 공통 입력 폼 | #115 | TODO |
+| 08 | 로컬 PHASE 1 잔여(P1-09, P1-10) | P1-09, P1-10 | TODO |
+| 09–13 | 로컬 PHASE 2–6 | P2–P6 | TODO |
+| 14 | GLOBAL INVITATION 연동 | INV-C/D/E/F/GI | TODO |
+| 15 | 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합 | — | TODO |
+| 16–17 | 로컬 PHASE 7–8 통합·QA | P7, P8 | TODO |
+| 18–20 | 오류 보고서·수정·재검증 | — | TODO |
+| 21–26 | main·운영 반영, Android/iOS 정식 빌드, 스토어 심사·출시, 최종 보고 | REL | TODO (각 단계 별도 승인) |
+기타: PR #109/#107 스모크 문서는 선행조건 아님(미병합 유지). PR #11/#22/#23은 오래된 기반 브랜치 대상이라 현재 develop과 무관 — 병합·삭제하지 않음.
 규칙: 한 번에 하나만 IN_PROGRESS. DONE은 PR·CI·테스트 증빙(`PROGRESS.md`, `TEST_RESULTS.md`)이 있을 때만.
 작업 브랜치 `feat/local-<id>` → PR → `develop`.
 
@@ -21,13 +41,13 @@
 | P1-02 | `Local` **서비스 활성화 상태** 별도 필드(추가형 마이그레이션, 기본 비활성; `Local.isActive`와 별개) + 본사 최고관리자 웹 토글 + 감사로그 | DONE | P1-01, D-10 |
 | P1-03 | 내 로컬 상태 API `GET /api/local/me`: A 미활성 / B 미요청 / C 대기 / D 승인 (소속은 GatheringLocalAffiliation 기준) | DONE | P1-02 |
 | P1-04 | 가입 승인 요청 `POST` (버튼 누를 때만 생성, 중복 방지) + 취소 | DONE | P1-03 |
-| P1-05 | 로컬 관리자 승인/거절 API (관리자 확인 필수, 사유, 감사로그, 승인 시 YB/OB 지정) | REVIEW | P1-04 |
-| P1-06 | YB/OB 고정 분류(enum) — 로컬 소속정보(LocalMembership) 연결 + 관리자 수동 YB→OB 전환·되돌리기 + 전환 이력(변경자·일시·사유) | REVIEW | D-9 |
+| P1-05 | 로컬 관리자 승인/거절 API (관리자 확인 필수, 사유, 감사로그, 승인 시 YB/OB 지정) | DONE (PR #66 develop 병합 `60a497b`, 2026-11-29 04:41 KST, CI PASS — 2026-12-02 STEP01 정정) | P1-04 |
+| P1-06 | YB/OB 고정 분류(enum) — 로컬 소속정보(LocalMembership) 연결 + 관리자 수동 YB→OB 전환·되돌리기 + 전환 이력(변경자·일시·사유) | DONE (PR #66 `60a497b`, STEP01 정정) | D-9 |
 | P1-07 | 앱 미사용 회원 ↔ 앱 계정 연결: **관리자가 본인 여부 확인 후에만** link, 전화번호 일치만으로 자동 연결 금지, 과거 이력·사진 재생성 금지 | DONE | P1-05, D-8 |
 | P1-08 | 본사 최고관리자 웹에서 최초 로컬 관리자(회장 등) 지정(LOCAL_OWNER, 감사로그). 이후 로컬 회장이 사무국장 지정·권한 부여는 PHASE 5 | DONE | P1-02, D-10 |
-| P1-09 | gathering-mobile "내 로컬" 진입(드로어 전역 메뉴 맨 앞 추가 — 전역 하단 탭 바 없음) + A/B/C/D 상태 화면, 거절 시 "다시 가입 요청" (Figma 01 본문·토큰) | PAUSED (D-16: 모임 기능 출시 후) | P1-03 |
-| P1-09b | **재가입 허용(D-14)**: 거절(REJECTED)된 요청이 있어도 사용자가 다시 요청하면 새 PENDING 요청 생성(거절 이력·감사 로그는 삭제·덮어쓰기 없이 유지, 거절 사유 이력 보존), 중복 PENDING은 계속 방지(현재 200 `{created:false}` 멱등 응답 유지), 취소(WITHDRAWN) 재요청 유지, 레이트리미터 유지. `LOCAL_REQUEST_REJECTED` 거절 제거. 현재 `LocalMembership`은 (userId, localId) 유니크 한 행이므로 거절 이력은 감사 로그/`AuditLog`에 남기고 필요하면 추가형 이력 테이블로 보강(추가만). 테스트: 거절→재요청 성공, 거절 감사 로그 보존, 중복 PENDING 409, 다른 로컬 영향 없음, 재요청 후 승인/재거절, 접근은 PENDING 동안 차단. P1-09 모바일 화면보다 먼저 서버 변경 | PAUSED (D-16: 모임 기능 출시 후) | P1-04, P1-05, D-14 |
-| P1-10 | PHASE 1 권한 통합 테스트 묶음 + 모임 회귀 | PAUSED (D-16: 모임 기능 출시 후) | P1-01..09 |
+| P1-09 | gathering-mobile "내 로컬" 진입(드로어 전역 메뉴 맨 앞 추가 — 전역 하단 탭 바 없음) + A/B/C/D 상태 화면, 거절 시 "다시 가입 요청" (Figma 01 본문·토큰) | TODO (D-22 재개, STEP 08) | P1-03 |
+| P1-09b | **재가입 허용(D-14)**: 거절(REJECTED)된 요청이 있어도 사용자가 다시 요청하면 새 PENDING 요청 생성(거절 이력·감사 로그는 삭제·덮어쓰기 없이 유지, 거절 사유 이력 보존), 중복 PENDING은 계속 방지(현재 200 `{created:false}` 멱등 응답 유지), 취소(WITHDRAWN) 재요청 유지, 레이트리미터 유지. `LOCAL_REQUEST_REJECTED` 거절 제거. 현재 `LocalMembership`은 (userId, localId) 유니크 한 행이므로 거절 이력은 감사 로그/`AuditLog`에 남기고 필요하면 추가형 이력 테이블로 보강(추가만). 테스트: 거절→재요청 성공, 거절 감사 로그 보존, 중복 PENDING 409, 다른 로컬 영향 없음, 재요청 후 승인/재거절, 접근은 PENDING 동안 차단. P1-09 모바일 화면보다 먼저 서버 변경 | REVIEW (D-22 재개, STEP 04 · PR #114) | P1-04, P1-05, D-14 |
+| P1-10 | PHASE 1 권한 통합 테스트 묶음 + 모임 회귀 | TODO (D-22 재개, STEP 08) | P1-01..09 |
 
 ## PHASE 2 — 회원수첩·내 정보
 | ID | 작업 | 상태 |
@@ -131,6 +151,7 @@
 | HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | DONE | `test/home-accounting-suite` → PR #92 `7450862` | 공용 픽스처·커버리지 31. preview/실기기 NOT_RUN/BLOCKED. Composer 2.5 + executor 검토 |
 | HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | DONE | develop `7545061` 자동 배포(수동 배포 없음) | 2026-12-01. api·gathering-admin SUCCESS. `20261204090000_gathering_sponsorship_carry_over` 이미 적용(최초 #78 배포 2026-11-30 22:27 KST). `/health` 200. 인증 GET 스모크는 Dev 테스트 계정 자격증명 부재로 BLOCKED. D-13 |
 | REL | 출시: `release/gathering-ha` → `main` 승격 PR(merge commit) · Production 배포/HA 추가형 마이그레이션 운영 DB 적용 · vc17 AAB · Play 업로드 — **각 단계 사용자 승인**, 운영 데이터 무변경, EAS Update(#58) **포함**, 출시 전 실기기 OTA 검증 | TODO | `release/gathering-ha` | 박스 `/workspace/jci-codex/prompts/release.md` |
+| STEP02/#103 | 모임 탭·상세 뒤로가기 검증·보완 (PR #104) | REVIEW | `fix/issue-103-gathering-tab-back` | 588 tests PASS; Android 실기기 PENDING, iOS NOT_RUN |
 
 ## 초대장 연동 (JCI-7, 별도 워크스트림)
 기준: 사용자 지시문 t135u·t138u (2026-11-30) · 설계 `docs/gathering/20-invitation-integration-plan.md` · 결정 D-20, INV-D1~INV-D12, INV-OPEN-1·4·5.

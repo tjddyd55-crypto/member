@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  buildMemberBookListAccessibilityLabel,
+  buildMemberBookRowLines,
   buildMemberSearchParams,
   formatMemberBookClassPosition,
   formatMemberBookCompanyLine,
@@ -12,6 +14,7 @@ import {
   shouldBlockMemberBookListPagination,
   visibleCompanies,
 } from '../../../gathering-mobile/src/features/local/member-book';
+import type { LocalMemberSearchItem } from '../../../gathering-mobile/src/api/client';
 import { hardwareBackDestination, routeHeaderTitle } from '../../../gathering-mobile/src/features/group/app-menu';
 
 describe('member-book helpers', () => {
@@ -50,7 +53,78 @@ describe('member-book helpers', () => {
         joinedAt: '2015-06-01',
         memberNumber: 'JCI-1',
       }),
-    ).toBe('가입 2015-06-01 · JCI-1');
+    ).toBe('2015-06-01 · JCI-1');
+  });
+
+  it('buildMemberBookRowLines는 있는 필드만 조합한다', () => {
+    const full: LocalMemberSearchItem = {
+      id: 'p-1',
+      name: '가상 이름',
+      position: '의장',
+      memberClass: 'YB',
+      primaryCompany: { name: '가상 기업', industry: '서비스' },
+      hasCroppedPhoto: true,
+      phone: '01099998888',
+      birthDate: '1988-03-03',
+      birthCalendarType: 'SOLAR',
+      memberNumber: 'LC-9',
+      joinedAt: '2020-01-01',
+    };
+    const lines = buildMemberBookRowLines(full);
+    expect(lines.name).toBe('가상 이름');
+    expect(lines.classLine).toBe('현역 YB · 의장');
+    expect(lines.companyLine).toBe('가상 기업');
+    expect(lines.metaLine).toContain('010-9999-8888');
+    expect(lines.metaLine).not.toMatch(/undefined|null/);
+    expect(lines.metaLine?.endsWith('·')).toBe(false);
+
+    const sparse: LocalMemberSearchItem = {
+      id: 'p-2',
+      name: '가상 둘',
+      position: null,
+      memberClass: null,
+      primaryCompany: null,
+      hasCroppedPhoto: false,
+      phone: null,
+      birthDate: null,
+      birthCalendarType: null,
+      memberNumber: null,
+      joinedAt: null,
+    };
+    expect(buildMemberBookRowLines(sparse)).toEqual({
+      name: '가상 둘',
+      classLine: null,
+      companyLine: null,
+      metaLine: null,
+    });
+  });
+
+  it('마스크된 연락처는 그대로 meta에 노출한다', () => {
+    const meta = formatMemberBookListContactLine({
+      phone: '****5678',
+      birthDate: null,
+      birthCalendarType: null,
+      joinedAt: null,
+      memberNumber: null,
+    });
+    expect(meta).toBe('****5678');
+  });
+
+  it('목록 접근성 라벨은 이름·구분·회사만 조합한다', () => {
+    const item: LocalMemberSearchItem = {
+      id: 'p-3',
+      name: '가상 셋',
+      position: '회장',
+      memberClass: 'OB',
+      primaryCompany: { name: '가상 사업체', industry: null },
+      hasCroppedPhoto: false,
+      phone: null,
+      birthDate: null,
+      birthCalendarType: null,
+      memberNumber: null,
+      joinedAt: null,
+    };
+    expect(buildMemberBookListAccessibilityLabel(item)).toBe('가상 셋 특우 OB · 회장 가상 사업체');
   });
 
   it('목록 부가 문구를 서버 필드만 사용한다', () => {
@@ -128,11 +202,19 @@ describe('회원수첩 모바일 화면 소스', () => {
     expect(listPane).toContain('accessibilityLabel="새로 고침"');
     expect(listPane).toContain('DEBOUNCE_MS = 300');
     expect(listPane).toContain('MEMBER_BOOK_LIST_PHOTO');
-    expect(listPane).toContain('formatMemberBookListContactLine');
+    expect(listPane).toContain('buildMemberBookRowLines');
+    expect(listPane).toContain('buildMemberBookListAccessibilityLabel');
+    expect(listPane).toContain('MemberPhoto');
+    expect(listPane).toContain('MEMBER_BOOK_COLORS');
+    expect(listPane).toContain('이름 / 회사명 / JC 직책');
+    expect(listPane).not.toMatch(/#17315b/i);
+    expect(listPane).not.toMatch(/결혼기념일|배우자 생일/);
     expect(listPane).toContain('onEndReached');
     expect(listPane).toContain('resetting');
     expect(listPane).toContain('errorBanner');
     expect(listPane).toContain('shouldBlockMemberBookListPagination');
+    const memberPhoto = readFileSync(new URL('src/features/local/MemberPhoto.tsx', mobile), 'utf8');
+    expect(memberPhoto).toMatch(/IdPhoto3x4/);
     const route = readFileSync(new URL('app/(app)/local/members/index.tsx', mobile), 'utf8');
     expect(route).toContain('MemberBookListPane');
     expect(route).toContain("router.replace('/(app)/local')");
@@ -142,6 +224,11 @@ describe('회원수첩 모바일 화면 소스', () => {
     const detailPane = readFileSync(new URL('src/features/local/MemberBookDetailPane.tsx', mobile), 'utf8');
     expect(detailPane).toContain('memberBookTelHref');
     expect(detailPane).toContain('MEMBER_BOOK_DETAIL_PHOTO');
+    expect(detailPane).toContain('MemberPhoto');
+    expect(detailPane).toContain('MEMBER_BOOK_COLORS');
+    expect(detailPane).toContain('sectionAccent');
+    expect(detailPane).not.toMatch(/#17315b/i);
+    expect(detailPane).not.toMatch(/결혼기념일|배우자 생일/);
     expect(detailPane).toContain('resolveMemberBookPhotoVariant');
     const home = readFileSync(new URL('src/features/local/LocalHomePane.tsx', mobile), 'utf8');
     expect(home).toContain("router.push('/(app)/local/members')");

@@ -20,11 +20,9 @@ import {
   MEMBER_BOOK_COLORS,
   MEMBER_BOOK_LIST_PHOTO,
   MEMBER_BOOK_SEARCH_FIELDS,
+  buildMemberBookListAccessibilityLabel,
+  buildMemberBookRowLines,
   buildMemberSearchParams,
-  formatMemberBookClassPosition,
-  formatMemberBookCompanyLine,
-  formatMemberBookListContactLine,
-  formatMemberBookListSecondary,
   shouldBlockMemberBookListPagination,
   type MemberBookListStatus,
 } from './member-book';
@@ -50,15 +48,13 @@ function MemberRow({
   item: LocalMemberSearchItem;
   onPress: () => void;
 }) {
-  const classPosition = formatMemberBookClassPosition(item);
-  const companyLine = formatMemberBookCompanyLine(item);
-  const secondary = formatMemberBookListSecondary(item);
-  const contactLine = formatMemberBookListContactLine(item);
+  const lines = buildMemberBookRowLines(item);
+  const accessibilityLabel = buildMemberBookListAccessibilityLabel(item, lines);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name} 회원 상세`}
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       style={styles.row}
     >
@@ -71,26 +67,21 @@ function MemberRow({
       />
       <View style={styles.rowBody}>
         <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowName}>
-          {item.name}
+          {lines.name}
         </Text>
-        {classPosition ? (
-          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowMeta}>
-            {classPosition}
+        {lines.classLine ? (
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowClass}>
+            {lines.classLine}
           </Text>
         ) : null}
-        {companyLine ? (
+        {lines.companyLine ? (
+          <Text numberOfLines={2} ellipsizeMode="tail" style={styles.rowCompany}>
+            {lines.companyLine}
+          </Text>
+        ) : null}
+        {lines.metaLine ? (
           <Text numberOfLines={2} ellipsizeMode="tail" style={styles.rowMeta}>
-            {companyLine}
-          </Text>
-        ) : null}
-        {secondary ? (
-          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowSubtle}>
-            {secondary}
-          </Text>
-        ) : null}
-        {contactLine ? (
-          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowContact}>
-            {contactLine}
+            {lines.metaLine}
           </Text>
         ) : null}
       </View>
@@ -284,7 +275,7 @@ export function MemberBookListPane() {
       <TextInput
         value={searchText}
         onChangeText={setSearchText}
-        placeholder="이름·회사·직책 등 검색"
+        placeholder="이름 / 회사명 / JC 직책"
         placeholderTextColor={MEMBER_BOOK_COLORS.subtle}
         style={styles.searchInput}
         accessibilityLabel="회원 검색"
@@ -454,9 +445,9 @@ const styles = StyleSheet.create({
     paddingVertical: theme.space[12],
     alignItems: 'center',
   },
-  classChipOn: { borderColor: MEMBER_BOOK_COLORS.gold, backgroundColor: MEMBER_BOOK_COLORS.light },
+  classChipOn: { borderColor: MEMBER_BOOK_COLORS.navy, backgroundColor: MEMBER_BOOK_COLORS.navy },
   classChipLabel: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 14 },
-  classChipLabelOn: { color: MEMBER_BOOK_COLORS.ink, fontWeight: '700' },
+  classChipLabelOn: { color: MEMBER_BOOK_COLORS.paper, fontWeight: '700' },
   row: {
     flexDirection: 'row',
     gap: theme.space[12],
@@ -467,9 +458,9 @@ const styles = StyleSheet.create({
   rowPhoto: { borderRadius: 4 },
   rowBody: { flex: 1, minWidth: 0, gap: theme.space[4], justifyContent: 'center' },
   rowName: { color: MEMBER_BOOK_COLORS.ink, fontSize: 16, fontWeight: '700' },
-  rowMeta: { color: MEMBER_BOOK_COLORS.ink, fontSize: 13 },
-  rowSubtle: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 12 },
-  rowContact: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 11 },
+  rowClass: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 13 },
+  rowCompany: { color: MEMBER_BOOK_COLORS.ink, fontSize: 13 },
+  rowMeta: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 11, lineHeight: 15 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: MEMBER_BOOK_COLORS.line, marginLeft: theme.layout.horizontalGutter + MEMBER_BOOK_LIST_PHOTO.width + theme.space[12] },
   footer: { paddingVertical: theme.space[16] },
   errorBanner: {

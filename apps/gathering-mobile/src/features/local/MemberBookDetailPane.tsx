@@ -33,7 +33,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   if (children == null || (Array.isArray(children) && children.every((node) => node == null))) return null;
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.sectionHeading}>
+        <View style={styles.sectionAccent} />
+        <Text style={styles.sectionTitle}>{title}</Text>
+      </View>
+      <View style={styles.sectionDivider} />
       <View style={styles.sectionBody}>{children}</View>
     </View>
   );
@@ -208,15 +212,22 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
             variant={photoVariant}
           />
         </View>
-        <Text style={styles.name} numberOfLines={2} ellipsizeMode="tail">
-          {formatDisplayName(profile)}
-        </Text>
-        {memberClassLabel(profile.memberClass as 'YB' | 'OB' | null) ? (
-          <Text style={styles.classBadge}>{memberClassLabel(profile.memberClass as 'YB' | 'OB' | null)}</Text>
-        ) : null}
+        <View style={styles.heroBody}>
+          <Text style={styles.name} numberOfLines={2} ellipsizeMode="tail">
+            {formatDisplayName(profile)}
+          </Text>
+          {memberClassLabel(profile.memberClass as 'YB' | 'OB' | null) ? (
+            <Text style={styles.classBadge}>{memberClassLabel(profile.memberClass as 'YB' | 'OB' | null)}</Text>
+          ) : null}
+          {profile.currentPositionText?.trim() ? (
+            <Text style={styles.heroPosition} numberOfLines={2} ellipsizeMode="tail">
+              {profile.currentPositionText.trim()}
+            </Text>
+          ) : null}
+        </View>
       </View>
 
-      <Section title="기본 정보">
+      <Section title="연락처">
         <LabelRow label="회원번호" value={profile.memberNumber} />
         <LabelRow label="휴대폰" value={mobileDisplay} telHref={mobileTel} />
         <LabelRow label="이메일" value={profile.email} />
@@ -226,12 +237,12 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
         <LabelRow label="배우자" value={profile.spouseName} />
       </Section>
 
-      <Section title="JC 이력 · 직책">
-        <LabelRow label="직책" value={profile.currentPositionText} />
+      <Section title="직책 이력">
+        <LabelRow label="현재 직책" value={profile.currentPositionText} />
       </Section>
 
       {companies.length > 0 ? (
-      <Section title="회사">
+      <Section title="사업체">
         {companies.map((company) => {
           const workPhoneDisplay = formatMemberBookPhoneDisplay(company.phone);
           const workPhoneTel = memberBookTelHref(company.phone);
@@ -284,12 +295,14 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
       ) : null}
 
       {hasIntro ? (
-      <Section title="소개">
-        {introParts.map((line, index) => (
-          <Text key={`intro-${index}`} style={styles.paragraph}>
-            {line}
-          </Text>
-        ))}
+      <Section title="소개 · 도움 분야">
+        {profile.introduction?.trim() ? (
+          <Text style={styles.paragraph}>{profile.introduction.trim()}</Text>
+        ) : null}
+        <LabelRow label="전문 분야" value={profile.specialty} />
+        <LabelRow label="취미" value={profile.hobby} />
+        <LabelRow label="도움 제공" value={profile.helpOffer} />
+        <LabelRow label="도움 요청" value={profile.helpWanted} />
       </Section>
       ) : null}
 
@@ -318,13 +331,17 @@ const styles = StyleSheet.create({
     gap: theme.space[12],
   },
   hero: {
-    alignItems: 'center',
-    gap: theme.space[8],
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.space[12],
     paddingTop: theme.space[12],
+    paddingBottom: theme.space[4],
   },
+  heroBody: { flex: 1, minWidth: 0, gap: theme.space[4], justifyContent: 'center' },
   photoWrap: { borderRadius: 6, overflow: 'hidden' },
-  name: { color: MEMBER_BOOK_COLORS.ink, fontSize: 20, fontWeight: '700', textAlign: 'center' },
+  name: { color: MEMBER_BOOK_COLORS.ink, fontSize: 20, fontWeight: '700' },
   classBadge: { color: MEMBER_BOOK_COLORS.navy, fontSize: 13, fontWeight: '600' },
+  heroPosition: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 14 },
   section: {
     backgroundColor: MEMBER_BOOK_COLORS.paper,
     borderRadius: theme.radius[12],
@@ -333,16 +350,31 @@ const styles = StyleSheet.create({
     padding: theme.space[12],
     gap: theme.space[8],
   },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: theme.space[8] },
+  sectionAccent: {
+    width: 3,
+    alignSelf: 'stretch',
+    minHeight: 18,
+    borderRadius: 2,
+    backgroundColor: MEMBER_BOOK_COLORS.gold,
+  },
   sectionTitle: {
     color: MEMBER_BOOK_COLORS.navy,
     fontSize: 15,
     fontWeight: '700',
-    borderLeftWidth: 3,
-    borderLeftColor: MEMBER_BOOK_COLORS.gold,
-    paddingLeft: theme.space[8],
+    flex: 1,
+  },
+  sectionDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: MEMBER_BOOK_COLORS.line,
   },
   sectionBody: { gap: theme.space[8] },
-  labelRow: { gap: theme.space[4] },
+  labelRow: {
+    gap: theme.space[4],
+    paddingBottom: theme.space[8],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: MEMBER_BOOK_COLORS.line,
+  },
   label: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 12 },
   value: { color: MEMBER_BOOK_COLORS.ink, fontSize: 14 },
   link: { color: theme.colors.accent, textDecorationLine: 'underline' },

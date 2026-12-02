@@ -740,3 +740,9 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 메뉴: 드로어 `모임 설정`·`관리`·`집행부` 3개 → `모임 설정` 1개(탭 기본 설정/집행부/회원·초대, 권한별 노출). `/manage`·`/officers` 는 설정 허브로 Redirect.
 - 이름 변경: 기존 PATCH `/groups/:id`(GROUP_SETTINGS=협의회장만), 감사로그에는 이름 본문 없이 길이만 기록.
 - 실기기(Android/iOS): NOT_RUN. Bugbot: NOT_RUN.
+
+## STEP09 병합 확인 (2026-12-02 19:50 KST)
+- #134 P2-10 → develop `2534317`: 로컬 domain 281 + api 758 PASS, CI verify PASS(run 46862223640). Codex P2(unlinked-memberships 커서가 미반환 lookahead 행을 가리킴) 수정 + 1건 페이지 순회 회귀 테스트(수정 전 FAIL 확인).
+- #135 P2-13 → develop `7917f6e`: domain 281 + api 762 PASS, CI verify PASS(run 46863186323). Codex P2 2건(섹션 저장 시 타 섹션 미저장 편집 유지, `beforeRemove` 이탈 확인) 반영.
+- Dev JUSO: 인증된 dev 테스트 계정으로 `GET /api/local/address-search?keyword=고양시 장항동` → 200, `provider: juso`, total 1560(목 아님). 박스에서 JUSO 직접 호출이 빈 응답이던 것과 달리 dev API 경유는 정상.
+- Dev 배포: `/health` 200, P2-10 관리자 경로 비인증 401(라우트 존재). 인증 관리자 성공 경로·S25 실기기·실제 사진 업로드: NOT_RUN. Bugbot: NOT_RUN(미사용).

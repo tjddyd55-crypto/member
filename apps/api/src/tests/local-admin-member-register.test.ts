@@ -96,6 +96,94 @@ ${strings.map((t) => `<si><t>${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</
   );
 }
 
+function buildXlsxWithStyledGapRow(rowValues: { left: string; right: string }): Buffer {
+  const strings = ['이름', '메모', '회사명', rowValues.left, rowValues.right];
+  const shared = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.length}" uniqueCount="${strings.length}">
+${strings.map((t) => `<si><t>${t}</t></si>`).join('')}
+</sst>`;
+  const sheetData = `<row r="1">
+<c r="A1" t="s"><v>0</v></c>
+<c r="B1" t="s"><v>1</v></c>
+<c r="C1" t="s"><v>2</v></c>
+</row>
+<row r="2">
+<c r="A2" t="s"><v>3</v></c>
+<c r="B2" s="1"/>
+<c r="C2" t="s"><v>4</v></c>
+</row>`;
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetData}</sheetData></worksheet>`;
+  return Buffer.from(
+    zipSync({
+      '[Content_Types].xml': strToU8(
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>',
+      ),
+      'xl/workbook.xml': strToU8(
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>',
+      ),
+      'xl/worksheets/sheet1.xml': strToU8(sheet),
+      'xl/sharedStrings.xml': strToU8(shared),
+    }),
+  );
+}
+
+function buildXlsxWithEntityCompany(): Buffer {
+  const company = 'A&B 상사';
+  const shared = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="4" uniqueCount="4">
+<si><t>이름</t></si>
+<si><t>회사명</t></si>
+<si><t>테스트엔티티</t></si>
+<si><t>${company.replace(/&/g, '&amp;')}</t></si>
+</sst>`;
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>
+<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2" t="s"><v>3</v></c></row>
+</sheetData></worksheet>`;
+  return Buffer.from(
+    zipSync({
+      '[Content_Types].xml': strToU8(
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>',
+      ),
+      'xl/workbook.xml': strToU8(
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>',
+      ),
+      'xl/worksheets/sheet1.xml': strToU8(sheet),
+      'xl/sharedStrings.xml': strToU8(shared),
+    }),
+  );
+}
+
+function buildXlsxWithBirthDateSerial(serial: number): { buffer: Buffer; expectedIso: string } {
+  const expectedIso = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const shared = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="2" uniqueCount="2">
+<si><t>이름</t></si>
+<si><t>생년월일</t></si>
+<si><t>테스트날짜</t></si>
+</sst>`;
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>
+<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>${serial}</v></c></row>
+</sheetData></worksheet>`;
+  const zip = zipSync({
+    '[Content_Types].xml': strToU8(
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>',
+    ),
+    'xl/workbook.xml': strToU8(
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>',
+    ),
+    'xl/worksheets/sheet1.xml': strToU8(sheet),
+    'xl/sharedStrings.xml': strToU8(shared),
+  });
+  return { buffer: Buffer.from(zip), expectedIso };
+}
+
 function csvBase64(text: string): string {
   return Buffer.from(text, 'utf8').toString('base64');
 }
@@ -309,6 +397,14 @@ describe('local admin member register P2-09', () => {
     });
     expect(tamper.statusCode).toBe(400);
 
+    const retrySuffix = `${previewToken}.retry`;
+    const retryBypass = await adminCall('POST', 'member-profiles/import/commit', {
+      previewToken: retrySuffix,
+      rows: [{ index: 0, action: 'create' }],
+    });
+    expect(retryBypass.statusCode).toBe(400);
+    expect(retryBypass.json().error.code).toBe('IMPORT_PREVIEW_TOKEN_INVALID');
+
     const expiredToken = issueImportPreviewToken(
       {
         localId,
@@ -346,5 +442,40 @@ describe('local admin member register P2-09', () => {
       fileBase64: Buffer.from('not-a-zip').toString('base64'),
     });
     expect(garbage.statusCode).toBe(400);
+  });
+
+  it('parses XLSX with self-closing styled empty cell without shifting columns', async () => {
+    const xlsx = buildXlsxWithStyledGapRow({ left: '테스트셀좌', right: '테스트셀우' });
+    const res = await adminCall('POST', 'member-profiles/import/preview', {
+      format: 'xlsx',
+      fileBase64: xlsx.toString('base64'),
+    });
+    expect(res.statusCode).toBe(200);
+    const row = (res.json() as { rows: Array<{ values: { name: string | null; companyName: string | null } }> })
+      .rows[0];
+    expect(row?.values.name).toBe('테스트셀좌');
+    expect(row?.values.companyName).toBe('테스트셀우');
+  });
+
+  it('decodes XML entities in shared strings for company names', async () => {
+    const xlsx = buildXlsxWithEntityCompany();
+    const res = await adminCall('POST', 'member-profiles/import/preview', {
+      format: 'xlsx',
+      fileBase64: xlsx.toString('base64'),
+    });
+    expect(res.statusCode).toBe(200);
+    const row = (res.json() as { rows: Array<{ values: { companyName: string | null } }> }).rows[0];
+    expect(row?.values.companyName).toBe('A&B 상사');
+  });
+
+  it('converts Excel serial numbers in birthDate columns to ISO dates', async () => {
+    const { buffer, expectedIso } = buildXlsxWithBirthDateSerial(32280);
+    const res = await adminCall('POST', 'member-profiles/import/preview', {
+      format: 'xlsx',
+      fileBase64: buffer.toString('base64'),
+    });
+    expect(res.statusCode).toBe(200);
+    const row = (res.json() as { rows: Array<{ values: { birthDate: string | null } }> }).rows[0];
+    expect(row?.values.birthDate).toBe(expectedIso);
   });
 });

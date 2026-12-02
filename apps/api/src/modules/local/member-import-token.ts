@@ -53,11 +53,20 @@ export function issueImportPreviewToken(
   return `${bodyB64}.${signBody(bodyB64)}`;
 }
 
-export function parseImportPreviewToken(token: string): ImportPreviewPayload {
-  const [bodyB64, sig] = token.split('.');
-  if (!bodyB64 || !sig) {
+function tokenSegments(token: string): [bodyB64: string, sig: string] {
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
     throw new AppError(400, 'IMPORT_PREVIEW_TOKEN_INVALID', '미리보기 토큰이 올바르지 않습니다.');
   }
+  return [parts[0], parts[1]];
+}
+
+export function importPreviewConsumptionKey(bodyB64: string, sig: string): string {
+  return sha256(`${bodyB64}.${sig}`);
+}
+
+export function parseImportPreviewToken(token: string): ImportPreviewPayload {
+  const [bodyB64, sig] = tokenSegments(token);
   const expected = signBody(bodyB64);
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
@@ -80,8 +89,10 @@ export function parseImportPreviewToken(token: string): ImportPreviewPayload {
 }
 
 export function assertImportPreviewTokenFresh(token: string) {
+  const [bodyB64, sig] = tokenSegments(token);
+  parseImportPreviewToken(token);
   pruneConsumed();
-  const hash = sha256(token);
+  const hash = importPreviewConsumptionKey(bodyB64, sig);
   if (consumedTokens.has(hash)) {
     throw new AppError(400, 'IMPORT_PREVIEW_TOKEN_USED', '이미 처리된 미리보기입니다. 다시 업로드해 주세요.');
   }

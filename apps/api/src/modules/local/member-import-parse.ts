@@ -151,15 +151,43 @@ function normalizeMemberClass(raw: string): string | null {
   return null;
 }
 
+function decodeXmlEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g, (full, entity: string) => {
+    switch (entity) {
+      case 'amp':
+        return '&';
+      case 'lt':
+        return '<';
+      case 'gt':
+        return '>';
+      case 'quot':
+        return '"';
+      case 'apos':
+        return "'";
+      default:
+        break;
+    }
+    if (entity.startsWith('#x')) {
+      const code = Number.parseInt(entity.slice(2), 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : full;
+    }
+    if (entity.startsWith('#')) {
+      const code = Number.parseInt(entity.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : full;
+    }
+    return full;
+  });
+}
+
 function xmlTextContent(xml: string): string {
   const parts: string[] = [];
   const re = /<t[^>]*>([^<]*)<\/t>/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(xml)) !== null) {
-    parts.push(match[1] ?? '');
+    parts.push(decodeXmlEntities(match[1] ?? ''));
   }
   if (parts.length > 0) return parts.join('');
-  return xml.replace(/<[^>]+>/g, '');
+  return decodeXmlEntities(xml.replace(/<[^>]+>/g, ''));
 }
 
 function parseSharedStrings(xml: string): string[] {
@@ -181,13 +209,104 @@ function colLettersToIndex(ref: string): number {
   return n - 1;
 }
 
-function parseSheetXml(xml: string, shared: string[]): RawRow[] {
+const EXCEL_BUILTIN_DATE_NUMFMT_IDS = new Set([
+  14, 15, 16, 17, 18, 19, 20, 21, 22, 45, 46, 47,
+]);
+
+function looksLikeDateFormatCode(code: string): boolean {
+  const stripped = code.replace(/\[[^\]]*]/g, '');
+  const lower = stripped.toLowerCase();
+  if (!/[yYmMdD]/.test(stripped)) return false;
+  if (/^[\s#0?,.\-%eE]+$/.test(stripped)) return false;
+  return /y/.test(lower) || /m/.test(lower) || /d/.test(lower);
+}
+
+type XlsxStyleContext = {
+  cellXfsNumFmtId: number[];
+  customNumFmt: Map<number, string>;
+  date1904: boolean;
+};
+
+function isDateNumFmt(numFmtId: number, ctx: XlsxStyleContext): boolean {
+  if (EXCEL_BUILTIN_DATE_NUMFMT_IDS.has(numFmtId)) return true;
+  const custom = ctx.customNumFmt.get(numFmtId);
+  return custom ? looksLikeDateFormatCode(custom) : false;
+}
+
+function excelSerialToIso(serial: number, date1904: boolean): string | null {
+  if (!Number.isFinite(serial)) return null;
+  const whole = Math.floor(serial);
+  if (whole < 0 || whole > 1_000_000) return null;
+  const epochMs = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
+  const dt = new Date(epochMs + whole * 86_400_000);
+  if (Number.isNaN(dt.getTime())) return null;
+  return dt.toISOString().slice(0, 10);
+}
+
+function parseWorkbookDate1904(unzipped: Record<string, Uint8Array>): boolean {
+  const wb = unzipped['xl/workbook.xml'];
+  if (!wb) return false;
+  const xml = new TextDecoder().decode(wb);
+  return /date1904="1"/.test(xml) || /date1904="true"/i.test(xml);
+}
+
+function parseXlsxStyles(unzipped: Record<string, Uint8Array>): XlsxStyleContext {
+  const empty: XlsxStyleContext = { cellXfsNumFmtId: [], customNumFmt: new Map(), date1904: false };
+  const raw = unzipped['xl/styles.xml'];
+  if (!raw) return empty;
+  const xml = new TextDecoder().decode(raw);
+  const customNumFmt = new Map<number, string>();
+  const numFmtRe = /<numFmt\b[^>]*\bnumFmtId="(\d+)"[^>]*\bformatCode="([^"]*)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = numFmtRe.exec(xml)) !== null) {
+    customNumFmt.set(Number(m[1]), m[2] ?? '');
+  }
+  const cellXfsNumFmtId: number[] = [];
+  const xfsRe = /<xf\b[^>]*\bnumFmtId="(\d+)"[^>]*(?:\/>|>)/g;
+  while ((m = xfsRe.exec(xml)) !== null) {
+    cellXfsNumFmtId.push(Number(m[1]));
+  }
+  return { cellXfsNumFmtId, customNumFmt, date1904: false };
+}
+
+function applyDateColumnConversions(
+  rows: RawRow[],
+  ctx: XlsxStyleContext,
+  cellDateHint: Map<string, boolean>,
+): RawRow[] {
+  if (rows.length === 0) return rows;
+  const headerKeys = rows[0]!.map((h) => mapHeader(h.trim()));
+  return rows.map((row, rowIndex) => {
+    if (rowIndex === 0) return row;
+    return row.map((cell, col) => {
+      const key = headerKeys[col];
+      const isDateColumn = key === 'birthDate' || key === 'joinedAt';
+      if (!isDateColumn) return cell;
+      const trimmed = cell.trim();
+      if (!trimmed) return cell;
+      const num = Number(trimmed);
+      if (!Number.isFinite(num)) return cell;
+      const refKey = `${rowIndex + 1}:${col}`;
+      const styledDate = cellDateHint.get(refKey) ?? false;
+      if (!styledDate && !/^\d+(\.\d+)?$/.test(trimmed)) return cell;
+      const iso = excelSerialToIso(num, ctx.date1904);
+      return iso ?? cell;
+    });
+  });
+}
+
+function parseSheetXml(
+  xml: string,
+  shared: string[],
+  styleCtx?: XlsxStyleContext,
+): { rows: RawRow[]; cellDateHint: Map<string, boolean> } {
   const rowMap = new Map<number, Map<number, string>>();
-  const cellRe = /<c\b([^>]*)>([\s\S]*?)<\/c>/g;
+  const cellDateHint = new Map<string, boolean>();
+  const cellRe = /<c\b([^>]*?)(\/>|>([\s\S]*?)<\/c>)/g;
   let match: RegExpExecArray | null;
   while ((match = cellRe.exec(xml)) !== null) {
     const attrs = match[1] ?? '';
-    const inner = match[2] ?? '';
+    const inner = match[3] ?? '';
     const refMatch = /\br="([^"]+)"/.exec(attrs);
     if (!refMatch) continue;
     const ref = refMatch[1]!;
@@ -204,7 +323,22 @@ function parseSheetXml(xml: string, shared: string[]): RawRow[] {
     } else if (t === 'inlineStr') {
       value = xmlTextContent(inner);
     } else {
-      value = /<v>([^<]*)<\/v>/.exec(inner)?.[1] ?? '';
+      const v = /<v>([^<]*)<\/v>/.exec(inner)?.[1];
+      if (v !== undefined) {
+        value = v;
+      } else if (/<is[\s>]/.test(inner)) {
+        value = xmlTextContent(inner);
+      } else {
+        value = '';
+      }
+    }
+    const styleMatch = /\bs="(\d+)"/.exec(attrs);
+    if (styleCtx && styleMatch) {
+      const styleIndex = Number(styleMatch[1]);
+      const numFmtId = styleCtx.cellXfsNumFmtId[styleIndex];
+      if (numFmtId !== undefined && isDateNumFmt(numFmtId, styleCtx)) {
+        cellDateHint.set(`${rowNum}:${col}`, true);
+      }
     }
     let rowCells = rowMap.get(rowNum);
     if (!rowCells) {
@@ -214,7 +348,7 @@ function parseSheetXml(xml: string, shared: string[]): RawRow[] {
     rowCells.set(col, value);
   }
   const rowNums = [...rowMap.keys()].sort((a, b) => a - b);
-  return rowNums.map((rowNum) => {
+  const rows = rowNums.map((rowNum) => {
     const cells = rowMap.get(rowNum)!;
     const maxCol = Math.max(...cells.keys(), 0);
     const out: string[] = [];
@@ -223,6 +357,7 @@ function parseSheetXml(xml: string, shared: string[]): RawRow[] {
     }
     return out;
   });
+  return { rows, cellDateHint };
 }
 
 function pickSheetXml(files: Record<string, Uint8Array>): string {
@@ -245,7 +380,10 @@ export function parseImportTable(format: 'csv' | 'xlsx', fileBase64: string): Ra
   }
   const sharedXml = unzipped['xl/sharedStrings.xml'];
   const shared = sharedXml ? parseSharedStrings(new TextDecoder().decode(sharedXml)) : [];
-  return parseSheetXml(pickSheetXml(unzipped), shared);
+  const styleCtx = parseXlsxStyles(unzipped);
+  styleCtx.date1904 = parseWorkbookDate1904(unzipped);
+  const { rows, cellDateHint } = parseSheetXml(pickSheetXml(unzipped), shared, styleCtx);
+  return applyDateColumnConversions(rows, styleCtx, cellDateHint);
 }
 
 export function rowsToImportRecords(table: RawRow[]): ParsedImportRow[] {

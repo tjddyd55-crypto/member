@@ -41,6 +41,7 @@ type SearchRow = {
   helpOffer: string | null;
   helpWanted: string | null;
   profileImageFileId: string | null;
+  memberClass: LocalMemberClass | null;
   membership: { memberClass: LocalMemberClass | null; userId: string | null } | null;
   companies: Array<{
     companyName: string;
@@ -201,7 +202,7 @@ function toSearchItem(
     id: row.id,
     name: row.name,
     position: row.currentPositionText,
-    memberClass: row.membership?.memberClass ?? null,
+    memberClass: row.membership?.memberClass ?? row.memberClass ?? null,
     primaryCompany: primaryCompanyView,
     hasCroppedPhoto: canPhoto && !!row.profileImageFileId,
   };
@@ -228,7 +229,19 @@ export async function searchLocalMembers(
       deletedAt: null,
       status: 'ACTIVE',
       ...(classFilter
-        ? { membership: { is: { status: 'ACTIVE', memberClass: classFilter } } }
+        ? {
+            OR: [
+              { membership: { is: { status: 'ACTIVE', memberClass: classFilter } } },
+              {
+                memberClass: classFilter,
+                OR: [
+                  { membership: { is: null } },
+                  { membership: { is: { status: { not: 'ACTIVE' } } } },
+                  { membership: { is: { status: 'ACTIVE', memberClass: null } } },
+                ],
+              },
+            ],
+          }
         : {}),
     },
     select: {
@@ -240,6 +253,7 @@ export async function searchLocalMembers(
       helpOffer: true,
       helpWanted: true,
       profileImageFileId: true,
+      memberClass: true,
       membership: { select: { memberClass: true, userId: true } },
       companies: {
         orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],

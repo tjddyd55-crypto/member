@@ -529,6 +529,21 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 리뷰 지적: 안정 초대 링크가 생성 시점의 requiresApproval을 고정 → 모임이 나중에 승인 필요로 바꿔도 기존 링크로 즉시 가입 가능. 수정: 안정 링크는 미리보기·수락 시 모임의 현재 `inviteRequiresApproval`을 따름(레거시 초대는 스냅샷 유지).
 - 테스트 추가: '링크 복사 후 모임 승인 설정을 켜면 같은 안정 링크도 현재 설정(승인 대기)을 따른다'. one-tap 13/13, 전체 api 607 + domain 279 PASS, typecheck/lint PASS.
 
+## STEP07b 회비 (2026-12-02)
+
+| 테스트명 | 방법 | 결과 |
+|---|---|---|
+| 회원 선택 납부 → 거래 1건·잔액 1회 | `gathering-dues-simple.test.ts` | PASS |
+| 수동 이름·멱등·마감 409·403·타 모임 차단 | 동일 | PASS |
+| 구형 청구 API 회귀(거래 미생성·합계 유지) | 동일 | PASS |
+| 이중 집계 방지 `legacyDuesPaidWon` | `dues-balance.test.ts` | PASS |
+| 회원 회비 탭 UI(청구 제거·납부일·금액) | `gathering-dues-tab-view.test.ts` | PASS |
+| 추가형 마이그레이션 | `gathering-migration-additive.test.ts` | PASS |
+| 전체 회귀 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS (77 files / **658** tests) |
+| 타입·린트 | `npm run typecheck`, `npm run lint` | PASS |
+
+회계연도: 서버 현행 달력 연(1/1~12/31 KST) 유지. 12/24~12/23 경계는 D-OPEN-8 결정 대기(클라이언트 재정의 없음).
+
 ### STEP03 PR108 Bugbot 1회 반영 (2026-12-02 KST)
 - Bugbot(abf5444, Medium) "Ignored restore can stick booting": 부팅 중 로그인/가입이 epoch를 올려 초기 복구가 ignored되고 그 로그인이 실패하면 booting 고착. 수정: login/register 실패 시 epoch가 그대로면 booting→ready(로그인 화면 노출), 예외는 그대로 전달.
 - 테스트 추가 1건(session-recovery 30/30). 전체 api 637 + domain 279 PASS, typecheck/lint PASS. Bugbot 재실행 안 함(1회 정책). 실기기 S25/iOS NOT_RUN.

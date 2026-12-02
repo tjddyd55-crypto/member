@@ -31,7 +31,8 @@ import { prepareAsset, putPreparedFile } from '../media/prepare';
 import { useAppAlert } from '../../design/dialog';
 import { useToast } from '../../design/toast';
 import { formatAmountInput, formatWon, parseAmountInput } from './amount';
-import { dueOutstandingWon, formatEventCardMeta, receiptLinkCandidates, sumDueOutstanding } from './event-ledger-view';
+import { formatEventCardMeta, receiptLinkCandidates } from './event-ledger-view';
+import { duesPaidLine, partitionDues } from './dues-tab-view';
 import { fiscalRange } from './fiscal-year';
 import { formatLedgerDate } from './ledger-view';
 import { AccountingLedgerRow } from './AccountingLedgerRow';
@@ -464,96 +465,149 @@ function DuesTab({
   writable: boolean;
   onChanged: () => void;
 }) {
-  const [memberName, setMemberName] = useState('');
-  const [matches, setMatches] = useState<GatheringMemberView[]>([]);
+  const [activeMembers, setActiveMembers] = useState<GatheringMemberView[]>([]);
   const [picked, setPicked] = useState<GatheringMemberView | null>(null);
-  const [amount, setAmount] = useState('');
-  const [paid, setPaid] = useState('0');
-  const [paidOn, setPaidOn] = useState<Date | null>(null);
+  const [manualName, setManualName] = useState('');
+  const [manualMode, setManualMode] = useState(false);
+  const [paid, setPaid] = useState('');
+  const [paidOn, setPaidOn] = useState<Date | null>(new Date());
   const [message, setMessage] = useState('');
+  const savePending = useRef(false);
+  const idempotencyKey = useRef(`due-${Date.now()}`);
 
-  const search = async () => {
-    const found = await api.members(groupId, 'ACTIVE', memberName.trim());
-    setMatches(found.items);
-    setPicked(found.items.length === 1 ? found.items[0] : null);
-    setPaidOn(null);
+  useEffect(() => {
+    void api.members(groupId).then((res) => setActiveMembers(res.items));
+  }, [groupId]);
+
+  const sections = useMemo(
+    () => partitionDues(summary.dues, activeMembers),
+    [activeMembers, summary.dues],
+  );
+
+  const save = () => {
+    if (savePending.current) return;
+    const paymentWon = parseAmountInput(paid);
+    if (!paymentWon || paymentWon <= 0) {
+      setMessage('납부금액을 입력하세요.');
+      return;
+    }
+    if (!paidOn) {
+      setMessage('납부일을 선택하세요.');
+      return;
+    }
+    const body = manualMode
+      ? {
+          manualPayerName: manualName.trim(),
+          year: summary.year,
+          paidAmountWon: paymentWon,
+          paidAt: paidAtFromCalendarDate(paidOn),
+          increment: true,
+          idempotencyKey: idempotencyKey.current,
+        }
+      : {
+          membershipId: picked?.membershipId,
+          userId: picked?.userId ?? undefined,
+          year: summary.year,
+          paidAmountWon: paymentWon,
+          paidAt: paidAtFromCalendarDate(paidOn),
+          increment: true,
+          idempotencyKey: idempotencyKey.current,
+        };
+    if (!manualMode && !picked) {
+      setMessage('회원을 선택하세요.');
+      return;
+    }
+    if (manualMode && !manualName.trim()) {
+      setMessage('이름을 입력하세요.');
+      return;
+    }
+    savePending.current = true;
+    void api
+      .saveDue(groupId, body)
+      .then(() => {
+        idempotencyKey.current = `due-${Date.now()}`;
+        setPaid('');
+        onChanged();
+      })
+      .catch((error: unknown) =>
+        setMessage(error instanceof Error ? error.message : '회비를 저장하지 못했습니다.'),
+      )
+      .finally(() => {
+        savePending.current = false;
+      });
   };
-
-  const outstandingTotal = sumDueOutstanding(summary.dues);
 
   return (
     <View style={styles.stack}>
-      {summary.dues.length === 0 ? <EmptyState title="회비가 없습니다" /> : null}
-      {outstandingTotal > 0 ? (
-        <Text style={styles.duesTotal}>미납 합계 {formatWon(outstandingTotal)}</Text>
+      {sections.unpaidMembers.length > 0 ? (
+        <>
+          <Text style={styles.sectionTitle}>미납 회원</Text>
+          {sections.unpaidMembers.map((row) => (
+            <Text key={row.membershipId} style={styles.line}>
+              {row.displayName}
+            </Text>
+          ))}
+        </>
       ) : null}
-      {summary.dues.map((due) => {
-        const outstanding = dueOutstandingWon(due.amountWon, due.paidAmountWon);
-        return (
-          <Text key={due.id} style={styles.line}>
-            {due.displayName} · {dueLabel(due.status)} · {WON.format(due.paidAmountWon)}/
-            {WON.format(due.amountWon)}원
-            {outstanding > 0 ? ` · 미납 ${formatWon(outstanding)}` : ''}
-          </Text>
-        );
-      })}
+      {sections.members.length === 0 && sections.manualEntries.length === 0 ? (
+        <EmptyState title="회비 납부 내역이 없습니다" />
+      ) : null}
+      {sections.members.length > 0 ? (
+        <>
+          <Text style={styles.sectionTitle}>회원 납부</Text>
+          {sections.members.map((due) => (
+            <Text key={due.id} style={styles.line}>
+              {due.displayName} · {dueLabel(due.status)} · {duesPaidLine(due)}
+            </Text>
+          ))}
+        </>
+      ) : null}
+      {sections.manualEntries.length > 0 ? (
+        <>
+          <Text style={styles.sectionTitle}>직접 입력 이름</Text>
+          {sections.manualEntries.map((due) => (
+            <Text key={due.id} style={styles.line}>
+              {due.displayName} · {duesPaidLine(due)}
+            </Text>
+          ))}
+        </>
+      ) : null}
       {writable ? (
         <>
-          <TextField label="회원 이름" value={memberName} onChangeText={setMemberName} />
-          <Button label="이름으로 찾기" variant="secondary" onPress={() => void search()} />
-          {matches.map((member) => (
-            <Button
-              key={member.membershipId}
-              label={picked?.membershipId === member.membershipId ? `${member.displayName} 선택됨` : member.displayName}
-              variant={picked?.membershipId === member.membershipId ? 'primary' : 'secondary'}
-              onPress={() => {
-                setPicked(member);
-                setPaidOn(null);
-              }}
-            />
-          ))}
-          <TextField
-            label="청구액(원)"
-            value={formatAmountInput(amount)}
-            onChangeText={(raw) => setAmount(formatAmountInput(raw))}
-            keyboardType="number-pad"
+          <Button
+            label={manualMode ? '모임 회원에서 선택' : '이름 직접 입력'}
+            variant="secondary"
+            onPress={() => {
+              setManualMode((value) => !value);
+              setMessage('');
+            }}
           />
+          {manualMode ? (
+            <TextField label="이름" value={manualName} onChangeText={setManualName} />
+          ) : (
+            <>
+              {activeMembers.map((member) => (
+                <Button
+                  key={member.membershipId}
+                  label={
+                    picked?.membershipId === member.membershipId
+                      ? `${member.displayName} 선택됨`
+                      : member.displayName
+                  }
+                  variant={picked?.membershipId === member.membershipId ? 'primary' : 'secondary'}
+                  onPress={() => setPicked(member)}
+                />
+              ))}
+            </>
+          )}
           <TextField
-            label="납부액(원)"
+            label="납부금액(원)"
             value={formatAmountInput(paid)}
             onChangeText={(raw) => setPaid(formatAmountInput(raw))}
             keyboardType="number-pad"
           />
-          {paidOn ? (
-            <>
-              <DateTimeField label="납부일" mode="date" value={paidOn} onChange={setPaidOn} />
-              <Button label="납부일 지우기" variant="text" onPress={() => setPaidOn(null)} />
-            </>
-          ) : (
-            <Button label="납부일 고르기" variant="secondary" onPress={() => setPaidOn(new Date())} />
-          )}
-          <Button
-            label="회비 저장"
-            onPress={() => {
-              if (!picked) {
-                setMessage('회원 이름을 찾아 선택하세요.');
-                return;
-              }
-              void api
-                .saveDue(groupId, {
-                  membershipId: picked.membershipId,
-                  userId: picked.userId ?? undefined,
-                  year: summary.year,
-                  amountWon: parseAmountInput(amount) ?? 0,
-                  paidAmountWon: parseAmountInput(paid) ?? 0,
-                  paidAt: paidOn ? paidAtFromCalendarDate(paidOn) : null,
-                })
-                .then(onChanged)
-                .catch((error: unknown) =>
-                  setMessage(error instanceof Error ? error.message : '회비를 저장하지 못했습니다.'),
-                );
-            }}
-          />
+          <DateTimeField label="납부일" mode="date" value={paidOn ?? new Date()} onChange={setPaidOn} />
+          <Button label="회비 저장" onPress={save} />
         </>
       ) : null}
       {message ? <Notice>{message}</Notice> : null}
@@ -997,6 +1051,7 @@ function dueLabel(status: string) {
 
 const styles = StyleSheet.create({
   stack: { gap: theme.space[12] },
+  sectionTitle: { ...theme.typography.bodySmall, fontWeight: '700', color: theme.colors.text.primary },
   row: { gap: theme.space[8], flexDirection: 'row', flexWrap: 'wrap' },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   headerText: { flex: 1, gap: 4 },

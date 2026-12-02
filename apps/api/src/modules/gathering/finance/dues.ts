@@ -13,24 +13,48 @@ export type DueInput = {
   userId?: string;
   membershipId?: string;
   displayName?: string;
+  manualPayerName?: string;
   year: number;
-  amountWon: number;
+  amountWon?: number;
   paidAmountWon: number;
   paidAt?: string | null;
   status?: 'UNPAID' | 'PARTIAL' | 'PAID' | 'WAIVED';
+  increment?: boolean;
+  idempotencyKey?: string;
 };
 
 export async function upsertDue(actorId: string, groupId: string, input: DueInput) {
   const access = await requireGroupMember(actorId, groupId);
   assertPermission(access, 'FINANCE_WRITE');
-  const amount = parseWon(input.amountWon);
+  if (input.idempotencyKey?.trim()) {
+    const existing = await prisma.gatheringMemberDuePayment.findFirst({
+      where: { groupId, idempotencyKey: input.idempotencyKey.trim() },
+      include: { due: { select: { id: true, status: true } } },
+    });
+    if (existing) {
+      return { id: existing.due.id, status: existing.due.status, transactionId: existing.transactionId };
+    }
+  }
+
+  const paidAt = parseOptionalDate(input.paidAt);
+  const useLedgerPayment = input.increment === true && paidAt != null;
+
+  if (useLedgerPayment) {
+    const paymentWon = parseWon(input.paidAmountWon);
+    if (!paymentWon.ok) throw new AppError(400, 'INVALID_AMOUNT', paymentWon.message);
+    if (paymentWon.value <= 0) {
+      throw new AppError(400, 'INVALID_AMOUNT', '납부금액을 입력하세요.');
+    }
+    return recordLedgerDuePayment(actorId, groupId, access.userId, input, paymentWon.value, paidAt);
+  }
+
+  const amount = parseWon(input.amountWon ?? 0);
   const paid = parseWonAllowZero(input.paidAmountWon);
   if (!amount.ok) throw new AppError(400, 'INVALID_AMOUNT', amount.message);
   if (!paid.ok) throw new AppError(400, 'INVALID_AMOUNT', paid.message);
   if (paid.value > amount.value) {
     throw new AppError(400, 'INVALID_AMOUNT', '납부액은 청구액을 넘을 수 없습니다.');
   }
-  const paidAt = parseOptionalDate(input.paidAt);
   const status = input.status ?? dueStanding(amount.value, paid.value);
   const saved = await prisma.$transaction(async (tx) => {
     await lockGroup(tx, groupId);
@@ -85,14 +109,209 @@ export async function upsertDue(actorId: string, groupId: string, input: DueInpu
   return { id: saved.id, status: saved.status };
 }
 
-async function resolveDueMember(tx: Prisma.TransactionClient, groupId: string, input: DueInput) {
+async function recordLedgerDuePayment(
+  actorId: string,
+  groupId: string,
+  actorUserId: string,
+  input: DueInput,
+  paymentWon: number,
+  paidAt: Date,
+) {
+  const saved = await prisma.$transaction(async (tx) => {
+    await lockGroup(tx, groupId);
+    await assertGatheringWritable(tx, groupId);
+    const year = await lockOpenYearForInstant(tx, groupId, paidAt);
+    if (year.year !== input.year) {
+      throw new AppError(409, 'PAYMENT_YEAR_MISMATCH', '납부일은 그 회계연도에 속해야 합니다.');
+    }
+    const { member, manualName } = await resolvePaymentSubject(tx, groupId, input);
+    const due = await findOrCreateDueForPayment(tx, {
+      groupId,
+      financeYearId: year.id,
+      member,
+      manualName,
+    });
+    const payerLabel =
+      manualName ?? (member ? await displayNameForMember(tx, member) : '회원');
+    const txn = await tx.gatheringFinanceTransaction.create({
+      data: {
+        groupId,
+        eventId: null,
+        financeYearId: year.id,
+        direction: 'INCOME',
+        kind: 'GENERAL',
+        label: `회비 · ${payerLabel}`,
+        amountWon: paymentWon,
+        paidAt,
+        relatedMembershipId: member?.id ?? null,
+        counterpartyName: manualName,
+        createdByUserId: actorId,
+      },
+    });
+    let payment;
+    try {
+      payment = await tx.gatheringMemberDuePayment.create({
+        data: {
+          groupId,
+          dueId: due.id,
+          transactionId: txn.id,
+          idempotencyKey: input.idempotencyKey?.trim() || null,
+          paidAmountWon: paymentWon,
+          paidAt,
+        },
+      });
+    } catch (error) {
+      if (input.idempotencyKey?.trim()) {
+        const race = await tx.gatheringMemberDuePayment.findFirst({
+          where: { groupId, idempotencyKey: input.idempotencyKey.trim() },
+          include: { due: true, transaction: true },
+        });
+        if (race) return { due: race.due, transactionId: race.transactionId };
+      }
+      throw error;
+    }
+    const nextPaid = due.paidAmountWon + paymentWon;
+    const nextAmount = Math.max(due.amountWon, nextPaid);
+    const status = input.status ?? dueStanding(nextAmount, nextPaid);
+    const latestPaidAt = !due.paidAt || paidAt > due.paidAt ? paidAt : due.paidAt;
+    const updated = await tx.gatheringMemberDue.update({
+      where: { id: due.id },
+      data: {
+        paidAmountWon: nextPaid,
+        amountWon: nextAmount,
+        paidAt: latestPaidAt,
+        status,
+      },
+    });
+    await writeGatheringAudit(tx, {
+      groupId,
+      actorUserId,
+      action: GatheringAuditAction.FINANCE_WRITE,
+      targetType: 'GatheringFinanceTransaction',
+      targetId: txn.id,
+      meta: { dueId: due.id, paymentId: payment.id },
+    });
+    return { due: updated, transactionId: txn.id };
+  });
+  await writeGatheringAudit(prisma, {
+    groupId,
+    actorUserId,
+    action: GatheringAuditAction.DUE_UPSERT,
+    targetType: 'GatheringMemberDue',
+    targetId: saved.due.id,
+  });
+  return { id: saved.due.id, status: saved.due.status, transactionId: saved.transactionId };
+}
+
+async function resolvePaymentSubject(
+  tx: Prisma.TransactionClient,
+  groupId: string,
+  input: DueInput,
+): Promise<{
+  member: { id: string; userId: string | null } | null;
+  manualName: string | null;
+}> {
+  const manual = input.manualPayerName?.trim();
+  if (manual) {
+    if (input.membershipId || input.userId || input.displayName) {
+      throw new AppError(400, 'INVALID_DUE_SUBJECT', '수동 이름과 회원 선택을 동시에 쓸 수 없습니다.');
+    }
+    return { member: null, manualName: manual };
+  }
+  const member = await resolveDueMember(tx, groupId, input, { allowPickOnly: true });
+  return { member, manualName: null };
+}
+
+async function findOrCreateDueForPayment(
+  tx: Prisma.TransactionClient,
+  input: {
+    groupId: string;
+    financeYearId: string;
+    member: { id: string; userId: string | null } | null;
+    manualName: string | null;
+  },
+) {
+  if (input.manualName) {
+    const current = await tx.gatheringMemberDue.findFirst({
+      where: {
+        groupId: input.groupId,
+        financeYearId: input.financeYearId,
+        manualPayerName: input.manualName,
+      },
+    });
+    if (current) return current;
+    return tx.gatheringMemberDue.create({
+      data: {
+        groupId: input.groupId,
+        financeYearId: input.financeYearId,
+        manualPayerName: input.manualName,
+        amountWon: 0,
+        paidAmountWon: 0,
+        status: 'UNPAID',
+      },
+    });
+  }
+  if (!input.member) throw new AppError(400, 'MEMBER_REQUIRED', '회원을 선택하세요.');
+  const identity = {
+    groupId: input.groupId,
+    OR: [
+      { membershipId: input.member.id },
+      ...(input.member.userId ? [{ membershipId: null, userId: input.member.userId }] : []),
+    ],
+    financeYearId: input.financeYearId,
+  };
+  const current = await tx.gatheringMemberDue.findFirst({ where: identity });
+  if (current) return current;
+  return tx.gatheringMemberDue.create({
+    data: {
+      groupId: input.groupId,
+      financeYearId: input.financeYearId,
+      membershipId: input.member.id,
+      userId: input.member.userId,
+      amountWon: 0,
+      paidAmountWon: 0,
+      status: 'UNPAID',
+    },
+  });
+}
+
+async function displayNameForMember(
+  tx: Prisma.TransactionClient,
+  member: { id: string; userId: string | null },
+) {
+  const row = await tx.gatheringMembership.findUnique({
+    where: { id: member.id },
+    select: {
+      manualDisplayName: true,
+      user: { select: { gatheringProfile: { select: { displayName: true } } } },
+    },
+  });
+  if (!row) return '회원';
+  if (row.user?.gatheringProfile?.displayName) return row.user.gatheringProfile.displayName;
+  if (row.manualDisplayName) return row.manualDisplayName;
+  return '회원';
+}
+
+async function resolveDueMember(
+  tx: Prisma.TransactionClient,
+  groupId: string,
+  input: DueInput,
+  opts?: { allowPickOnly?: boolean },
+) {
   const where = { groupId, status: 'ACTIVE' as const };
   if (input.membershipId || input.userId) {
     const member = await tx.gatheringMembership.findFirst({
-      where: { ...where, id: input.membershipId, userId: input.userId },
+      where: {
+        ...where,
+        id: input.membershipId,
+        ...(input.userId ? { userId: input.userId } : {}),
+      },
     });
     if (!member) throw new AppError(404, 'MEMBER_NOT_FOUND', '활동 중인 회원을 찾을 수 없습니다.');
     return member;
+  }
+  if (opts?.allowPickOnly) {
+    throw new AppError(400, 'MEMBER_REQUIRED', '회원을 선택하세요.');
   }
   const name = input.displayName?.trim();
   if (!name) throw new AppError(400, 'MEMBER_REQUIRED', '회원 이름을 입력하세요.');

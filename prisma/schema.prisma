@@ -873,6 +873,7 @@ model GatheringGroup {
   financeYears       GatheringFinanceYear[]
   transactions       GatheringFinanceTransaction[]
   dues               GatheringMemberDue[]
+  duePayments        GatheringMemberDuePayment[]
   receipts           GatheringReceiptAsset[]
   sponsorships       GatheringSponsorship[]
   sponsorshipAttachments GatheringSponsorshipAttachment[]
@@ -1222,6 +1223,7 @@ model GatheringFinanceTransaction {
   carryOverHandover GatheringHandover? @relation(fields: [carryOverHandoverId], references: [id], onDelete: SetNull)
   relatedMembership GatheringMembership? @relation("GatheringTransactionRelatedMember", fields: [relatedMembershipId], references: [id], onDelete: SetNull)
   receiptLinks GatheringReceiptAsset[] @relation("GatheringReceiptTransaction")
+  duePayments  GatheringMemberDuePayment[]
 
   @@index([groupId, paidAt])
   @@index([eventId])
@@ -1294,26 +1296,47 @@ model GatheringSponsorshipAttachment {
 }
 
 model GatheringMemberDue {
-  id            String             @id @default(cuid())
-  membershipId  String?
-  groupId       String
-  userId        String?
-  financeYearId String
-  amountWon     Int
-  paidAmountWon Int                @default(0)
-  paidAt        DateTime?
-  status        GatheringDueStatus @default(UNPAID)
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  id              String             @id @default(cuid())
+  membershipId    String?
+  groupId         String
+  userId          String?
+  financeYearId   String
+  amountWon       Int
+  paidAmountWon   Int                @default(0)
+  paidAt          DateTime?
+  status          GatheringDueStatus @default(UNPAID)
+  manualPayerName String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   membership  GatheringMembership? @relation(fields: [membershipId], references: [id])
   group       GatheringGroup       @relation(fields: [groupId], references: [id])
   user        User?                @relation(fields: [userId], references: [id], onDelete: Restrict)
   financeYear GatheringFinanceYear @relation(fields: [financeYearId], references: [id])
+  payments    GatheringMemberDuePayment[]
 
   @@unique([groupId, userId, financeYearId])
   @@index([financeYearId])
   @@map("gathering_member_dues")
+}
+
+model GatheringMemberDuePayment {
+  id             String   @id @default(cuid())
+  groupId        String
+  dueId          String
+  transactionId  String   @unique
+  idempotencyKey String?
+  paidAmountWon  Int
+  paidAt         DateTime
+  createdAt      DateTime @default(now())
+
+  group       GatheringGroup              @relation(fields: [groupId], references: [id])
+  due         GatheringMemberDue          @relation(fields: [dueId], references: [id], onDelete: Restrict)
+  transaction GatheringFinanceTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@unique([groupId, idempotencyKey])
+  @@index([dueId])
+  @@map("gathering_member_due_payments")
 }
 
 model GatheringReceiptAsset {

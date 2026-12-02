@@ -5,12 +5,13 @@ import { requireGroupMember } from '../access.js';
 import { loadPresentInput } from './ledger.js';
 import { summarizeSponsorshipRows } from './sponsorships.js';
 import { presentTransaction } from './transactions.js';
+import { legacyDuesPaidWon } from './dues-balance.js';
 import { duesCountInBalance } from './summary-helpers.js';
 
 export async function financeSummary(userId: string, groupId: string, year?: number) {
   await requireGroupMember(userId, groupId, 'read');
   const financeYear = await selectYear(groupId, year);
-  const [transactions, dues] = await Promise.all([
+  const [transactions, dues, payments] = await Promise.all([
     prisma.gatheringFinanceTransaction.findMany({
       where: { financeYearId: financeYear.id },
       include: { event: { select: { id: true, title: true } } },
@@ -21,8 +22,12 @@ export async function financeSummary(userId: string, groupId: string, year?: num
       include: { user: { select: { gatheringProfile: { select: { displayName: true } } } }, membership: { select: { manualDisplayName: true } } },
       orderBy: { userId: 'asc' },
     }),
+    prisma.gatheringMemberDuePayment.findMany({
+      where: { due: { financeYearId: financeYear.id } },
+      select: { dueId: true, paidAmountWon: true },
+    }),
   ]);
-  const duesPaidWon = dues.reduce((sum, row) => sum + row.paidAmountWon, 0);
+  const duesPaidWon = legacyDuesPaidWon(dues, payments);
   const includeDues = await duesCountInBalance(financeYear.id, financeYear.status);
   const totals = summarizeFinance({
     openingBalanceWon: financeYear.openingBalanceWon,
@@ -69,8 +74,10 @@ export async function financeSummary(userId: string, groupId: string, year?: num
       id: row.id,
       userId: row.userId,
       membershipId: row.membershipId,
-      displayName:
-        row.userId === null
+      manualPayerName: row.manualPayerName,
+      displayName: row.manualPayerName
+        ? row.manualPayerName
+        : row.userId === null
           ? (row.membership?.manualDisplayName ?? '회원')
           : (row.user?.gatheringProfile?.displayName ?? '회원'),
       amountWon: row.amountWon,

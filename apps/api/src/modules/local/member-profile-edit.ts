@@ -174,11 +174,14 @@ function emptyToNull(value: string | null | undefined): string | null | undefine
   return value;
 }
 
-function parseOptionalDate(value: string | null | undefined): Date | null | undefined {
+function parseStrictCalendarDate(value: string | null | undefined): Date | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
   const d = new Date(`${value}T12:00:00.000Z`);
   if (Number.isNaN(d.getTime())) {
+    throw new AppError(400, 'INVALID_DATE', '날짜 형식이 올바르지 않습니다.');
+  }
+  if (d.toISOString().slice(0, 10) !== value) {
     throw new AppError(400, 'INVALID_DATE', '날짜 형식이 올바르지 않습니다.');
   }
   return d;
@@ -285,7 +288,7 @@ async function patchMyProfile(
   if (body.hanjaName !== undefined) update.hanjaName = emptyToNull(body.hanjaName) as string | null;
   if (body.englishName !== undefined) update.englishName = emptyToNull(body.englishName) as string | null;
   if (body.email !== undefined) update.email = emptyToNull(body.email) as string | null;
-  if (body.birthDate !== undefined) update.birthDate = parseOptionalDate(body.birthDate ?? null);
+  if (body.birthDate !== undefined) update.birthDate = parseStrictCalendarDate(body.birthDate ?? null);
   if (body.birthCalendarType !== undefined) update.birthCalendarType = body.birthCalendarType;
   if (body.homePhone !== undefined) update.homePhone = emptyToNull(body.homePhone) as string | null;
   if (body.homeFax !== undefined) update.homeFax = emptyToNull(body.homeFax) as string | null;
@@ -440,6 +443,24 @@ async function upsertAddress(
 async function deleteAddress(localId: string, memberProfileId: string, actorUserId: string, kind: MemberAddressKind) {
   await prisma.$transaction(async (tx) => {
     await tx.memberAddress.deleteMany({ where: { memberProfileId, localId, kind } });
+    if (kind === 'HOME') {
+      await tx.memberProfile.update({
+        where: { id: memberProfileId },
+        data: { homeAddress: null },
+      });
+    }
+    if (kind === 'WORK') {
+      const primary = await tx.memberCompany.findFirst({
+        where: { memberProfileId, localId, isPrimary: true },
+        select: { id: true },
+      });
+      if (primary) {
+        await tx.memberCompany.update({
+          where: { id: primary.id },
+          data: { address: null },
+        });
+      }
+    }
     await writeAudit(tx, {
       localId,
       actorUserId,
@@ -463,7 +484,7 @@ async function createFamily(
     throw new AppError(400, 'FAMILY_CONSENT_REQUIRED', '가족 정보 등록에 동의가 필요합니다.');
   }
   const body = familyCreateSchema.parse(raw);
-  const birthDate = parseOptionalDate(body.birthDate ?? null);
+  const birthDate = parseStrictCalendarDate(body.birthDate ?? null);
   const now = new Date();
 
   const family = await prisma.$transaction(async (tx) => {
@@ -531,7 +552,7 @@ async function patchFamily(
     fields.push('name');
   }
   if (body.birthDate !== undefined) {
-    data.birthDate = parseOptionalDate(body.birthDate ?? null);
+    data.birthDate = parseStrictCalendarDate(body.birthDate ?? null);
     fields.push('birthDate');
   }
 
@@ -680,7 +701,7 @@ async function patchCompany(
   }
 
   const company = await prisma.$transaction(async (tx) => {
-    const row = await tx.memberCompany.update({
+    await tx.memberCompany.update({
       where: { id: companyId },
       data: {
         ...(body.companyName !== undefined && { companyName: body.companyName }),
@@ -709,7 +730,7 @@ async function patchCompany(
       targetId: companyId,
       fields: keys,
     });
-    return row;
+    return tx.memberCompany.findUniqueOrThrow({ where: { id: companyId } });
   });
 
   return { company };
@@ -754,6 +775,9 @@ async function reorderCompanies(
     throw new AppError(400, 'MEMBER_COMPANY_ORDER_INVALID', '정렬 대상 목록이 일치하지 않습니다.');
   }
   const owned = new Set(rows.map((r) => r.id));
+  if (new Set(ids).size !== ids.length) {
+    throw new AppError(400, 'MEMBER_COMPANY_ORDER_INVALID', '정렬 대상 목록이 일치하지 않습니다.');
+  }
   if (!ids.every((id) => owned.has(id))) {
     throw new AppError(400, 'MEMBER_COMPANY_ORDER_INVALID', '정렬 대상 목록이 일치하지 않습니다.');
   }

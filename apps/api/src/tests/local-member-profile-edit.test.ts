@@ -340,6 +340,7 @@ describe('로컬 내 정보 수정 API', () => {
       payload: { isPrimary: true },
     });
     expect(makePrimary.statusCode).toBe(200);
+    expect(makePrimary.json().company.isPrimary).toBe(true);
 
     const companiesAfterPrimary = await prisma.memberCompany.findMany({
       where: { memberProfileId: profile.id, localId },
@@ -416,6 +417,180 @@ describe('로컬 내 정보 수정 API', () => {
     const items = historyRes.json().items as Array<{ fields: string[]; action: string }>;
     expect(items.length).toBeGreaterThan(0);
     expect(items.every((item) => item.fields.every((f) => !f.includes('@')))).toBe(true);
+
+    await prisma.localMembership.update({
+      where: { id: editorMembershipId },
+      data: { memberProfileId: null },
+    });
+  });
+
+  it('HOME 주소 삭제 시 legacy homeAddress가 조회에 노출되지 않음', async () => {
+    const profile = await createProfile();
+    await linkProfile(editor.id, profile.id);
+
+    await app.inject({
+      method: 'PUT',
+      url: `/api/local/${localId}/me/addresses/HOME`,
+      headers: editor.headers,
+      payload: { postalCode: '54321', roadAddress: '구조화 홈', detailAddress: '2층' },
+    });
+
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/local/${localId}/me/addresses/HOME`,
+      headers: editor.headers,
+    });
+
+    const cleared = await prisma.memberProfile.findUnique({
+      where: { id: profile.id },
+      select: { homeAddress: true },
+    });
+    expect(cleared?.homeAddress).toBeNull();
+
+    const me = await app.inject({
+      method: 'GET',
+      url: `/api/local/${localId}/me/profile`,
+      headers: editor.headers,
+    });
+    expect(me.statusCode).toBe(200);
+    const home = me.json().profile.addresses.find((a: { kind: string }) => a.kind === 'HOME');
+    expect(home?.legacyText).toBeNull();
+    expect(home?.roadAddress).toBeNull();
+
+    await prisma.localMembership.update({
+      where: { id: editorMembershipId },
+      data: { memberProfileId: null },
+    });
+  });
+
+  it('WORK 주소 삭제 시 primary 사업체 legacy address가 조회에 노출되지 않음', async () => {
+    const profile = await createProfile();
+    await linkProfile(editor.id, profile.id);
+
+    const companyRes = await app.inject({
+      method: 'POST',
+      url: `/api/local/${localId}/me/companies`,
+      headers: editor.headers,
+      payload: { companyName: '레거시 주소 회사', address: '옛 사업장 주소' },
+    });
+    const companyId = companyRes.json().company.id as string;
+    companyIds.push(companyId);
+
+    await app.inject({
+      method: 'PUT',
+      url: `/api/local/${localId}/me/addresses/WORK`,
+      headers: editor.headers,
+      payload: { postalCode: '11111', roadAddress: '구조화 직장' },
+    });
+
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/local/${localId}/me/addresses/WORK`,
+      headers: editor.headers,
+    });
+
+    const companyRow = await prisma.memberCompany.findUnique({
+      where: { id: companyId },
+      select: { address: true },
+    });
+    expect(companyRow?.address).toBeNull();
+
+    const me = await app.inject({
+      method: 'GET',
+      url: `/api/local/${localId}/me/profile`,
+      headers: editor.headers,
+    });
+    const work = me.json().profile.addresses.find((a: { kind: string }) => a.kind === 'WORK');
+    expect(work?.legacyText).toBeNull();
+    expect(work?.roadAddress).toBeNull();
+
+    await prisma.localMembership.update({
+      where: { id: editorMembershipId },
+      data: { memberProfileId: null },
+    });
+  });
+
+  it('사업체 정렬은 전체 ID 순열이어야 하며 중복 ID는 거부', async () => {
+    const profile = await createProfile();
+    await linkProfile(editor.id, profile.id);
+
+    const a = await app.inject({
+      method: 'POST',
+      url: `/api/local/${localId}/me/companies`,
+      headers: editor.headers,
+      payload: { companyName: '순열 A' },
+    });
+    const b = await app.inject({
+      method: 'POST',
+      url: `/api/local/${localId}/me/companies`,
+      headers: editor.headers,
+      payload: { companyName: '순열 B' },
+    });
+    const idA = a.json().company.id as string;
+    const idB = b.json().company.id as string;
+    companyIds.push(idA, idB);
+
+    expectError(
+      await app.inject({
+        method: 'PUT',
+        url: `/api/local/${localId}/me/companies/order`,
+        headers: editor.headers,
+        payload: { ids: [idA, idA] },
+      }),
+      400,
+      'MEMBER_COMPANY_ORDER_INVALID',
+    );
+
+    expectError(
+      await app.inject({
+        method: 'PUT',
+        url: `/api/local/${localId}/me/companies/order`,
+        headers: editor.headers,
+        payload: { ids: [idA] },
+      }),
+      400,
+      'MEMBER_COMPANY_ORDER_INVALID',
+    );
+
+    const ok = await app.inject({
+      method: 'PUT',
+      url: `/api/local/${localId}/me/companies/order`,
+      headers: editor.headers,
+      payload: { ids: [idB, idA] },
+    });
+    expect(ok.statusCode).toBe(200);
+
+    await prisma.localMembership.update({
+      where: { id: editorMembershipId },
+      data: { memberProfileId: null },
+    });
+  });
+
+  it('존재하지 않는 달력 날짜(예: 2025-02-31)는 프로필·가족 모두 거부', async () => {
+    const profile = await createProfile();
+    await linkProfile(editor.id, profile.id);
+
+    expectError(
+      await app.inject({
+        method: 'PATCH',
+        url: `/api/local/${localId}/me/profile`,
+        headers: editor.headers,
+        payload: { birthDate: '2025-02-31' },
+      }),
+      400,
+      'INVALID_DATE',
+    );
+
+    expectError(
+      await app.inject({
+        method: 'POST',
+        url: `/api/local/${localId}/me/families`,
+        headers: editor.headers,
+        payload: { relationship: 'CHILD', name: '잘못된 날짜', birthDate: '2025-02-31', consent: true },
+      }),
+      400,
+      'INVALID_DATE',
+    );
 
     await prisma.localMembership.update({
       where: { id: editorMembershipId },

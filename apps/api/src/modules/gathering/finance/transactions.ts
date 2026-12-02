@@ -5,7 +5,7 @@ import type {
   Prisma,
 } from '@prisma/client';
 import { Prisma as PrismaRuntime } from '@prisma/client';
-import { dueStanding, parseWon } from '@member/gathering-domain';
+import { parseWon } from '@member/gathering-domain';
 import { AppError } from '../../../lib/errors.js';
 import { prisma } from '../../../lib/prisma.js';
 import { assertPermission, requireGroupMember } from '../access.js';
@@ -13,6 +13,7 @@ import { writeGatheringAudit } from '../audit.js';
 import { GatheringAuditAction } from '../constants.js';
 import { assertGatheringWritable } from '../entitlement.js';
 import { lockGroup } from '../locks.js';
+import { recalcDueFromPayments } from './due-ledger-recalc.js';
 import { findYearContaining, lockGroupOpenYear, lockOpenYearById, lockOpenYearForInstant } from './years.js';
 
 export type TransactionInput = {
@@ -203,9 +204,8 @@ export async function deleteTransaction(userId: string, groupId: string, transac
       where: { transactionId: current.id },
     });
     if (duePayment) {
-      const legacyPaidWon = await legacyPaidPartOfDue(tx, duePayment.dueId);
       await tx.gatheringMemberDuePayment.delete({ where: { id: duePayment.id } });
-      await recalcDueFromPayments(tx, duePayment.dueId, legacyPaidWon);
+      await recalcDueFromPayments(tx, duePayment.dueId);
     }
     await tx.gatheringFinanceTransaction.delete({ where: { id: current.id } });
     await writeGatheringAudit(tx, {
@@ -380,38 +380,6 @@ async function requireMutable(
 
 const dueLinkedMessage = '회비 거래는 회원 회비 탭에서 관리하세요.';
 
-/** Paid amount on the due that predates ledger-linked payments (legacy absolute input). */
-async function legacyPaidPartOfDue(tx: Prisma.TransactionClient, dueId: string) {
-  const [due, linked] = await Promise.all([
-    tx.gatheringMemberDue.findUniqueOrThrow({ where: { id: dueId } }),
-    tx.gatheringMemberDuePayment.aggregate({ where: { dueId }, _sum: { paidAmountWon: true } }),
-  ]);
-  return Math.max(0, due.paidAmountWon - (linked._sum.paidAmountWon ?? 0));
-}
-
-/** Rebuild the due from its legacy part plus remaining linked payments (legacy part is preserved). */
-async function recalcDueFromPayments(
-  tx: Prisma.TransactionClient,
-  dueId: string,
-  legacyPaidWon: number,
-) {
-  const [due, payments] = await Promise.all([
-    tx.gatheringMemberDue.findUniqueOrThrow({ where: { id: dueId } }),
-    tx.gatheringMemberDuePayment.findMany({
-      where: { dueId },
-      orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
-    }),
-  ]);
-  const nextPaid = legacyPaidWon + payments.reduce((sum, row) => sum + row.paidAmountWon, 0);
-  const latestPaidAt = payments[0]?.paidAt ?? (legacyPaidWon > 0 ? due.paidAt : null);
-  const amountWon = Math.max(due.amountWon, nextPaid);
-  const status = dueStanding(amountWon, nextPaid);
-  await tx.gatheringMemberDue.update({
-    where: { id: dueId },
-    data: { paidAmountWon: nextPaid, paidAt: latestPaidAt, amountWon, status },
-  });
-}
-
 async function syncDueOnLinkedUpdate(
   tx: Prisma.TransactionClient,
   duePayment: { id: string; dueId: string; paidAmountWon: number },
@@ -421,7 +389,6 @@ async function syncDueOnLinkedUpdate(
   const amountChanged = parsed.amountWon !== current.amountWon;
   const paidAtChanged = parsed.paidAt.getTime() !== current.paidAt.getTime();
   if (!amountChanged && !paidAtChanged) return;
-  const legacyPaidWon = await legacyPaidPartOfDue(tx, duePayment.dueId);
   await tx.gatheringMemberDuePayment.update({
     where: { id: duePayment.id },
     data: {
@@ -429,5 +396,5 @@ async function syncDueOnLinkedUpdate(
       ...(paidAtChanged ? { paidAt: parsed.paidAt } : {}),
     },
   });
-  await recalcDueFromPayments(tx, duePayment.dueId, legacyPaidWon);
+  await recalcDueFromPayments(tx, duePayment.dueId);
 }

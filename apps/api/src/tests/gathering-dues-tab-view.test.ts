@@ -26,6 +26,10 @@ describe('STEP07b 회원 회비 탭 UI', () => {
     expect(duesTab).toContain('savePending.current');
     expect(duesTab).toMatch(/idempotencyKey\.current =/);
   });
+
+  it('회원·수동·금액·납부일 변경 시 멱등 키를 갱신한다', () => {
+    expect(duesTab).toMatch(/\[picked\?\.membershipId,\s*manualMode,\s*manualName,\s*paid,\s*paidOn\]/);
+  });
 });
 
 describe('dues-tab-view 목록', () => {
@@ -67,5 +71,41 @@ describe('dues-tab-view 목록', () => {
   it('납부 합계와 최근 납부일 문구를 만든다', () => {
     expect(duesPaidLine(dues[0])).toMatch(/납부 합계/);
     expect(duesPaidLine(dues[0])).toMatch(/2026/);
+  });
+
+  it('userId만 있는 Due 납부자는 미납 목록에서 제외한다', () => {
+    const userOnlyDue: GatheringDueView[] = [
+      {
+        id: 'd3',
+        membershipId: null,
+        userId: 'u2',
+        displayName: '나',
+        amountWon: 0,
+        paidAmountWon: 5_000,
+        paidAt: '2026-06-01T00:00:00.000Z',
+        status: 'PAID',
+      },
+    ];
+    const parts = partitionDues(userOnlyDue, members);
+    expect(parts.members).toHaveLength(1);
+    expect(parts.unpaidMembers.map((row) => row.displayName)).toEqual(['가']);
+  });
+
+  it('paidAmountWon 0 Due는 납부 회원 목록·미납 중복 표시에 쓰지 않는다', () => {
+    const zeroPaid: GatheringDueView[] = [
+      {
+        id: 'd4',
+        membershipId: 'm1',
+        userId: 'u1',
+        displayName: '가',
+        amountWon: 0,
+        paidAmountWon: 0,
+        paidAt: null,
+        status: 'UNPAID',
+      },
+    ];
+    const parts = partitionDues(zeroPaid, members);
+    expect(parts.members).toHaveLength(1);
+    expect(parts.unpaidMembers.map((row) => row.membershipId)).toEqual(['m1', 'm2']);
   });
 });

@@ -568,3 +568,10 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 테스트 '구형 납부가 있는 회원의 회비 연동 거래를 삭제·수정해도 구형 납부액은 보존된다' 추가, 테스트 날짜를 고정 2026 → 그룹 회계연도 기준으로 변경(연도 경과 시 깨짐 방지).
 - 마이그레이션 이름을 기존 최신(20261204090000) 뒤로 정렬되게 `20261205090000_gathering_due_ledger_payments`로 변경(추가형, 미적용 상태에서만 변경).
 - api 667 / domain 279 PASS, typecheck·lint PASS. 실기기 NOT_RUN.
+
+### STEP07b PR #120 리뷰 2차 보강 (2026-12-02 KST)
+- **A 연동분 정정**: `GatheringMemberDue`에 `legacyAmountWon`·`legacyPaidAmountWon`·`legacyPaidAt` 스냅샷(추가형 nullable). 첫 장부 연동 시 캡처 후 `due-ledger-recalc`로 `paidAmountWon`·`paidAt`·`amountWon`·`status` 일괄 재계산(등록·수정·삭제 동일 경로). `legacyDuesPaidWon`은 스냅샷 우선·없으면 기존 차감식.
+- **B membershipId null**: `findOrCreateDueForPayment`에서 userId Due 발견 시 `membershipId` 보강. `partitionDues`는 `paidAmountWon>0`만 납부로 보고 `membershipId`/`userId` fallback 매칭.
+- **C 멱등 키**: 회비 폼에서 회원·수동·`manualName`·금액·납부일 변경 시 `idempotencyKey` 갱신.
+- 추가 테스트: 연동 감액 가짜 미납 없음, 연동-only 삭제 후 0/null, 구형 부분납+연동 paidAt·PARTIAL 복원, 스냅샷 이중집계, 회비 탭 partition·멱등 의존성.
+- `npm test` **77 files / 674 tests** PASS, `typecheck`·`lint` PASS.

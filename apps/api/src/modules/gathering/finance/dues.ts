@@ -7,6 +7,10 @@ import { writeGatheringAudit } from '../audit.js';
 import { GatheringAuditAction } from '../constants.js';
 import { assertGatheringWritable } from '../entitlement.js';
 import { lockGroup } from '../locks.js';
+import {
+  ensureLegacySnapshotBeforeFirstLedgerPayment,
+  recalcDueFromPayments,
+} from './due-ledger-recalc.js';
 import { lockGroupOpenYear, lockOpenYearById, lockOpenYearForInstant } from './years.js';
 
 export type DueInput = {
@@ -156,6 +160,7 @@ async function recordLedgerDuePayment(
       member,
       manualName,
     });
+    await ensureLegacySnapshotBeforeFirstLedgerPayment(tx, due);
     const payerLabel =
       manualName ?? (member ? await displayNameForMember(tx, member) : '회원');
     const txn = await tx.gatheringFinanceTransaction.create({
@@ -183,19 +188,8 @@ async function recordLedgerDuePayment(
         paidAt,
       },
     });
-    const nextPaid = due.paidAmountWon + paymentWon;
-    const nextAmount = Math.max(due.amountWon, nextPaid);
-    const status = input.status ?? dueStanding(nextAmount, nextPaid);
-    const latestPaidAt = !due.paidAt || paidAt > due.paidAt ? paidAt : due.paidAt;
-    const updated = await tx.gatheringMemberDue.update({
-      where: { id: due.id },
-      data: {
-        paidAmountWon: nextPaid,
-        amountWon: nextAmount,
-        paidAt: latestPaidAt,
-        status,
-      },
-    });
+    await recalcDueFromPayments(tx, due.id);
+    const updated = await tx.gatheringMemberDue.findUniqueOrThrow({ where: { id: due.id } });
     await writeGatheringAudit(tx, {
       groupId,
       actorUserId,
@@ -274,7 +268,15 @@ async function findOrCreateDueForPayment(
     financeYearId: input.financeYearId,
   };
   const current = await tx.gatheringMemberDue.findFirst({ where: identity });
-  if (current) return current;
+  if (current) {
+    if (!current.membershipId && input.member.id) {
+      return tx.gatheringMemberDue.update({
+        where: { id: current.id },
+        data: { membershipId: input.member.id },
+      });
+    }
+    return current;
+  }
   return tx.gatheringMemberDue.create({
     data: {
       groupId: input.groupId,

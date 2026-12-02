@@ -16,11 +16,18 @@ export function partitionDues(
     if (row.manualPayerName) manualEntries.push(row);
     else members.push(row);
   }
-  const paidMembership = new Set(
-    members.filter((row) => row.paidAmountWon > 0).map((row) => row.membershipId).filter(Boolean),
-  );
+  const paidMemberKeys = new Set<string>();
+  for (const row of members) {
+    if (row.paidAmountWon <= 0) continue;
+    if (row.membershipId) paidMemberKeys.add(`m:${row.membershipId}`);
+    else if (row.userId) paidMemberKeys.add(`u:${row.userId}`);
+  }
   const unpaidMembers = activeMembers
-    .filter((row) => !paidMembership.has(row.membershipId))
+    .filter((row) => {
+      if (paidMemberKeys.has(`m:${row.membershipId}`)) return false;
+      if (row.userId && paidMemberKeys.has(`u:${row.userId}`)) return false;
+      return true;
+    })
     .map((row) => ({ membershipId: row.membershipId, displayName: row.displayName }));
   members.sort((a, b) => a.displayName.localeCompare(b.displayName, 'ko'));
   manualEntries.sort((a, b) => a.displayName.localeCompare(b.displayName, 'ko'));

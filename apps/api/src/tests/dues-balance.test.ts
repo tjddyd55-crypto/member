@@ -13,4 +13,12 @@ describe('legacyDuesPaidWon', () => {
   it('연동이 없으면 전액 합산한다', () => {
     expect(legacyDuesPaidWon([{ id: 'd1', paidAmountWon: 3_000 }], [])).toBe(3_000);
   });
+
+  it('스냅샷 legacyPaidAmountWon이 있으면 이중 집계하지 않는다', () => {
+    const total = legacyDuesPaidWon(
+      [{ id: 'd1', paidAmountWon: 15_000, legacyPaidAmountWon: 10_000 }],
+      [{ dueId: 'd1', paidAmountWon: 5_000 }],
+    );
+    expect(total).toBe(10_000);
+  });
 });

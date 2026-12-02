@@ -1304,6 +1304,9 @@ model GatheringMemberDue {
   amountWon       Int
   paidAmountWon   Int                @default(0)
   paidAt          DateTime?
+  legacyAmountWon      Int?
+  legacyPaidAmountWon  Int?
+  legacyPaidAt         DateTime?
   status          GatheringDueStatus @default(UNPAID)
   manualPayerName String?
   createdAt       DateTime           @default(now())

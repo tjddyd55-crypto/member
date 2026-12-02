@@ -481,7 +481,7 @@ function DuesTab({
 
   useEffect(() => {
     idempotencyKey.current = `due-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  }, [picked?.membershipId, manualMode]);
+  }, [picked?.membershipId, manualMode, manualName, paid, paidOn]);
 
   const sections = useMemo(
     () => partitionDues(summary.dues, activeMembers),

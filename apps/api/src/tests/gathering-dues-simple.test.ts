@@ -452,6 +452,8 @@ describe('STEP07b 회비 납부 단순화', () => {
       })
     ).json();
     expect(summary.dues[0].paidAmountWon).toBe(12_000);
+    expect(summary.dues[0].amountWon).toBe(12_000);
+    expect(summary.dues[0].status).toBe('PAID');
     expect(summary.incomeWon).toBe(12_000);
     const rejectYear = await app.inject({
       method: 'PUT',
@@ -480,6 +482,158 @@ describe('STEP07b 회비 납부 단순화', () => {
     });
     expect(rejectDirection.statusCode).toBe(409);
     expect(rejectDirection.json().error.code).toBe('DUE_LINKED_TRANSACTION');
+  });
+
+  it('연동 거래 금액을 줄이면 청구액·상태가 함께 내려가 가짜 미납이 없다', async () => {
+    const owner = await register('감액회장');
+    const member = await register('감액회원');
+    const group = await createGroup(owner.tokens.accessToken, '감액 모임');
+    await join(owner.tokens.accessToken, member.tokens.accessToken, group.id);
+    const year = group.financeYear.year;
+    const paid = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/groups/${group.id}/finance/dues`,
+      headers: auth(owner.tokens.accessToken),
+      payload: {
+        userId: member.user.id,
+        year,
+        paidAmountWon: 10_000,
+        paidAt: `${year}-06-07T03:00:00.000Z`,
+        increment: true,
+        idempotencyKey: randomUUID(),
+      },
+    });
+    const transactionId = paid.json().transactionId as string;
+    await app.inject({
+      method: 'PUT',
+      url: `/api/gathering/groups/${group.id}/transactions/${transactionId}`,
+      headers: auth(owner.tokens.accessToken),
+      payload: {
+        direction: 'INCOME',
+        label: '회비 · 감액회원',
+        amountWon: 5_000,
+        paidAt: `${year}-06-07T03:00:00.000Z`,
+      },
+    });
+    const summary = (
+      await app.inject({
+        method: 'GET',
+        url: `/api/gathering/groups/${group.id}/finance?year=${year}`,
+        headers: auth(owner.tokens.accessToken),
+      })
+    ).json();
+    expect(summary.dues[0]).toMatchObject({
+      paidAmountWon: 5_000,
+      amountWon: 5_000,
+      status: 'PAID',
+    });
+  });
+
+  it('연동만 기록한 Due는 거래 삭제 후 미납 0·paidAt null이다', async () => {
+    const owner = await register('신규삭제회장');
+    const member = await register('신규삭제회원');
+    const group = await createGroup(owner.tokens.accessToken, '신규삭제 모임');
+    await join(owner.tokens.accessToken, member.tokens.accessToken, group.id);
+    const year = group.financeYear.year;
+    const paid = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/groups/${group.id}/finance/dues`,
+      headers: auth(owner.tokens.accessToken),
+      payload: {
+        userId: member.user.id,
+        year,
+        paidAmountWon: 15_000,
+        paidAt: `${year}-06-10T03:00:00.000Z`,
+        increment: true,
+        idempotencyKey: randomUUID(),
+      },
+    });
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/gathering/groups/${group.id}/transactions/${paid.json().transactionId}`,
+      headers: auth(owner.tokens.accessToken),
+    });
+    const due = await prisma.gatheringMemberDue.findFirstOrThrow({
+      where: { groupId: group.id, userId: member.user.id },
+    });
+    expect(due).toMatchObject({
+      paidAmountWon: 0,
+      amountWon: 0,
+      paidAt: null,
+      status: 'UNPAID',
+    });
+  });
+
+  it('구형 부분납·연동 병행 시 연동 삭제·수정 후 구형 paidAt·PARTIAL이 유지된다', async () => {
+    const owner = await register('스냅회장');
+    const member = await register('스냅회원');
+    const group = await createGroup(owner.tokens.accessToken, '스냅 모임');
+    await join(owner.tokens.accessToken, member.tokens.accessToken, group.id);
+    const year = group.financeYear.year;
+    const legacyPaidAt = `${year}-09-15T03:00:00.000Z`;
+    const linkedPaidAt = `${year}-06-20T03:00:00.000Z`;
+    await app.inject({
+      method: 'POST',
+      url: `/api/gathering/groups/${group.id}/finance/dues`,
+      headers: auth(owner.tokens.accessToken),
+      payload: {
+        userId: member.user.id,
+        year,
+        amountWon: 30_000,
+        paidAmountWon: 10_000,
+        paidAt: legacyPaidAt,
+      },
+    });
+    const paid = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/groups/${group.id}/finance/dues`,
+      headers: auth(owner.tokens.accessToken),
+      payload: {
+        userId: member.user.id,
+        year,
+        paidAmountWon: 5_000,
+        paidAt: linkedPaidAt,
+        increment: true,
+        idempotencyKey: randomUUID(),
+      },
+    });
+    const transactionId = paid.json().transactionId as string;
+    const dueAfterLink = await prisma.gatheringMemberDue.findFirstOrThrow({
+      where: { groupId: group.id, userId: member.user.id },
+    });
+    expect(dueAfterLink.paidAmountWon).toBe(15_000);
+    expect(dueAfterLink.amountWon).toBe(30_000);
+    expect(dueAfterLink.paidAt?.toISOString()).toBe(legacyPaidAt);
+
+    await app.inject({
+      method: 'PUT',
+      url: `/api/gathering/groups/${group.id}/transactions/${transactionId}`,
+      headers: auth(owner.tokens.accessToken),
+      payload: {
+        direction: 'INCOME',
+        label: '회비 · 스냅회원',
+        amountWon: 4_000,
+        paidAt: linkedPaidAt,
+      },
+    });
+    const dueAfterEdit = await prisma.gatheringMemberDue.findUniqueOrThrow({
+      where: { id: dueAfterLink.id },
+    });
+    expect(dueAfterEdit.paidAmountWon).toBe(14_000);
+    expect(dueAfterEdit.paidAt?.toISOString()).toBe(legacyPaidAt);
+
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/gathering/groups/${group.id}/transactions/${transactionId}`,
+      headers: auth(owner.tokens.accessToken),
+    });
+    const restored = await prisma.gatheringMemberDue.findUniqueOrThrow({ where: { id: dueAfterLink.id } });
+    expect(restored).toMatchObject({
+      amountWon: 30_000,
+      paidAmountWon: 10_000,
+      status: 'PARTIAL',
+    });
+    expect(restored.paidAt?.toISOString()).toBe(legacyPaidAt);
   });
 
   it('장부 연동 Due는 구형 절대값 upsert로 paidAmountWon 변경을 막는다', async () => {

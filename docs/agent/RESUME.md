@@ -3,7 +3,7 @@
 ## STEP09 진행 4 / STEP10 시작 (2026-12-02 20:40 KST)
 - develop 병합: #137(P2-09 관리자 등록·수정·CSV/XLSX 가져오기 UI, `e1391b3`), #138(P2-10 관리자 중복 후보·계정 연결 UI, `c948f60`). CI verify PASS(run 46869976502, 46872887269).
 - **STEP09/PHASE 2 상태**: P2-01~P2-13 코드 develop 병합 완료. NOT_RUN: S25 실기기, 실제 사진 업로드(dev R2), dev 인증 관리자 성공 경로, 360/390/430 시각 확인(→ P3-06·P8-03에서 수행). 결혼기념일·배우자 생일은 수집하지 않음(D-15).
-- **다음 작업**: STEP10 / PHASE 3(Figma 기반 로컬 UI, gathering-mobile) — P3-01 디자인 토큰·`IdPhoto3x4`부터, 이어서 P3-02~P3-06.
+- STEP10 P3-01(디자인 토큰·`IdPhoto3x4`) PR #140 병합. **다음 작업**: P3-02 01 내 로컬 홈 → P3-03 02 회원수첩 목록·상세 → P3-04 03/04 역대회장 → P3-05 내 정보 편집 화면 → P3-06 360/390/430 대조. 색은 `local-tokens.ts`의 LOCAL_COLORS, 사진은 `IdPhoto3x4` 사용.
 - 병합 완료 worktree `jci-wt-adm1`·`jci-wt-adm2` 재사용 금지.
 
 ## STEP09 진행 3 (2026-12-02 19:50 KST)

@@ -780,3 +780,7 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - #137 P2-09 관리자 UI → develop `e1391b3`: 로컬 lint·typecheck·domain 281 + api 776 PASS(신규 9), CI verify PASS(develop run 46869976502). Bugbot SKIPPED(UI 전용, 권한 로직 무변경).
 - #138 P2-10 관리자 UI → develop `c948f60`: 로컬 lint·typecheck·domain 281 + api 783 PASS(연결 본문 빌더 부정 테스트, POST가 확인 핸들러 한 곳에서만 호출됨을 검증하는 소스 테스트 추가), CI verify PASS(develop run 46872887269). Bugbot SKIPPED.
 - NOT_RUN: S25 실기기, 360/390/430 시각 확인, 실제 파일 업로드 E2E, dev 인증 관리자 성공 경로, 실제 사진 업로드(dev R2).
+
+### STEP10 P3-01 로컬 디자인 토큰·IdPhoto3x4 (2026-12-02 KST, Composer, worktree `jci-wt-p301`)
+- lint·typecheck PASS, domain 281 + api 94 files / 788 tests PASS(신규 `local-tokens-mobile.test.ts` 5건: Figma hex 일치, 목록·상세 사진 크기 유지, 3:4 헬퍼, MemberPhoto→IdPhoto3x4 위임, navy hex 단일 정의). CI verify PASS(run 46874426820, 코드 커밋 256dd77).
+- NOT_RUN: 360/390/430 시각 비교(P3-06), 실기기. Bugbot SKIPPED(저위험 UI 리팩터).

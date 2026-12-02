@@ -141,6 +141,21 @@ describe('세션 화면 게이트', () => {
     expect(logout).toContain('shouldApplyLogoutState');
     expect(provider).toContain('retryingRef.current');
   });
+
+  it('부팅 중 로그인·가입이 실패하면 무시된 복구 때문에 스플래시(booting)에 갇히지 않는다', () => {
+    const provider = readFileSync(
+      new URL('../../../gathering-mobile/src/auth/AuthProvider.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(provider).toContain("current === 'booting' ? 'ready' : current");
+    for (const name of ['const login', 'const register']) {
+      const start = provider.indexOf(name);
+      const body = provider.slice(start, provider.indexOf('}, [applySession', start));
+      expect(body).toContain('catch (caught)');
+      expect(body).toContain('leaveBootingAfterFailedAuth()');
+      expect(body).toContain('throw caught');
+    }
+  });
 });
 
 describe('부팅 복구 판단', () => {

@@ -105,15 +105,31 @@ function useGatheringSession(): AuthState {
     setSessionStatus('ready');
   }, []);
 
+  // A login/register during boot makes the initial restore report `ignored`.
+  // If that attempt then fails, leave the splash so login/retry stays reachable.
+  const leaveBootingAfterFailedAuth = useCallback(() => {
+    setSessionStatus((current) => (current === 'booting' ? 'ready' : current));
+  }, []);
+
   const login = useCallback(async (phone: string, password: string) => {
     const epoch = bumpSessionEpoch();
-    await applySession(epoch, await api.login(phone, password));
-  }, [applySession]);
+    try {
+      await applySession(epoch, await api.login(phone, password));
+    } catch (caught) {
+      if (readSessionEpoch() === epoch) leaveBootingAfterFailedAuth();
+      throw caught;
+    }
+  }, [applySession, leaveBootingAfterFailedAuth]);
 
   const register = useCallback(async (body: GatheringRegisterBody) => {
     const epoch = bumpSessionEpoch();
-    await applySession(epoch, await api.register(body));
-  }, [applySession]);
+    try {
+      await applySession(epoch, await api.register(body));
+    } catch (caught) {
+      if (readSessionEpoch() === epoch) leaveBootingAfterFailedAuth();
+      throw caught;
+    }
+  }, [applySession, leaveBootingAfterFailedAuth]);
 
   const completeProfile = useCallback(async (body: GatheringProfileBody) => {
     const epoch = readSessionEpoch();

@@ -113,6 +113,7 @@ model Local {
   memberBusinessCards  MemberBusinessCard[]
   membershipCategories MembershipCategory[]
   positionMasters      PositionMaster[]
+  positionYearSlots    PositionYearSlot[]
   positionHistories    MemberPositionHistory[]
   privacySettings      PrivacySetting[]
   memberAddresses      MemberAddress[]
@@ -524,21 +525,54 @@ model MemberBusinessCard {
   member MemberProfile @relation(fields: [memberProfileId], references: [id])
 }
 
-model PositionMaster {
-  id          String   @id @default(cuid())
-  localId     String
-  name        String
-  groupName   String?
-  englishName String?
-  sortOrder   Int      @default(0)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+enum PositionOrganization {
+  ACTIVE
+  OB
+}
 
-  local     Local                    @relation(fields: [localId], references: [id])
-  histories MemberPositionHistory[]
+enum PositionCategory {
+  PRESIDIUM
+  SECRETARIAT
+  OFFICER
+}
+
+model PositionMaster {
+  id              String                 @id @default(cuid())
+  localId         String
+  name            String
+  groupName       String?
+  englishName     String?
+  organization    PositionOrganization   @default(ACTIVE)
+  category        PositionCategory       @default(OFFICER)
+  defaultCapacity Int                    @default(1)
+  sortOrder       Int                    @default(0)
+  isActive        Boolean                @default(true)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  local      Local                    @relation(fields: [localId], references: [id])
+  yearSlots  PositionYearSlot[]
+  histories  MemberPositionHistory[]
 
   @@index([localId])
+}
+
+model PositionYearSlot {
+  id               String   @id @default(cuid())
+  localId          String
+  year             Int
+  positionMasterId String
+  capacity         Int      @default(1)
+  sortOrder        Int      @default(0)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  local    Local          @relation(fields: [localId], references: [id])
+  position PositionMaster @relation(fields: [positionMasterId], references: [id])
+
+  @@unique([localId, year, positionMasterId])
+  @@index([localId, year])
 }
 
 model MemberPositionHistory {

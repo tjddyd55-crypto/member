@@ -3,7 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useNavigation } from 'expo-router';
 import { ApiError, api } from '../../../../src/api/client';
 import { ErrorState, LoadingState, Screen } from '../../../../src/design/ui';
-import { MEMBER_BOOK_COLORS } from '../../../../src/features/local/member-book';
+import { LOCAL_COLORS } from '../../../../src/features/local/local-tokens';
 import { MyInfoEditPane } from '../../../../src/features/local/MyInfoEditPane';
 import { resolveLocalScreenView } from '../../../../src/features/local/state';
 
@@ -131,13 +131,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: MEMBER_BOOK_COLORS.navy,
+    backgroundColor: LOCAL_COLORS.navy,
     paddingHorizontal: 8,
     paddingVertical: 10,
   },
   back: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  backLabel: { color: '#ffffff', fontSize: 22 },
+  backLabel: { color: LOCAL_COLORS.paper, fontSize: 22 },
   titles: { flex: 1, minWidth: 0, alignItems: 'center' },
-  title: { color: '#ffffff', fontSize: 20, fontWeight: '700' },
-  subtitle: { color: '#d9e0e7', fontSize: 11 },
+  title: { color: LOCAL_COLORS.paper, fontSize: 20, fontWeight: '700' },
+  subtitle: { color: LOCAL_COLORS.line, fontSize: 11 },
 });

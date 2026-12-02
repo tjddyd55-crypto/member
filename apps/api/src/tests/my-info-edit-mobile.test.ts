@@ -13,6 +13,8 @@ import {
   defaultPrivacyForm,
   isBasicFormDirty,
   myInfoContentWidth,
+  myInfoEditPhotoBlockStyle,
+  myInfoEditPhotoDimensions,
   reorderCompanyIds,
   validateAddressForm,
   validateBasicForm,
@@ -104,6 +106,15 @@ describe('my-info-edit helpers', () => {
     expect(myInfoContentWidth(width)).toBeLessThanOrEqual(width);
   });
 
+  it('편집 상단 증명사진은 상세 LOCAL_PHOTO_SIZES.detail과 같다', () => {
+    expect(myInfoEditPhotoDimensions()).toEqual({ width: 120, height: 160 });
+    expect(myInfoEditPhotoBlockStyle()).toMatchObject({
+      alignSelf: 'flex-start',
+      width: 120,
+      maxWidth: '100%',
+    });
+  });
+
   it('섹션 저장 후 merge는 저장한 섹션만 갱신하고 다른 미저장 편집은 유지한다', () => {
   const baseProfile = {
     ...profile,
@@ -162,19 +173,35 @@ describe('my-info-edit helpers', () => {
 
 describe('내 정보 편집 모바일 소스', () => {
   const mobile = new URL('../../../gathering-mobile/', import.meta.url);
+  const hexLiteral = /#[0-9a-fA-F]{3,8}\b/;
 
   it('편집 화면·헬퍼·동의 문구·API 클라이언트', () => {
     const route = readFileSync(new URL('app/(app)/local/me/edit.tsx', mobile), 'utf8');
     expect(route).toContain('MyInfoEditPane');
     expect(route).toContain('beforeRemove');
     expect(route).toContain('저장하지 않은');
+    expect(route).toMatch(/LOCAL_COLORS/);
+    expect(route).not.toMatch(hexLiteral);
     const pane = readFileSync(new URL('src/features/local/MyInfoEditPane.tsx', mobile), 'utf8');
     expect(pane).toContain('MemberPhotoEditor');
     expect(pane).toContain('AddressSearchField');
     expect(pane).toContain('FAMILY_CONSENT_TEXT');
+    expect(pane).toContain('myInfoEditPhotoBlockStyle');
+    expect(pane).toMatch(/accessibilityRole="header"/);
+    expect(pane).toMatch(/MEMBER_BOOK_COLORS/);
+    expect(pane).not.toMatch(hexLiteral);
+    const photoEditor = readFileSync(new URL('src/features/local/MemberPhotoEditor.tsx', mobile), 'utf8');
+    expect(photoEditor).toMatch(/LOCAL_COLORS/);
+    expect(photoEditor).toMatch(/myInfoEditPhotoDimensions/);
+    expect(photoEditor).toMatch(/LOCAL_PHOTO_SIZES|myInfoEditPhotoDimensions/);
+    expect(photoEditor).toMatch(/증명사진 선택/);
+    expect(photoEditor).toMatch(/증명사진 삭제/);
+    expect(photoEditor).not.toMatch(hexLiteral);
     const helpers = readFileSync(new URL('src/features/local/my-info-edit.ts', mobile), 'utf8');
     expect(helpers).toContain(FAMILY_CONSENT_TEXT);
+    expect(helpers).toMatch(/myInfoEditPhotoDimensions/);
     expect(pane).not.toMatch(/weddingAnniversary|결혼기념일|spouseBirthday|배우자 생일/);
+    expect(helpers).not.toMatch(/weddingAnniversary|결혼기념일|spouseBirthday|배우자 생일/);
     expect(pane).toContain('numberOfLines');
     expect(pane).toContain('flexShrink');
     expect(pane).toContain('keyboardShouldPersistTaps');

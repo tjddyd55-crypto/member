@@ -56,6 +56,7 @@ import {
   isBasicFormDirty,
   isPrivacyFormDirty,
   mergeEditableSectionsAfterBundle,
+  myInfoEditPhotoBlockStyle,
   myInfoScreenDirty,
   reorderCompanyIds,
   type MyInfoAddressForm,
@@ -86,7 +87,13 @@ function offlineMessage(error: unknown) {
 function SectionCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.sectionHeading}>
+        <View style={styles.sectionAccent} />
+        <Text accessibilityRole="header" style={styles.sectionTitle}>
+          {title}
+        </Text>
+      </View>
+      <View style={styles.sectionDivider} />
       <View style={styles.sectionBody}>{children}</View>
     </View>
   );
@@ -113,6 +120,7 @@ function Chip({
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipSelected]}
+      hitSlop={{ top: 4, bottom: 4 }}
     >
       <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]} numberOfLines={1}>
         {label}
@@ -551,30 +559,37 @@ export function MyInfoEditPane({
         keyboardShouldPersistTaps="handled"
       >
         <SectionCard title="증명사진">
-          <MemberPhotoEditor
-            localId={localId}
-            memberProfileId={profile.id}
-            previewWidth={90}
-            previewHeight={120}
-          />
+          <View style={myInfoEditPhotoBlockStyle()}>
+            <MemberPhotoEditor localId={localId} memberProfileId={profile.id} />
+          </View>
         </SectionCard>
 
         <SectionCard title="관리자 관리 항목">
           <Notice>
             이름·연락처·회원번호·직책·구분은 로컬 관리자가 관리합니다. 변경이 필요하면 관리자에게 문의하세요.
           </Notice>
-          <Text style={styles.lockedLabel}>이름</Text>
-          <Text style={styles.lockedValue} numberOfLines={2} ellipsizeMode="tail">
-            {formatDisplayName(profile)}
-          </Text>
-          <Text style={styles.lockedLabel}>휴대폰</Text>
-          <Text style={styles.lockedValue}>{lockedMobileDisplay}</Text>
-          <Text style={styles.lockedLabel}>회원번호</Text>
-          <Text style={styles.lockedValue}>{profile.memberNumber ?? '—'}</Text>
-          <Text style={styles.lockedLabel}>직책</Text>
-          <Text style={styles.lockedValue}>{profile.currentPositionText ?? '—'}</Text>
-          <Text style={styles.lockedLabel}>구분</Text>
-          <Text style={styles.lockedValue}>{classLabel ?? '—'}</Text>
+          <View style={styles.lockedRow}>
+            <Text style={styles.lockedLabel}>이름</Text>
+            <Text style={styles.lockedValue} numberOfLines={2} ellipsizeMode="tail">
+              {formatDisplayName(profile)}
+            </Text>
+          </View>
+          <View style={styles.lockedRow}>
+            <Text style={styles.lockedLabel}>휴대폰</Text>
+            <Text style={styles.lockedValue}>{lockedMobileDisplay}</Text>
+          </View>
+          <View style={styles.lockedRow}>
+            <Text style={styles.lockedLabel}>회원번호</Text>
+            <Text style={styles.lockedValue}>{profile.memberNumber ?? '—'}</Text>
+          </View>
+          <View style={styles.lockedRow}>
+            <Text style={styles.lockedLabel}>직책</Text>
+            <Text style={styles.lockedValue}>{profile.currentPositionText ?? '—'}</Text>
+          </View>
+          <View style={styles.lockedRow}>
+            <Text style={styles.lockedLabel}>구분</Text>
+            <Text style={styles.lockedValue}>{classLabel ?? '—'}</Text>
+          </View>
         </SectionCard>
 
         <SectionCard title="기본 정보">
@@ -846,6 +861,7 @@ export function MyInfoEditPane({
             <Pressable
               key={fieldKey}
               accessibilityRole="button"
+              accessibilityLabel={`${MY_INFO_PRIVACY_LABELS[fieldKey]}, ${MY_INFO_PRIVACY_VISIBILITY_LABEL[privacyForm[fieldKey]]}`}
               onPress={() =>
                 setPrivacyForm({
                   ...privacyForm,
@@ -916,21 +932,41 @@ const styles = StyleSheet.create({
     padding: theme.space[12],
     gap: theme.space[8],
   },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: theme.space[8], minWidth: 0 },
+  sectionAccent: {
+    width: 3,
+    alignSelf: 'stretch',
+    minHeight: 18,
+    borderRadius: 2,
+    backgroundColor: MEMBER_BOOK_COLORS.gold,
+  },
   sectionTitle: {
     color: MEMBER_BOOK_COLORS.navy,
     fontSize: 15,
     fontWeight: '700',
-    borderLeftWidth: 3,
-    borderLeftColor: MEMBER_BOOK_COLORS.gold,
-    paddingLeft: theme.space[8],
+    flex: 1,
+    minWidth: 0,
+  },
+  sectionDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: MEMBER_BOOK_COLORS.line,
   },
   sectionBody: { gap: theme.space[8] },
+  lockedRow: {
+    gap: theme.space[4],
+    paddingBottom: theme.space[8],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: MEMBER_BOOK_COLORS.line,
+    minWidth: 0,
+  },
   lockedLabel: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 12 },
   lockedValue: { color: MEMBER_BOOK_COLORS.ink, fontSize: 14, flexShrink: 1 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[8] },
   chip: {
+    minHeight: 44,
     paddingHorizontal: theme.space[12],
     paddingVertical: theme.space[8],
+    justifyContent: 'center',
     borderRadius: theme.radius[12],
     borderWidth: 1,
     borderColor: MEMBER_BOOK_COLORS.line,
@@ -942,7 +978,7 @@ const styles = StyleSheet.create({
     backgroundColor: MEMBER_BOOK_COLORS.navy,
   },
   chipLabel: { color: MEMBER_BOOK_COLORS.ink, fontSize: 13 },
-  chipLabelSelected: { color: '#ffffff' },
+  chipLabelSelected: { color: MEMBER_BOOK_COLORS.paper },
   sameHint: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 13 },
   rowButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[8] },
   feedback: { fontSize: 13 },
@@ -971,7 +1007,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.space[8],
-    paddingVertical: theme.space[4],
+    minHeight: 44,
+    paddingVertical: theme.space[8],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: MEMBER_BOOK_COLORS.line,
+    minWidth: 0,
   },
   privacyLabel: { color: MEMBER_BOOK_COLORS.ink, fontSize: 14, flex: 1, flexShrink: 1 },
   privacyValue: { color: MEMBER_BOOK_COLORS.navy, fontSize: 13, fontWeight: '600', flexShrink: 0 },

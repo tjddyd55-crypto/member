@@ -12,6 +12,8 @@ import { api } from '../../api/client';
 import { putPreparedFile } from '../media/prepare';
 import { MemberPhoto } from './MemberPhoto';
 import { computeCenterCrop3x4 } from './member-photo-crop';
+import { LOCAL_COLORS } from './local-tokens';
+import { myInfoEditPhotoDimensions } from './my-info-edit';
 
 type Props = {
   localId: string;
@@ -21,6 +23,7 @@ type Props = {
 };
 
 const ORIGINAL_MIME_SET = new Set<string>(MEMBER_PHOTO_MIME_TYPES);
+const DEFAULT_PHOTO = myInfoEditPhotoDimensions();
 
 function fileSize(uri: string) {
   const size = new File(uri).size;
@@ -36,8 +39,8 @@ function originalMimeFromPicker(mimeType: string | undefined) {
 export function MemberPhotoEditor({
   localId,
   memberProfileId,
-  previewWidth = 72,
-  previewHeight = 96,
+  previewWidth = DEFAULT_PHOTO.width,
+  previewHeight = DEFAULT_PHOTO.height,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -134,19 +137,37 @@ export function MemberPhotoEditor({
 
   return (
     <View style={styles.root}>
-      <MemberPhoto
-        key={revision}
-        localId={localId}
-        memberProfileId={memberProfileId}
-        width={previewWidth}
-        height={previewHeight}
-      />
+      <View style={styles.photoWrap}>
+        <MemberPhoto
+          key={revision}
+          localId={localId}
+          memberProfileId={memberProfileId}
+          width={previewWidth}
+          height={previewHeight}
+        />
+      </View>
       <View style={styles.actions}>
-        <Pressable style={styles.button} disabled={busy} onPress={() => void runUpload()}>
-          {busy ? <ActivityIndicator /> : <Text style={styles.buttonLabel}>사진 선택</Text>}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="증명사진 선택"
+          style={styles.button}
+          disabled={busy}
+          onPress={() => void runUpload()}
+        >
+          {busy ? (
+            <ActivityIndicator color={LOCAL_COLORS.paper} />
+          ) : (
+            <Text style={styles.buttonLabelPrimary}>사진 선택</Text>
+          )}
         </Pressable>
-        <Pressable style={styles.buttonSecondary} disabled={busy} onPress={() => void runDelete()}>
-          <Text style={styles.buttonLabel}>삭제</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="증명사진 삭제"
+          style={styles.buttonSecondary}
+          disabled={busy}
+          onPress={() => void runDelete()}
+        >
+          <Text style={styles.buttonLabelSecondary}>삭제</Text>
         </Pressable>
       </View>
       {message ? <Text style={styles.message}>{message}</Text> : null}
@@ -155,20 +176,28 @@ export function MemberPhotoEditor({
 }
 
 const styles = StyleSheet.create({
-  root: { gap: 12 },
-  actions: { flexDirection: 'row', gap: 8 },
+  root: { gap: 12, alignItems: 'flex-start', width: '100%', maxWidth: '100%' },
+  photoWrap: { borderRadius: 6, overflow: 'hidden' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: '100%' },
   button: {
+    minHeight: 44,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: '#1B3A6B',
+    paddingVertical: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: LOCAL_COLORS.navy,
     borderRadius: 6,
   },
   buttonSecondary: {
+    minHeight: 44,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: '#E4E7EB',
+    paddingVertical: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: LOCAL_COLORS.chipMutedBg,
     borderRadius: 6,
   },
-  buttonLabel: { color: '#1F2933', fontSize: 14 },
-  message: { fontSize: 13, color: '#616E7C' },
+  buttonLabelPrimary: { color: LOCAL_COLORS.paper, fontSize: 14, fontWeight: '600' },
+  buttonLabelSecondary: { color: LOCAL_COLORS.ink, fontSize: 14, fontWeight: '600' },
+  message: { fontSize: 13, color: LOCAL_COLORS.subtle, flexShrink: 1 },
 });

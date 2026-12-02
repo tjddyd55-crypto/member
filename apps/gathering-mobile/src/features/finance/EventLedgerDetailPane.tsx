@@ -23,6 +23,7 @@ import { canOpenSponsorshipEditor, sponsorshipEditHref } from './sponsorship-edi
 import { EVENT_SPONSORSHIP_NOTICE } from './event-ledger-view';
 import { formatLedgerDate } from './ledger-view';
 import { TransactionEditorModal } from './AccountingMainPane';
+import { financeYearOfInstant } from './year-of-instant';
 
 function transactionsToLedgerItems(rows: GatheringTransactionView[]): GatheringLedgerItem[] {
   return rows.map((transaction) => ({
@@ -75,6 +76,7 @@ export function EventLedgerDetailPane({
   eventId,
   canWrite,
   yearOverride,
+  eventStartsAt,
   embedded = false,
   active = true,
 }: {
@@ -82,6 +84,8 @@ export function EventLedgerDetailPane({
   eventId: string;
   canWrite: boolean;
   yearOverride?: number;
+  /** Event start; without yearOverride the ledger opens the fiscal year containing it. */
+  eventStartsAt?: string;
   embedded?: boolean;
   active?: boolean;
 }) {
@@ -95,10 +99,21 @@ export function EventLedgerDetailPane({
     setMessage('');
     setStatus('loading');
     try {
-      const summary =
+      let summary =
         yearOverride !== undefined ? await api.finance(groupId, yearOverride) : await api.finance(groupId);
+      const eventYear =
+        yearOverride === undefined ? financeYearOfInstant(eventStartsAt, summary.years) : undefined;
+      if (eventYear !== undefined && eventYear !== summary.year) {
+        summary = await api.finance(groupId, eventYear);
+      }
       const ledgerYear = yearOverride ?? summary.year;
-      setYearClosed(summary.status === 'CLOSED');
+      // Adds are dated by payment day (server assigns the year), so any open year allows adding,
+      // matching eventFinanceActions; read-only year views (yearOverride) follow that year's status.
+      setYearClosed(
+        yearOverride !== undefined
+          ? summary.status === 'CLOSED'
+          : !summary.years.some((year) => year.status === 'OPEN'),
+      );
       const page = await api.eventYearLedger(groupId, ledgerYear, eventId);
       setLedger(page);
       setStatus('ready');
@@ -106,7 +121,7 @@ export function EventLedgerDetailPane({
       setMessage(error instanceof Error ? error.message : '행사 장부를 불러오지 못했습니다.');
       setStatus('error');
     }
-  }, [groupId, eventId, yearOverride]);
+  }, [groupId, eventId, yearOverride, eventStartsAt]);
 
   const load = useRefreshLoad(read);
   useInvalidatedRefresh(groupId, 'finance', load, active);
@@ -126,7 +141,8 @@ export function EventLedgerDetailPane({
 
   const txnItems = transactionsToLedgerItems(ledger.transactions);
   const sponsorItems = ledger.sponsorships.map(sponsorshipToLedgerItem);
-  const eventContext = embedded;
+  // Every add from an event ledger keeps that event fixed (embedded tab or standalone ledger).
+  const eventContext = true;
 
   const body = (
     <View style={styles.stack}>
@@ -266,3 +282,4 @@ const styles = StyleSheet.create({
   sectionTitle: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
   actionRow: { gap: theme.space[8], marginTop: theme.space[8] },
 });
+

@@ -806,3 +806,8 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - NOT_RUN: dev 서버 인증 호출(병합 후 배포 시 확인), 모바일 UI(P4-07), 운영 DB 적용(별도 승인). Bugbot SKIPPED(권한 가드는 기존 `positions.manage` 재사용, 개인정보 없는 구조 데이터).
 - 알려진 한계: 직책명 중복 방지는 서비스 레이어(DB 유니크 없음, 기존 데이터 충돌 회피) → 동시 요청 경합 가능성은 관리자 전용 저빈도라 수용.
 
+## #147 dev 배포 검증 (2026-12-02 22:30 KST)
+- 마이그레이션 `20261208000000_local_position_structure` 검토: CREATE TYPE 2개, `ALTER TABLE PositionMaster ADD COLUMN ... NOT NULL DEFAULT` 3개, `CREATE TABLE PositionYearSlot`(+유니크·인덱스·FK RESTRICT)뿐. DROP·타입 변경·데이터 UPDATE 없음 → 추가형이며 기존 행은 기본값으로 채워짐. `gathering-migration-additive` 테스트에 검사 추가됨.
+- Railway jci-korea development `api` 배포 `7183acef`(develop `f200f77`) SUCCESS. 배포 로그: dev Postgres에 34개 마이그레이션 중 신규 1건 적용 완료. `GET https://api-development-46a6.up.railway.app/health` → 200 `{"ok":true}`.
+- production 환경·운영 DB는 건드리지 않음(운영 적용은 별도 승인·백업 후).
+- NOT_RUN: dev 서버 인증 호출(직책 API), 모바일 UI.

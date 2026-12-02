@@ -191,7 +191,7 @@ export function applyMemberProfilePrivacy(
 
   if (!canViewPrivacyKey('homeAddress', privacyMap, viewerRole, isSelf)) {
     for (const addr of next.addresses) {
-      if (addr.kind === 'HOME' || addr.kind === 'MAIL') {
+      if (addr.kind === 'HOME') {
         addr.postalCode = null;
         addr.roadAddress = null;
         addr.jibunAddress = null;
@@ -203,7 +203,7 @@ export function applyMemberProfilePrivacy(
   }
   if (!canViewPrivacyKey('workAddress', privacyMap, viewerRole, isSelf)) {
     for (const addr of next.addresses) {
-      if (addr.kind === 'WORK' || addr.kind === 'GIFT') {
+      if (addr.kind === 'WORK') {
         addr.postalCode = null;
         addr.roadAddress = null;
         addr.jibunAddress = null;
@@ -214,6 +214,21 @@ export function applyMemberProfilePrivacy(
     }
   }
 
+  // 우편물·선물 수신지는 발송 업무용 — 본인과 로컬 관리자만 본다.
+  if (!isSelf && !isAdminRole(viewerRole)) {
+    for (const addr of next.addresses) {
+      if (addr.kind === 'MAIL' || addr.kind === 'GIFT') {
+        addr.postalCode = null;
+        addr.roadAddress = null;
+        addr.jibunAddress = null;
+        addr.detailAddress = null;
+        addr.legacyText = null;
+        addr.sameAsKind = null;
+      }
+    }
+  }
+
+  const showWorkAddress = canViewPrivacyKey('workAddress', privacyMap, viewerRole, isSelf);
   const showCompany = canViewPrivacyKey('companyName', privacyMap, viewerRole, isSelf);
   const showPosition = canViewPrivacyKey('companyPosition', privacyMap, viewerRole, isSelf);
   const showContact = canViewPrivacyKey('companyContact', privacyMap, viewerRole, isSelf);
@@ -227,6 +242,7 @@ export function applyMemberProfilePrivacy(
       company.address = null;
       company.website = null;
     }
+    if (!showWorkAddress) company.address = null;
     if (!showPosition) company.position = null;
     if (!showContact) {
       company.phone = null;

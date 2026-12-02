@@ -179,9 +179,10 @@ describe('내 정보 편집 모바일 소스', () => {
     expect(pane).toContain('flexShrink');
     expect(pane).toContain('keyboardShouldPersistTaps');
     const home = readFileSync(new URL('src/features/local/LocalHomePane.tsx', mobile), 'utf8');
-    expect(home).toContain("router.push('/(app)/local/me/edit')");
-    const tiles = readFileSync(new URL('src/features/local/local-tiles.ts', mobile), 'utf8');
-    expect(tiles).toContain("id: 'my-info'");
+    expect(home).toContain('LOCAL_MY_INFO_EDIT_ROUTE');
+    expect(home).toContain('내 정보 편집');
+    const tiles = readFileSync(new URL('src/features/local/local-home-tiles.ts', mobile), 'utf8');
+    expect(tiles).toContain("LOCAL_MY_INFO_EDIT_ROUTE = '/(app)/local/me/edit'");
     const detail = readFileSync(new URL('src/features/local/MemberBookDetailPane.tsx', mobile), 'utf8');
     expect(detail).toContain("router.push('/(app)/local/me/edit')");
     const client = readFileSync(new URL('src/api/client.ts', mobile), 'utf8');

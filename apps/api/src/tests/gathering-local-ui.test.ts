@@ -11,7 +11,7 @@ import {
   resolveLocalScreenView,
   type LocalMeResponse,
 } from '../../../gathering-mobile/src/features/local/state';
-import { LOCAL_HOME_TILES } from '../../../gathering-mobile/src/features/local/local-tiles';
+import { LOCAL_HOME_GRID_TILES } from '../../../gathering-mobile/src/features/local/local-home-tiles';
 
 const affiliation = {
   localJcName: '가상 로컬JC',
@@ -66,9 +66,9 @@ describe('내 로컬 UI 문자열·내비게이션', () => {
     expect(hardwareBackDestination('/local/members', false)).toBe('/(app)/local');
   });
 
-  it('승인 화면 타일 7개와 안내 문구', () => {
-    expect(LOCAL_HOME_TILES.map((tile) => tile.title)).toEqual([
-      '내 정보',
+  it('승인 화면 Figma 그리드 타일 6개와 안내 문구', () => {
+    expect(LOCAL_HOME_GRID_TILES).toHaveLength(6);
+    expect(LOCAL_HOME_GRID_TILES.map((tile) => tile.title)).toEqual([
       '회원수첩',
       '역대회장',
       '정관 · 규정',

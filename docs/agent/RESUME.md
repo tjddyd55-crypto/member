@@ -3,9 +3,10 @@
 ## STEP10 완료 / STEP11 시작 (2026-12-02 21:55 KST)
 - develop 병합: #145(P3-05 내 정보 편집 Figma 정렬, `f30e1fb`) + P3-06 PR(웹 스크린샷 대조·레이아웃 2건 수정·캡처 스크립트). STEP10 코드 DONE, 검증: 웹 360/390/430 PASS, Figma 픽셀 대조·S25 NOT_RUN.
 - **웹 캡처 방법**: worktree 에서 `npx expo export -c --platform web --output-dir <dir>` 후 `CHROME_PATH=/usr/bin/google-chrome node apps/gathering-mobile/scripts/local-web-capture.mjs <dir> <out>`(가상 데이터·목 API). `-c` 필수, 앱 전용 패키지(`expo-image-picker` 등)는 worktree 루트 `node_modules` 에 복사 필요.
-- **P4-01**: PR #147(연도별 직책 구조·PositionYearSlot·관리 API, 마이그레이션 `20261208000000_local_position_structure`) — CI 통과 후 병합.
+- **P4-01**: PR #147(`f200f77`) develop 병합 완료, CI verify PASS. 마이그레이션 `20261208000000_local_position_structure`(추가형)가 Railway dev `api` 배포 `7183acef`에서 dev DB에 적용됨, `/health` 200. 운영 미적용.
+- **STEP10 상태**: 코드 DONE(#140~#143·#145·#146). Figma 픽셀 대조·S25 실기기 NOT_RUN(P8-03). **STEP11**: IN_PROGRESS.
 - **다음 작업**: STEP11 / PHASE 4 — P4-02 기본 직책 자동 생성 → P4-03 배정 → P4-04 연도 복사·이력 → P4-05 역대회장 데이터(`loadPresidents` 연결) → P4-06 → P4-07. 전국 JC 조직·역대회장 실데이터 임의 생성 금지.
-- 병합 완료 worktree `jci-wt-p305`·`p306` 재사용 금지(`jci-wt-p401`은 #147 병합 후 재사용 금지).
+- 병합 완료 worktree `jci-wt-p305`·`p306` 재사용 금지(`jci-wt-p401`·`docs5`는 병합 후 재사용 금지).
 
 ## STEP10 진행 (2026-12-02 21:35 KST)
 - develop 병합: #140(P3-01), #141(P3-02 홈, `0886274`), #142(P3-03 회원수첩 목록·상세, `a614b55`), #143(P3-04 역대회장 UI, `373683d`). 모두 CI verify PASS.

@@ -21,6 +21,7 @@ export function EventFinancePane(props: EventLedgerProps) {
         groupId={props.groupId}
         eventId={props.eventId}
         canWrite={props.canWrite}
+        eventStartsAt={props.startsAt}
         embedded
         active={props.active}
       />

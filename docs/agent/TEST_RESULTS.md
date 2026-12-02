@@ -557,3 +557,8 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 ### STEP03 PR108 Bugbot 1회 반영 (2026-12-02 KST)
 - Bugbot(abf5444, Medium) "Ignored restore can stick booting": 부팅 중 로그인/가입이 epoch를 올려 초기 복구가 ignored되고 그 로그인이 실패하면 booting 고착. 수정: login/register 실패 시 epoch가 그대로면 booting→ready(로그인 화면 노출), 예외는 그대로 전달.
 - 테스트 추가 1건(session-recovery 30/30). 전체 api 637 + domain 279 PASS, typecheck/lint PASS. Bugbot 재실행 안 함(1회 정책). 실기기 S25/iOS NOT_RUN.
+
+### STEP07 PR119 Bugbot 1회 반영 (2026-12-02 KST)
+- High "Past event ledger uses current year": 일정 재무 탭이 현재 회계연도 장부만 열어 지난해 행사 거래·찬조가 사라짐 → 행사 시작일이 속한 서버 회계연도(`financeYearOfInstant`, 끝 포함) 장부를 열도록 수정. 추가 버튼은 기존 규칙(열린 회계연도가 있으면 추가, 연도는 결제일 기준 서버 귀속) 유지.
+- Medium "Event ledger add does not lock": 단독 행사 장부(`finance/events/:eventId`)에서도 `eventContext=1`로 행사 고정.
+- 테스트 2건 추가. api 648 / domain 279 PASS, typecheck·lint PASS. Bugbot 재실행 안 함.

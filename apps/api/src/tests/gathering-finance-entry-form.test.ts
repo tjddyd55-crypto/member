@@ -530,3 +530,35 @@ describe('STEP07 #115 API', () => {
     expect(carryOpen.json().error.code).toBe('CARRY_OVER_EVENT_FORBIDDEN');
   });
 });
+describe('STEP07 Bugbot 보강: 일정 재무 연도·고정 컨텍스트', () => {
+  it('일정 재무는 행사 시작일이 속한 회계연도 장부를 열고, 단독 행사 장부도 eventContext로 고정한다', async () => {
+    const { readFileSync } = await import('node:fs');
+    const pane = readFileSync(
+      new URL('../../../gathering-mobile/src/features/finance/EventLedgerDetailPane.tsx', import.meta.url),
+      'utf8',
+    );
+    const panes = readFileSync(
+      new URL('../../../gathering-mobile/src/features/finance/FinancePanes.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(panes).toContain('eventStartsAt={props.startsAt}');
+    expect(pane).toContain('financeYearOfInstant(eventStartsAt, summary.years)');
+    expect(pane).toContain('const eventContext = true;');
+    expect(pane).not.toContain('const eventContext = embedded;');
+  });
+
+  it('financeYearOfInstant는 서버 회계연도 범위(끝 포함)로 연도를 고른다', async () => {
+    const { financeYearOfInstant } = await import(
+      '../../../gathering-mobile/src/features/finance/year-of-instant.js'
+    );
+    const years = [
+      { year: 2025, startsAt: '2024-12-31T15:00:00.000Z', endsAt: '2025-12-31T14:59:59.999Z' },
+      { year: 2026, startsAt: '2025-12-31T15:00:00.000Z', endsAt: '2026-12-31T14:59:59.999Z' },
+    ];
+    expect(financeYearOfInstant('2025-06-01T00:00:00.000Z', years)).toBe(2025);
+    expect(financeYearOfInstant('2025-12-31T14:59:59.999Z', years)).toBe(2025);
+    expect(financeYearOfInstant('2025-12-31T15:00:00.000Z', years)).toBe(2026);
+    expect(financeYearOfInstant('2030-01-01T00:00:00.000Z', years)).toBeUndefined();
+    expect(financeYearOfInstant(undefined, years)).toBeUndefined();
+  });
+});

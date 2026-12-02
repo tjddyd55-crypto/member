@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { MembershipStatus } from '@prisma/client';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
 import { prisma } from '../lib/prisma.js';
 
@@ -250,6 +250,40 @@ describe('내 로컬 및 수동 가입 요청', () => {
     expect(audits.map(({ action }) => action).sort()).toEqual(['LOCAL_JOIN_CANCELED', 'LOCAL_JOIN_REQUESTED']);
     for (const audit of audits) {
       expect(audit).toMatchObject({ actorUserId: user.id, localId, targetId: membership.id, targetType: 'LocalMembership', metaJson: null });
+    }
+  });
+
+  it('거절 후 재요청도 계정당 분당 30회 제한(429)을 지키고 제한 응답은 상태를 바꾸지 않는다', async () => {
+    const limited = await signup();
+    const rejected = await createMembership('REJECTED', localId, limited.id);
+    const as = (method: 'POST' | 'DELETE') => join(method, localId, limited.headers);
+    const start = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+    try {
+      for (let i = 0; i < 15; i += 1) {
+        expect((await as('POST')).statusCode).toBe(200);
+        expect((await as('DELETE')).statusCode).toBe(200);
+      }
+      const blocked = await as('POST');
+      expectError(blocked, 429, 'RATE_LIMITED');
+      expectError(await as('DELETE'), 429, 'RATE_LIMITED');
+      const row = await prisma.localMembership.findUniqueOrThrow({ where: { id: rejected.id } });
+      expect(row).toMatchObject({ status: 'WITHDRAWN', approvedAt: null, approvedByUserId: null });
+      const audits = await prisma.auditLog.count({ where: { localId, actorUserId: limited.id } });
+      expect(audits).toBe(30);
+
+      // 다른 계정은 영향을 받지 않는다.
+      expect((await join('POST', localId, other.headers)).statusCode).toBe(201);
+
+      // 창이 지나면 다시 요청할 수 있고 같은 행을 PENDING 으로 연다.
+      now.mockReturnValue(start + 61_000);
+      const reopened = await as('POST');
+      expect(reopened.statusCode).toBe(200);
+      expect(reopened.json()).toEqual({ membership: pending });
+      const again = await prisma.localMembership.findMany({ where: { userId: limited.id, localId } });
+      expect(again).toEqual([expect.objectContaining({ id: rejected.id, ...pending })]);
+    } finally {
+      now.mockRestore();
     }
   });
 

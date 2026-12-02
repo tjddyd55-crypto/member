@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { GatheringGroupDetail } from '@member/contracts';
@@ -22,21 +22,19 @@ export default function GroupSettingsScreen() {
   const [group, setGroup] = useState<GatheringGroupDetail | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
+  const hasData = useRef(false);
 
   const load = useCallback(async () => {
-    setStatus('loading');
+    if (!hasData.current) setStatus('loading');
     try {
       setGroup(await api.group(groupId));
+      hasData.current = true;
       setStatus('ready');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '모임 설정을 불러오지 못했습니다.');
-      setStatus('error');
+      if (!hasData.current) setStatus('error');
     }
   }, [groupId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   useInvalidatedRefresh(groupId, 'group', load);
 

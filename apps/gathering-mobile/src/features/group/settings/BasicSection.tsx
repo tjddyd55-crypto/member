@@ -1,5 +1,5 @@
 import { useInvalidatedRefresh, useRefreshLoad } from '../../../state/useInvalidatedRefresh';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { GatheringFinanceSummary, GatheringGroupDetail } from '@member/contracts';
 import { api } from '../../../api/client';
@@ -26,10 +26,11 @@ export function BasicSection({ groupId }: { groupId: string }) {
   const [toggleError, setToggleError] = useState('');
 
   const selectedYear = useRef<number | undefined>(undefined);
+  const hasData = useRef(false);
   const read = useCallback(async (year?: number) => {
     if (year !== undefined) selectedYear.current = year;
     setMessage('');
-    setStatus('loading');
+    if (!hasData.current) setStatus('loading');
     try {
       const [nextGroup, nextSummary] = await Promise.all([
         api.group(groupId),
@@ -39,20 +40,17 @@ export function BasicSection({ groupId }: { groupId: string }) {
       setSummary(nextSummary);
       setName(nextGroup.name);
       setApproval(nextGroup.inviteRequiresApproval);
+      hasData.current = true;
       setStatus('ready');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '설정을 불러오지 못했습니다.');
-      setStatus('error');
+      if (!hasData.current) setStatus('error');
     }
   }, [groupId]);
 
   const load = useRefreshLoad(read);
   useInvalidatedRefresh(groupId, 'finance', load);
   useInvalidatedRefresh(groupId, 'group', load);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const trimmedName = name.trim();
   const nameValidation = validateGroupDisplayName(name);

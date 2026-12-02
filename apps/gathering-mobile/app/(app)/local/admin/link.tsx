@@ -5,9 +5,10 @@ import { ApiError, api } from '../../../../src/api/client';
 import { ErrorState, LoadingState, Screen } from '../../../../src/design/ui';
 import { AdminProfileLinkPane } from '../../../../src/features/local/AdminProfileLinkPane';
 import { isLocalAdminRole } from '../../../../src/features/local/admin-member-form';
+import { MEMBER_BOOK_COLORS } from '../../../../src/features/local/member-book';
 import { resolveLocalScreenView } from '../../../../src/features/local/state';
 
-const NAVY = '#17315b';
+const NAVY = MEMBER_BOOK_COLORS.navy;
 
 export default function LocalAdminProfileLinkScreen() {
   const params = useLocalSearchParams<{ membershipId: string; displayName?: string }>();

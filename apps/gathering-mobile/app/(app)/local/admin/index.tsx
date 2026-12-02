@@ -7,7 +7,7 @@ import { isLocalAdminRole } from '../../../../src/features/local/admin-member-fo
 import { MEMBER_BOOK_COLORS } from '../../../../src/features/local/member-book';
 import { resolveLocalScreenView } from '../../../../src/features/local/state';
 
-const NAVY = '#17315b';
+const NAVY = MEMBER_BOOK_COLORS.navy;
 
 const MENU = [
   { id: 'new', title: '회원 직접 등록', subtitle: '한 명씩 정보 입력', href: '/(app)/local/admin/member-new' as const },

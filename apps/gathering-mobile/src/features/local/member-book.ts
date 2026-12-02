@@ -6,6 +6,7 @@ import type {
   LocalMemberSearchItem,
 } from '../../api/client';
 import { formatPhone } from '../../utils/phone';
+import { LOCAL_COLORS, LOCAL_PHOTO_SIZES } from './local-tokens';
 
 export type MemberBookListStatus = 'loading' | 'ready' | 'error' | 'resetting';
 
@@ -32,20 +33,11 @@ export function shouldBlockMemberBookListPagination(
   return !nextCursor || loadingMore || status === 'loading' || status === 'resetting';
 }
 
-/** Figma 02 회원수첩 · 원본형 명부 */
-export const MEMBER_BOOK_COLORS = {
-  navy: '#17315b',
-  ink: '#1e2b3d',
-  subtle: '#66768a',
-  line: '#d9e0e7',
-  light: '#edf2f6',
-  bg: '#f2f5f8',
-  paper: '#ffffff',
-  gold: '#d6ac60',
-} as const;
+/** Figma 02 회원수첩 · 원본형 명부 — `LOCAL_COLORS` 단일 출처 */
+export const MEMBER_BOOK_COLORS = LOCAL_COLORS;
 
-export const MEMBER_BOOK_LIST_PHOTO = { width: 68, height: 91 } as const;
-export const MEMBER_BOOK_DETAIL_PHOTO = { width: 120, height: 160 } as const;
+export const MEMBER_BOOK_LIST_PHOTO = LOCAL_PHOTO_SIZES.list;
+export const MEMBER_BOOK_DETAIL_PHOTO = LOCAL_PHOTO_SIZES.detail;
 
 export const MEMBER_BOOK_SEARCH_FIELDS: ReadonlyArray<{
   id: LocalMemberSearchField;

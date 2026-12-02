@@ -17,6 +17,7 @@ import { Body, Button, ErrorState, LoadingState, Notice, Title } from '../../des
 import { theme } from '../../theme';
 import { LOCAL_HOME_TILES } from './local-tiles';
 import { isLocalAdminRole } from './admin-member-form';
+import { LOCAL_COLORS } from './local-tokens';
 import {
   localDisplayName,
   localJoinRequestLabel,
@@ -24,18 +25,7 @@ import {
   type LocalMeResponse,
 } from './state';
 
-const figma = {
-  navy: '#17315b',
-  ink: '#1e2b3d',
-  subtle: '#66768a',
-  line: '#d9e0e7',
-  light: '#edf2f6',
-  bg: '#f2f5f8',
-  paper: '#ffffff',
-  gold: '#d6ac60',
-  teal: '#1f7469',
-  green: '#e7f6ee',
-} as const;
+const figma = LOCAL_COLORS;
 
 function offlineMessage(error: unknown) {
   if (error instanceof TypeError) {

@@ -61,7 +61,9 @@ describe('내 로컬 UI 문자열·내비게이션', () => {
 
   it('로컬 경로 제목과 Android 뒤로 가기 상위 화면', () => {
     expect(routeHeaderTitle('/local')).toBe('내 로컬');
+    expect(routeHeaderTitle('/local/members')).toBe('회원수첩');
     expect(hardwareBackDestination('/local', false)).toBe('/(app)/groups');
+    expect(hardwareBackDestination('/local/members', false)).toBe('/(app)/local');
   });
 
   it('승인 화면 타일 6개와 안내 문구', () => {

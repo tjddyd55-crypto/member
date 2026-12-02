@@ -1,0 +1,393 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ApiError, api, type LocalMemberSearchClass, type LocalMemberSearchField, type LocalMemberSearchItem } from '../../api/client';
+import { EmptyState, ErrorState, LoadingState } from '../../design/ui';
+import { theme } from '../../theme';
+import { MemberPhoto } from './MemberPhoto';
+import {
+  MEMBER_BOOK_CLASS_CHIPS,
+  MEMBER_BOOK_COLORS,
+  MEMBER_BOOK_LIST_PHOTO,
+  MEMBER_BOOK_SEARCH_FIELDS,
+  buildMemberSearchParams,
+  formatMemberBookClassPosition,
+  formatMemberBookCompanyLine,
+  formatMemberBookListSecondary,
+} from './member-book';
+import { resolveLocalScreenView } from './state';
+
+const PAGE_SIZE = 20;
+const DEBOUNCE_MS = 300;
+
+function offlineMessage(error: unknown) {
+  if (error instanceof TypeError) {
+    return '네트워크에 연결할 수 없습니다. 연결을 확인한 뒤 다시 시도하세요.';
+  }
+  if (error instanceof ApiError) return error.message;
+  return error instanceof Error ? error.message : '회원 목록을 불러오지 못했습니다.';
+}
+
+function MemberRow({
+  localId,
+  item,
+  onPress,
+}: {
+  localId: string;
+  item: LocalMemberSearchItem;
+  onPress: () => void;
+}) {
+  const classPosition = formatMemberBookClassPosition(item);
+  const companyLine = formatMemberBookCompanyLine(item);
+  const secondary = formatMemberBookListSecondary(item);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${item.name} 회원 상세`}
+      onPress={onPress}
+      style={styles.row}
+    >
+      <MemberPhoto
+        localId={localId}
+        memberProfileId={item.id}
+        width={MEMBER_BOOK_LIST_PHOTO.width}
+        height={MEMBER_BOOK_LIST_PHOTO.height}
+        style={styles.rowPhoto}
+      />
+      <View style={styles.rowBody}>
+        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowName}>
+          {item.name}
+        </Text>
+        {classPosition ? (
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowMeta}>
+            {classPosition}
+          </Text>
+        ) : null}
+        {companyLine ? (
+          <Text numberOfLines={2} ellipsizeMode="tail" style={styles.rowMeta}>
+            {companyLine}
+          </Text>
+        ) : null}
+        {secondary ? (
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowSubtle}>
+            {secondary}
+          </Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+export function MemberBookListPane() {
+  const params = useLocalSearchParams<{ class?: string }>();
+  const initialClass = useMemo((): LocalMemberSearchClass => {
+    const raw = params.class;
+    if (raw === 'YB' || raw === 'OB') return raw;
+    return 'all';
+  }, [params.class]);
+
+  const [localId, setLocalId] = useState<string | null>(null);
+  const [gateMessage, setGateMessage] = useState<string | null>(null);
+  const [searchText, setSearchText] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
+  const [field, setField] = useState<LocalMemberSearchField>('all');
+  const [memberClass, setMemberClass] = useState<LocalMemberSearchClass>(initialClass);
+
+  const [items, setItems] = useState<LocalMemberSearchItem[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [message, setMessage] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const [gateStatus, setGateStatus] = useState<'loading' | 'ready' | 'blocked'>('loading');
+  const fetchEpoch = useRef(0);
+  const itemsRef = useRef<LocalMemberSearchItem[]>([]);
+  itemsRef.current = items;
+
+  useEffect(() => {
+    const handle = setTimeout(() => setDebouncedQ(searchText), DEBOUNCE_MS);
+    return () => clearTimeout(handle);
+  }, [searchText]);
+
+  const loadLocal = useCallback(async () => {
+    setGateStatus('loading');
+    try {
+      const me = await api.localMe();
+      const view = resolveLocalScreenView(me);
+      if (view.phase !== 'D') {
+        setGateMessage('승인된 로컬 회원만 회원수첩을 볼 수 있습니다.');
+        setLocalId(null);
+        setGateStatus('blocked');
+      } else {
+        setLocalId(me.affiliation?.local?.id ?? null);
+        const missing = !me.affiliation?.local?.id;
+        setGateMessage(missing ? '소속 로컬을 확인할 수 없습니다.' : null);
+        setGateStatus(missing ? 'blocked' : 'ready');
+      }
+    } catch (error) {
+      setGateMessage(offlineMessage(error));
+      setLocalId(null);
+      setGateStatus('blocked');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLocal();
+  }, [loadLocal]);
+
+  const fetchPage = useCallback(
+    async (mode: 'reset' | 'more', cursor?: string | null) => {
+      if (!localId) return;
+      const epoch = ++fetchEpoch.current;
+      if (mode === 'reset') {
+        if (!refreshing && itemsRef.current.length === 0) setStatus('loading');
+        setMessage('');
+      } else {
+        setLoadingMore(true);
+      }
+      try {
+        const response = await api.searchLocalMembers(
+          localId,
+          buildMemberSearchParams({
+            q: debouncedQ,
+            field,
+            memberClass,
+            cursor: mode === 'more' ? cursor ?? undefined : undefined,
+            limit: PAGE_SIZE,
+          }),
+        );
+        if (epoch !== fetchEpoch.current) return;
+        if (mode === 'reset') {
+          setItems(response.items);
+        } else {
+          setItems((current) => {
+            const seen = new Set(current.map((row) => row.id));
+            const merged = [...current];
+            for (const row of response.items) {
+              if (!seen.has(row.id)) merged.push(row);
+            }
+            return merged;
+          });
+        }
+        setNextCursor(response.nextCursor);
+        setStatus('ready');
+      } catch (error) {
+        if (epoch !== fetchEpoch.current) return;
+        setMessage(offlineMessage(error));
+        if (mode === 'reset' && itemsRef.current.length === 0) setStatus('error');
+      } finally {
+        if (epoch === fetchEpoch.current) {
+          setRefreshing(false);
+          setLoadingMore(false);
+        }
+      }
+    },
+    [debouncedQ, field, localId, memberClass, refreshing],
+  );
+
+  useEffect(() => {
+    if (!localId || gateStatus !== 'ready') return;
+    void fetchPage('reset');
+  }, [debouncedQ, field, gateStatus, localId, memberClass, fetchPage]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    void fetchPage('reset');
+  }, [fetchPage]);
+
+  const onEndReached = useCallback(() => {
+    if (!nextCursor || loadingMore || status === 'loading') return;
+    void fetchPage('more', nextCursor);
+  }, [fetchPage, loadingMore, nextCursor, status]);
+
+  const header = (
+    <View style={styles.tools}>
+      <TextInput
+        value={searchText}
+        onChangeText={setSearchText}
+        placeholder="이름·회사·직책 등 검색"
+        placeholderTextColor={MEMBER_BOOK_COLORS.subtle}
+        style={styles.searchInput}
+        accessibilityLabel="회원 검색"
+        autoCorrect={false}
+      />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+        {MEMBER_BOOK_SEARCH_FIELDS.map((option) => (
+          <Pressable
+            key={option.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: field === option.id }}
+            onPress={() => setField(option.id)}
+            style={[styles.chip, field === option.id && styles.chipOn]}
+          >
+            <Text style={[styles.chipLabel, field === option.id && styles.chipLabelOn]}>{option.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <View style={styles.classChips}>
+        {MEMBER_BOOK_CLASS_CHIPS.map((chip) => (
+          <Pressable
+            key={chip.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: memberClass === chip.id }}
+            onPress={() => setMemberClass(chip.id)}
+            style={[styles.classChip, memberClass === chip.id && styles.classChipOn]}
+          >
+            <Text style={[styles.classChipLabel, memberClass === chip.id && styles.classChipLabelOn]}>
+              {chip.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+
+  if (gateStatus === 'loading') {
+    return <LoadingState />;
+  }
+  if (gateMessage) {
+    return (
+      <View style={styles.gate}>
+        <ErrorState message={gateMessage} onRetry={() => void loadLocal()} />
+        <Pressable accessibilityRole="button" onPress={() => router.replace('/(app)/local')} style={styles.backLink}>
+          <Text style={styles.backLinkLabel}>내 로컬으로</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  if (!localId) {
+    return <ErrorState message="로컬 정보가 없습니다." onRetry={() => void loadLocal()} />;
+  }
+
+  if (status === 'loading' && items.length === 0) {
+    return (
+      <View style={styles.screen}>
+        {header}
+        <LoadingState />
+      </View>
+    );
+  }
+
+  if (status === 'error' && items.length === 0) {
+    return (
+      <View style={styles.screen}>
+        {header}
+        <ErrorState message={message} onRetry={() => void fetchPage('reset')} />
+      </View>
+    );
+  }
+
+  return (
+    <FlatList
+      style={styles.screen}
+      data={items}
+      keyExtractor={(item) => item.id}
+      ListHeaderComponent={header}
+      ListEmptyComponent={
+        <EmptyState
+          title="검색 결과가 없습니다"
+          description="검색어나 필터를 바꿔 보세요."
+        />
+      }
+      ListFooterComponent={
+        loadingMore ? (
+          <View style={styles.footer}>
+            <ActivityIndicator color={MEMBER_BOOK_COLORS.navy} />
+          </View>
+        ) : null
+      }
+      renderItem={({ item }) => (
+        <MemberRow
+          localId={localId}
+          item={item}
+          onPress={() => router.push(`/(app)/local/members/${item.id}`)}
+        />
+      )}
+      ItemSeparatorComponent={() => <View style={styles.separator} />}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} accessibilityLabel="새로 고침" />
+      }
+      onEndReached={onEndReached}
+      onEndReachedThreshold={0.35}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.listContent}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: MEMBER_BOOK_COLORS.bg },
+  gate: { flex: 1, backgroundColor: MEMBER_BOOK_COLORS.bg, padding: theme.space[12] },
+  backLink: { alignSelf: 'center', padding: theme.space[12] },
+  backLinkLabel: { color: MEMBER_BOOK_COLORS.navy, fontSize: 15, fontWeight: '600' },
+  listContent: { paddingBottom: theme.space[24], flexGrow: 1 },
+  tools: {
+    gap: theme.space[8],
+    paddingHorizontal: theme.layout.horizontalGutter,
+    paddingTop: theme.space[8],
+    paddingBottom: theme.space[8],
+    backgroundColor: MEMBER_BOOK_COLORS.bg,
+  },
+  searchInput: {
+    minHeight: theme.layout.inputMinHeight,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: MEMBER_BOOK_COLORS.line,
+    borderRadius: theme.radius[12],
+    paddingHorizontal: theme.space[12],
+    backgroundColor: MEMBER_BOOK_COLORS.paper,
+    color: MEMBER_BOOK_COLORS.ink,
+    fontSize: 15,
+  },
+  chipRow: { gap: theme.space[8], paddingVertical: theme.space[4] },
+  chip: {
+    borderRadius: theme.radius[12],
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: MEMBER_BOOK_COLORS.line,
+    backgroundColor: MEMBER_BOOK_COLORS.paper,
+    paddingHorizontal: theme.space[12],
+    paddingVertical: theme.space[8],
+  },
+  chipOn: { borderColor: MEMBER_BOOK_COLORS.navy, backgroundColor: MEMBER_BOOK_COLORS.light },
+  chipLabel: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 13 },
+  chipLabelOn: { color: MEMBER_BOOK_COLORS.navy, fontWeight: '700' },
+  classChips: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[8] },
+  classChip: {
+    flexGrow: 1,
+    minWidth: 100,
+    borderRadius: theme.radius[12],
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: MEMBER_BOOK_COLORS.line,
+    backgroundColor: MEMBER_BOOK_COLORS.paper,
+    paddingVertical: theme.space[12],
+    alignItems: 'center',
+  },
+  classChipOn: { borderColor: MEMBER_BOOK_COLORS.gold, backgroundColor: MEMBER_BOOK_COLORS.light },
+  classChipLabel: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 14 },
+  classChipLabelOn: { color: MEMBER_BOOK_COLORS.ink, fontWeight: '700' },
+  row: {
+    flexDirection: 'row',
+    gap: theme.space[12],
+    paddingHorizontal: theme.layout.horizontalGutter,
+    paddingVertical: theme.space[12],
+    backgroundColor: MEMBER_BOOK_COLORS.paper,
+  },
+  rowPhoto: { borderRadius: 4 },
+  rowBody: { flex: 1, minWidth: 0, gap: theme.space[4], justifyContent: 'center' },
+  rowName: { color: MEMBER_BOOK_COLORS.ink, fontSize: 16, fontWeight: '700' },
+  rowMeta: { color: MEMBER_BOOK_COLORS.ink, fontSize: 13 },
+  rowSubtle: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 12 },
+  separator: { height: StyleSheet.hairlineWidth, backgroundColor: MEMBER_BOOK_COLORS.line, marginLeft: theme.layout.horizontalGutter + MEMBER_BOOK_LIST_PHOTO.width + theme.space[12] },
+  footer: { paddingVertical: theme.space[16] },
+});

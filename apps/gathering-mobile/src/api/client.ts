@@ -116,6 +116,69 @@ export type LocalMemberSearchField =
 
 export type LocalMemberSearchClass = 'YB' | 'OB' | 'all';
 
+export type LocalMemberAddress = {
+  kind: string;
+  postalCode: string | null;
+  roadAddress: string | null;
+  jibunAddress: string | null;
+  detailAddress: string | null;
+  sameAsKind: string | null;
+  legacyText: string | null;
+};
+
+export type LocalMemberCompany = {
+  id: string;
+  companyName: string | null;
+  position: string | null;
+  industry: string | null;
+  businessField: string | null;
+  description: string | null;
+  services: string | null;
+  address: string | null;
+  phone: string | null;
+  fax: string | null;
+  email: string | null;
+  website: string | null;
+  isPrimary: boolean;
+  sortOrder: number;
+};
+
+export type LocalMemberFamily = {
+  id: string;
+  relationship: string;
+  name: string;
+  birthDate: string | null;
+  phone: string | null;
+  sortOrder: number;
+};
+
+export type LocalMemberProfileDetail = {
+  id: string;
+  localId: string;
+  memberNumber: string | null;
+  name: string;
+  hanjaName: string | null;
+  englishName: string | null;
+  phone: string | null;
+  email: string | null;
+  birthDate: string | null;
+  birthCalendarType: string;
+  currentPositionText: string | null;
+  spouseName: string | null;
+  homePhone: string | null;
+  homeFax: string | null;
+  hobby: string | null;
+  specialty: string | null;
+  introduction: string | null;
+  helpOffer: string | null;
+  helpWanted: string | null;
+  memberClass: string | null;
+  hasPhoto: boolean;
+  addresses: LocalMemberAddress[];
+  companies: LocalMemberCompany[];
+  families: LocalMemberFamily[];
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -1020,5 +1083,8 @@ export const api = {
     if (options.cursor) params.set('cursor', options.cursor);
     if (options.limit != null) params.set('limit', String(options.limit));
     return request<LocalMemberSearchResponse>(`/api/local/${localId}/members?${params.toString()}`);
+  },
+  getLocalMemberProfile(localId: string, memberProfileId: string) {
+    return request<LocalMemberProfileDetail>(`/api/local/${localId}/members/${memberProfileId}`);
   },
 };

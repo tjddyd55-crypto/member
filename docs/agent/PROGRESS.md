@@ -88,3 +88,10 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 날짜(KST) | 항목 | 증빙 |
 |---|---|---|
 | 2026-12-02 13:55 | STEP01 인수: develop `7ebcb91`(cursor-gate #110/#111 포함), main `cfa6815`. 열린 PR #104·#108·#114(Draft), #109, #11/#22/#23(옛 기반 브랜치). 열린 Issue #102·#103·#106·#107·#112·#113·#115. 실행 중 Actions 없음, `cursor-in-progress`/`cursor-ready` 라벨 Issue 없음 → 진행 중 외부 에이전트 없음(중복 없음). P1-05/P1-06은 PR #66(`60a497b`) 병합·CI PASS로 DONE 정정. D-22~D-24·D-OPEN-8 추가 | `gh pr/issue/run list`, 이 문서 PR |
+| 2026-12-02 14:04 | STEP04 PR #114 병합 `9de47bb`(429 테스트 `4834ebf`, CI 46813848351) | PR #114 |
+| 2026-12-02 14:08 | STEP05 PR #117 병합 `02b7e28`(관리자 웹 '협의회장' 표기, 로컬 표시명 상수, 테스트 4, CI 46814236657) | PR #117 |
+| 2026-12-02 14:10 | STEP02 PR #104 병합 `37d9b31`(탭별 뒤로가기 `groupTabBackView`/`groupHomeHref`, CI 46814643724). Android·iOS 실기기 NOT_RUN(dev build 없음, EAS·OTA 금지) | PR #104 |
+| 2026-12-02 14:20 | STEP06 PR #118 병합 `e30a8dd`(안정 초대 링크 HMAC·사진 폴더 원터치 복사·토스트. 리뷰 보강 `ac58263`: 안정 링크는 모임 현재 승인 설정 추종. 로컬 api 607, CI 46815589186). 실기기 NOT_RUN | PR #118 |
+| 2026-12-02 14:45 | STEP03 PR #108 병합 `676e477`(epoch 가드·로컬 우선 로그아웃. Bugbot 1회 Medium 1건 → `6cca547` 수정. 로컬 api 637, CI 46817245574). 실기기 NOT_RUN | PR #108 |
+| 2026-12-02 15:30 | STEP07 PR #119 병합 `1205b8f`(공통 입력 폼·entry-events API. Bugbot 1회 High 1·Medium 1 → `4740845` 수정. 로컬 api 648, CI 46823878691). 실기기 NOT_RUN | PR #119 |
+| 2026-12-02 15:45 | STEP07b PR #120 생성(회비 단순화, 추가형 마이그레이션, 리뷰 보강 `7b408d5`·`594ad53`, 로컬 api 667) — CI·Bugbot 대기 | PR #120 |

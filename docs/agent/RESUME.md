@@ -1,7 +1,7 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
-## P1-09 완료 후 다음 (2026-12-02 STEP08)
-- 브랜치 `feat/local-p1-09` 로컬 커밋 완료. **다음 작업: P1-10** (PHASE 1 권한 통합 테스트 묶음 + 모임 회귀).
+## STEP08 완료 후 다음 (2026-12-02)
+- P1-09 PR #122 병합(`777ca22`), P1-10 PR #123. **다음 작업: STEP09 PHASE 2(P2-01~P2-11, 회원수첩·내 정보, Figma SSdT1N1zyaaOjFBteoksYo)**. 새 worktree는 `/workspace/jci-codex/mkwt-full.sh <이름> <브랜치>`(전용 prisma client·패키지 dist·시드된 DB). 공유 dist 심볼릭에 `npm run build` 하지 말 것.
 - worktree DB `member_wtp109` foundation 시드 없으면 `npm test` 12건 회원수첩 회귀 실패 — CI(깨끗한 DB) 기준 재확인 필요.
 
 ## 재개 지시문 (매 실행 시작 시 그대로 수행)

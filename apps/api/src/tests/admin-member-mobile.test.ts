@@ -44,7 +44,6 @@ const profile = {
   helpOffer: null,
   helpWanted: null,
   memberClass: 'YB',
-  joinedAt: '2020-01-01',
   hasPhoto: false,
   addresses: [
     {
@@ -88,6 +87,7 @@ describe('admin-member-form helpers', () => {
 
   it('생성 본문과 PATCH는 변경 필드만', () => {
     const form = adminMemberFormFromProfile(profile);
+    expect(form.joinedAt).toBe('');
     const create = buildAdminMemberCreateBody(form);
     expect(create.name).toBe('오로라');
     expect(create.memberClass).toBe('YB');
@@ -97,6 +97,38 @@ describe('admin-member-form helpers', () => {
     expect(isAdminMemberFormDirty(baseline, next)).toBe(true);
     const patch = buildAdminMemberPatchBody(baseline, next);
     expect(patch).toMatchObject({ name: '세레나', memberNumber: null });
+  });
+
+  it('PATCH 본문에 입회일·회사·구분 null/빈값 금지', () => {
+    const baseline = adminMemberFormFromProfile(profile);
+    expect(baseline.joinedAt).toBe('');
+
+    const joinedBlank = buildAdminMemberPatchBody(baseline, { ...baseline, name: '변경' });
+    expect(joinedBlank).toMatchObject({ name: '변경' });
+    expect(joinedBlank).not.toHaveProperty('joinedAt');
+
+    const joinedTyped = buildAdminMemberPatchBody(baseline, {
+      ...baseline,
+      joinedAt: '2024-06-01',
+    });
+    expect(joinedTyped).toMatchObject({ joinedAt: '2024-06-01' });
+
+    const companyCleared = buildAdminMemberPatchBody(baseline, {
+      ...baseline,
+      company: { companyName: '', position: '대표', industry: 'IT' },
+    });
+    expect(companyCleared).toBeNull();
+    expect(isAdminMemberFormDirty(baseline, {
+      ...baseline,
+      company: { companyName: '', position: '대표', industry: 'IT' },
+    })).toBe(false);
+
+    const classDeselect = buildAdminMemberPatchBody(baseline, {
+      ...baseline,
+      memberClass: null,
+    });
+    expect(classDeselect).toBeNull();
+    expect(isAdminMemberFormDirty(baseline, { ...baseline, memberClass: null })).toBe(false);
   });
 
   it('이름·우편번호 검증', () => {

@@ -229,6 +229,11 @@ export function AdminMemberFormPane({ localId, mode, memberProfileId, onDirtyCha
             error={fieldErrors.joinedAt}
             keyboardType="numbers-and-punctuation"
           />
+          {mode === 'edit' ? (
+            <Text style={styles.helperText}>
+              입회일은 변경할 때만 입력하세요(비워 두면 기존 값 유지, 삭제는 지원하지 않음)
+            </Text>
+          ) : null}
           <Text style={styles.subLabel}>구분</Text>
           <View style={styles.chipRow}>
             {(['YB', 'OB'] as const).map((id) => (
@@ -236,7 +241,11 @@ export function AdminMemberFormPane({ localId, mode, memberProfileId, onDirtyCha
                 key={id}
                 label={memberClassLabel(id) ?? id}
                 selected={form.memberClass === id}
-                onPress={() => patchForm({ memberClass: form.memberClass === id ? null : id })}
+                onPress={() => {
+                  const isSelected = form.memberClass === id;
+                  if (mode === 'edit' && isSelected && baseline?.memberClass === id) return;
+                  patchForm({ memberClass: isSelected ? null : id });
+                }}
               />
             ))}
           </View>
@@ -260,6 +269,13 @@ export function AdminMemberFormPane({ localId, mode, memberProfileId, onDirtyCha
             error={fieldErrors.company}
             maxLength={200}
           />
+          {mode === 'edit' &&
+          baseline?.company.companyName.trim() &&
+          !form.company.companyName.trim() ? (
+            <Text style={styles.helperText}>
+              회사 삭제는 지원하지 않습니다. 이름을 비우면 변경되지 않습니다.
+            </Text>
+          ) : null}
           <TextField
             label="직위"
             value={form.company.position}
@@ -344,4 +360,5 @@ const styles = StyleSheet.create({
   chipLabelSelected: { color: MEMBER_BOOK_COLORS.navy, fontWeight: '700' },
   success: { color: theme.colors.status.success, fontSize: 14 },
   fieldError: { color: theme.colors.status.error, fontSize: 13 },
+  helperText: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 12, lineHeight: 18 },
 });

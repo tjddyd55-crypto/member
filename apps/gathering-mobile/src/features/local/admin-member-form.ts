@@ -97,7 +97,7 @@ export function adminMemberFormFromProfile(profile: LocalMemberProfileDetail): A
     memberNumber: profile.memberNumber ?? '',
     phone: profile.phone ?? '',
     birthDate: profile.birthDate ?? '',
-    joinedAt: profile.joinedAt ?? '',
+    joinedAt: '',
     memberClass,
     position: profile.currentPositionText ?? '',
     company: {
@@ -224,16 +224,33 @@ function companyDirty(a: AdminMemberCompanyForm, b: AdminMemberCompanyForm): boo
   );
 }
 
+/** 수정 모드: 기존 회사명을 비우는 것은 변경으로 보지 않음 */
+function companyDirtyForPatch(a: AdminMemberCompanyForm, b: AdminMemberCompanyForm): boolean {
+  const baselineName = a.companyName.trim();
+  const currentName = b.companyName.trim();
+  if (baselineName && !currentName) return false;
+  return companyDirty(a, b);
+}
+
+function memberClassDirty(a: AdminMemberClass | null, b: AdminMemberClass | null): boolean {
+  if (a !== null && b === null) return false;
+  return a !== b;
+}
+
+function joinedAtDirty(a: string, b: string): boolean {
+  return a.trim() !== b.trim();
+}
+
 export function isAdminMemberFormDirty(a: AdminMemberForm, b: AdminMemberForm): boolean {
   return (
     a.name.trim() !== b.name.trim() ||
     a.memberNumber.trim() !== b.memberNumber.trim() ||
     a.phone.trim() !== b.phone.trim() ||
     a.birthDate.trim() !== b.birthDate.trim() ||
-    a.joinedAt.trim() !== b.joinedAt.trim() ||
-    a.memberClass !== b.memberClass ||
+    joinedAtDirty(a.joinedAt, b.joinedAt) ||
+    memberClassDirty(a.memberClass, b.memberClass) ||
     a.position.trim() !== b.position.trim() ||
-    companyDirty(a.company, b.company) ||
+    companyDirtyForPatch(a.company, b.company) ||
     addressDirty(a.homeAddress, b.homeAddress) ||
     addressDirty(a.workAddress, b.workAddress)
   );
@@ -254,19 +271,19 @@ export function buildAdminMemberPatchBody(
   if (baseline.birthDate.trim() !== current.birthDate.trim()) {
     patch.birthDate = normalizeOptionalText(current.birthDate);
   }
-  if (baseline.joinedAt.trim() !== current.joinedAt.trim()) {
-    patch.joinedAt = normalizeOptionalText(current.joinedAt);
+  if (joinedAtDirty(baseline.joinedAt, current.joinedAt)) {
+    const nextJoinedAt = current.joinedAt.trim();
+    if (nextJoinedAt) patch.joinedAt = nextJoinedAt;
   }
-  if (baseline.memberClass !== current.memberClass) {
+  if (memberClassDirty(baseline.memberClass, current.memberClass) && current.memberClass !== null) {
     patch.memberClass = current.memberClass;
   }
   if (baseline.position.trim() !== current.position.trim()) {
     patch.position = normalizeOptionalText(current.position);
   }
-  if (companyDirty(baseline.company, current.company)) {
+  if (companyDirtyForPatch(baseline.company, current.company)) {
     const company = companyBody(current.company);
     if (company) patch.company = company;
-    else if (baseline.company.companyName.trim()) patch.company = { companyName: '' };
   }
   if (addressDirty(baseline.homeAddress, current.homeAddress)) {
     const home = structuredAddressBody(current.homeAddress);

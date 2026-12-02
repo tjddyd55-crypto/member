@@ -198,7 +198,6 @@ export type LocalMemberProfileDetail = {
   helpOffer: string | null;
   helpWanted: string | null;
   memberClass: string | null;
-  joinedAt: string | null;
   hasPhoto: boolean;
   addresses: LocalMemberAddress[];
   companies: LocalMemberCompany[];

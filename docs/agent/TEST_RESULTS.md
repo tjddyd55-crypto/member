@@ -784,3 +784,9 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 ### STEP10 P3-01 로컬 디자인 토큰·IdPhoto3x4 (2026-12-02 KST, Composer, worktree `jci-wt-p301`)
 - lint·typecheck PASS, domain 281 + api 94 files / 788 tests PASS(신규 `local-tokens-mobile.test.ts` 5건: Figma hex 일치, 목록·상세 사진 크기 유지, 3:4 헬퍼, MemberPhoto→IdPhoto3x4 위임, navy hex 단일 정의). CI verify PASS(run 46874426820, 코드 커밋 256dd77).
 - NOT_RUN: 360/390/430 시각 비교(P3-06), 실기기. Bugbot SKIPPED(저위험 UI 리팩터).
+
+## STEP10 P3-02~P3-04 병합 확인 (2026-12-02 21:35 KST, Composer)
+- #141 P3-02 → develop `0886274`: lint·typecheck PASS, domain 281 + api 793(신규 5), CI verify PASS(run 46877198323), Codex 지적 0건.
+- #142 P3-03 → develop `a614b55`: api 791→792(신규 pure fn·a11y·fullText), CI verify PASS(run 46878203543). Codex P2 1건(LabelRow 4줄 말줄임으로 도움 제공/요청 잘림) → `fullText` 속성으로 수정+소스 테스트. 가입일 '가입 ' 접두어 유지(날짜 모호성 방지).
+- #143 P3-04 → develop `373683d`: api 805(신규 12), CI verify PASS(run 46879651224), Codex 지적 0건. 헤더 제목·하드웨어 뒤로가기 추가.
+- Bugbot: 세 PR 모두 SKIPPED(저위험 UI). NOT_RUN: 360/390/430 시각 비교(P3-06), 실기기, 역대회장 실데이터(P4-05).

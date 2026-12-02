@@ -100,7 +100,7 @@ export function GroupsPage() {
       </div>
       <ErrorText error={error} />
       <table>
-        <thead><tr><th>모임</th><th>생성자</th><th>현재 회장</th><th>이용</th><th>용량</th></tr></thead>
+        <thead><tr><th>모임</th><th>생성자</th><th>현재 협의회장</th><th>이용</th><th>용량</th></tr></thead>
         <tbody>
           {items.map((item) => (
             <tr key={item.id}>
@@ -145,7 +145,7 @@ export function GroupPage({ role }: { role: 'SUPER_ADMIN' | 'ADMIN' }) {
     }
   }
   if (!group) return <ErrorText error={error || '불러오는 중'} />;
-  const tabs = ['기본', '생성자/회장', '이용권', '입금', '용량', '회원', '감사'];
+  const tabs = ['기본', '생성자/협의회장', '이용권', '입금', '용량', '회원', '감사'];
   return (
     <section>
       <h1>{group.name}</h1>
@@ -156,10 +156,10 @@ export function GroupPage({ role }: { role: 'SUPER_ADMIN' | 'ADMIN' }) {
         {tabs.map((name) => <button key={name} className={tab === name ? 'on' : ''} onClick={() => setTab(name)}>{name}</button>)}
       </div>
       {tab === '기본' ? <p>만든 날 {when(group.createdAt)} · 회원 {group.memberCount} · 마지막 활동 {when(group.lastActivityAt)}</p> : null}
-      {tab === '생성자/회장' ? (
+      {tab === '생성자/협의회장' ? (
         <div className="row">
           <article className="panel"><h2>최초 생성자</h2><p>{group.creator.name}</p><p>{group.creator.id}</p>{phoneLinks(group.creator.phone)}<p>{group.creator.localJcName} · {when(group.creator.since)}</p></article>
-          <article className="panel"><h2>현재 회장</h2><p>{group.president?.name ?? '없음'}</p><p>{group.president?.id}</p>{phoneLinks(group.president?.phone ?? null)}<p>{group.president?.localJcName} · {when(group.president?.since ?? null)}</p></article>
+          <article className="panel"><h2>현재 협의회장</h2><p>{group.president?.name ?? '없음'}</p><p>{group.president?.id}</p>{phoneLinks(group.president?.phone ?? null)}<p>{group.president?.localJcName} · {when(group.president?.since ?? null)}</p></article>
         </div>
       ) : null}
       {tab === '이용권' ? <SubscriptionForm groupId={groupId} subscriptionId={group.subscription.id} onSubmit={run} /> : null}

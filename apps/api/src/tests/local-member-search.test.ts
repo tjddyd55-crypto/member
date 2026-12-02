@@ -634,6 +634,8 @@ describe('로컬 회원 검색 API', () => {
     expect(selfItem.id).toBe(subject.profile.id);
     expect(selfItem.phone).toBe(targetPhone);
     expect(selfItem.birthDate).toBe('1990-03-15');
+  });
+
   it('명부만 등록된 회원은 프로필 memberClass로 분류·필터된다', async () => {
     const tag = randomUUID().slice(0, 6);
     const name = `명부특우-${tag}`;

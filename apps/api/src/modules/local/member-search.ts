@@ -16,7 +16,7 @@ const SEARCH_FIELDS = ['all', 'name', 'company', 'industry', 'service', 'area', 
 type SearchField = (typeof SEARCH_FIELDS)[number];
 
 const querySchema = z.object({
-  q: z.string(),
+  q: z.string().optional().default(''),
   field: z.enum(SEARCH_FIELDS).default('all'),
   class: z.enum(['YB', 'OB', 'all']).default('all'),
   cursor: z.string().min(1).max(512).optional(),
@@ -30,6 +30,11 @@ export type LocalMemberSearchItem = {
   memberClass: LocalMemberClass | null;
   primaryCompany: { name: string | null; industry: string | null } | null;
   hasCroppedPhoto: boolean;
+  phone: string | null;
+  birthDate: string | null;
+  birthCalendarType: 'SOLAR' | 'LUNAR' | null;
+  memberNumber: string | null;
+  joinedAt: string | null;
 };
 
 type SearchRow = {
@@ -37,6 +42,11 @@ type SearchRow = {
   name: string;
   hanjaName: string | null;
   englishName: string | null;
+  phone: string | null;
+  birthDate: Date | null;
+  birthCalendarType: 'SOLAR' | 'LUNAR';
+  memberNumber: string | null;
+  joinedAt: Date | null;
   currentPositionText: string | null;
   helpOffer: string | null;
   helpWanted: string | null;
@@ -71,10 +81,15 @@ export function parseMemberSearchQuery(input: Record<string, unknown>) {
     throw invalidQuery('회원 검색 조건이 올바르지 않습니다.');
   }
   const q = parsed.data.q.trim();
-  if (q.length < 1 || q.length > 50) {
-    throw invalidQuery('검색어는 1자 이상 50자 이하로 입력하세요.');
+  if (q.length > 50) {
+    throw invalidQuery('검색어는 50자 이하로 입력하세요.');
   }
   return { ...parsed.data, q };
+}
+
+function formatSearchDate(value: Date | null | undefined): string | null {
+  if (!value) return null;
+  return value.toISOString().slice(0, 10);
 }
 
 type MemberSearchCursor = { name: string; id: string };
@@ -197,6 +212,9 @@ function toSearchItem(
     };
   }
 
+  const canPhone = canViewPrivacyKey('phone', privacyMap, viewerRole, isSelf);
+  const canBirth = canViewPrivacyKey('birthDate', privacyMap, viewerRole, isSelf);
+
   return {
     id: row.id,
     name: row.name,
@@ -204,6 +222,11 @@ function toSearchItem(
     memberClass: row.membership?.memberClass ?? null,
     primaryCompany: primaryCompanyView,
     hasCroppedPhoto: canPhoto && !!row.profileImageFileId,
+    phone: canPhone ? row.phone : null,
+    birthDate: canBirth ? formatSearchDate(row.birthDate) : null,
+    birthCalendarType: canBirth ? row.birthCalendarType : null,
+    memberNumber: row.memberNumber,
+    joinedAt: formatSearchDate(row.joinedAt),
   };
 }
 
@@ -219,6 +242,7 @@ export async function searchLocalMembers(
     throw invalidQuery('페이지 커서가 올바르지 않습니다.');
   }
 
+  const listAll = query.q.length === 0;
   const qLower = query.q.toLowerCase();
   const classFilter = query.class === 'all' ? undefined : query.class;
 
@@ -236,6 +260,11 @@ export async function searchLocalMembers(
       name: true,
       hanjaName: true,
       englishName: true,
+      phone: true,
+      birthDate: true,
+      birthCalendarType: true,
+      memberNumber: true,
+      joinedAt: true,
       currentPositionText: true,
       helpOffer: true,
       helpWanted: true,
@@ -260,6 +289,7 @@ export async function searchLocalMembers(
 
   const matched = rows
     .filter((row) => {
+      if (listAll) return true;
       const isSelf = row.membership?.userId === viewerUserId || viewerProfileId === row.id;
       return profileMatchesField(row, query.field, qLower, viewerRole, isSelf);
     })

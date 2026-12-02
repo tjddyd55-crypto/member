@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  MEMBER_BOOK_DEFAULT_QUERY,
   buildMemberSearchParams,
   formatMemberBookClassPosition,
   formatMemberBookCompanyLine,
+  formatMemberBookListContactLine,
   formatStructuredAddress,
   memberBookTelHref,
   resolveMemberBookSearchQuery,
@@ -13,8 +13,8 @@ import {
 import { hardwareBackDestination, routeHeaderTitle } from '../../../gathering-mobile/src/features/group/app-menu';
 
 describe('member-book helpers', () => {
-  it('빈 검색어는 API 필수 q 대체값을 쓴다', () => {
-    expect(resolveMemberBookSearchQuery('')).toBe(MEMBER_BOOK_DEFAULT_QUERY);
+  it('검색어는 trim·50자 제한이며 빈 값은 q를 생략한다', () => {
+    expect(resolveMemberBookSearchQuery('')).toBe('');
     expect(resolveMemberBookSearchQuery('  가상  ')).toBe('가상');
     expect(resolveMemberBookSearchQuery('a'.repeat(60)).length).toBe(50);
   });
@@ -23,12 +23,32 @@ describe('member-book helpers', () => {
     expect(
       buildMemberSearchParams({ q: '', field: 'company', memberClass: 'YB', cursor: 'c1', limit: 10 }),
     ).toEqual({
-      q: MEMBER_BOOK_DEFAULT_QUERY,
       field: 'company',
       class: 'YB',
       cursor: 'c1',
       limit: 10,
     });
+  });
+
+  it('목록 연락처 한 줄 문구를 조합한다', () => {
+    expect(
+      formatMemberBookListContactLine({
+        phone: '01012345678',
+        birthDate: '1990-01-02',
+        birthCalendarType: 'SOLAR',
+        joinedAt: '2015-06-01',
+        memberNumber: 'JCI-1',
+      }),
+    ).toContain('010-1234-5678');
+    expect(
+      formatMemberBookListContactLine({
+        phone: null,
+        birthDate: null,
+        birthCalendarType: null,
+        joinedAt: '2015-06-01',
+        memberNumber: 'JCI-1',
+      }),
+    ).toBe('가입 2015-06-01 · JCI-1');
   });
 
   it('목록 부가 문구를 서버 필드만 사용한다', () => {
@@ -83,6 +103,7 @@ describe('회원수첩 모바일 화면 소스', () => {
     expect(listPane).toContain('accessibilityLabel="새로 고침"');
     expect(listPane).toContain('DEBOUNCE_MS = 300');
     expect(listPane).toContain('MEMBER_BOOK_LIST_PHOTO');
+    expect(listPane).toContain('formatMemberBookListContactLine');
     expect(listPane).toContain('onEndReached');
     const route = readFileSync(new URL('app/(app)/local/members/index.tsx', mobile), 'utf8');
     expect(route).toContain('MemberBookListPane');

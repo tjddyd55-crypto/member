@@ -21,9 +21,6 @@ export const MEMBER_BOOK_COLORS = {
 export const MEMBER_BOOK_LIST_PHOTO = { width: 68, height: 91 } as const;
 export const MEMBER_BOOK_DETAIL_PHOTO = { width: 120, height: 160 } as const;
 
-/** 서버 검색 API는 q 1~50자 필수(P2-08). 빈 입력 시 넓은 기본 조회용 음절. */
-export const MEMBER_BOOK_DEFAULT_QUERY = '이';
-
 export const MEMBER_BOOK_SEARCH_FIELDS: ReadonlyArray<{
   id: LocalMemberSearchField;
   label: string;
@@ -61,9 +58,7 @@ const FAMILY_RELATIONSHIP_LABEL: Record<string, string> = {
 };
 
 export function resolveMemberBookSearchQuery(input: string): string {
-  const trimmed = input.trim();
-  if (trimmed.length >= 1) return trimmed.slice(0, 50);
-  return MEMBER_BOOK_DEFAULT_QUERY;
+  return input.trim().slice(0, 50);
 }
 
 export function buildMemberSearchParams(input: {
@@ -73,14 +68,15 @@ export function buildMemberSearchParams(input: {
   cursor?: string;
   limit?: number;
 }): {
-  q: string;
+  q?: string;
   field: LocalMemberSearchField;
   class: LocalMemberSearchClass;
   cursor?: string;
   limit?: number;
 } {
+  const q = resolveMemberBookSearchQuery(input.q);
   return {
-    q: resolveMemberBookSearchQuery(input.q),
+    ...(q ? { q } : {}),
     field: input.field,
     class: input.memberClass,
     ...(input.cursor ? { cursor: input.cursor } : {}),
@@ -114,6 +110,26 @@ export function formatMemberBookCompanyLine(
 export function formatMemberBookListSecondary(item: LocalMemberSearchItem): string | null {
   const industry = item.primaryCompany?.industry?.trim();
   return industry || null;
+}
+
+export function formatMemberBookListContactLine(
+  item: Pick<LocalMemberSearchItem, 'phone' | 'birthDate' | 'birthCalendarType' | 'joinedAt' | 'memberNumber'>,
+): string | null {
+  const parts: string[] = [];
+  const phone = formatMemberBookPhoneDisplay(item.phone);
+  if (phone) parts.push(phone);
+  const birth = item.birthDate
+    ? formatBirthLine({
+        birthDate: item.birthDate,
+        birthCalendarType: item.birthCalendarType ?? 'SOLAR',
+      })
+    : null;
+  if (birth) parts.push(birth);
+  const joined = item.joinedAt?.trim();
+  if (joined) parts.push(`가입 ${joined}`);
+  const number = item.memberNumber?.trim();
+  if (number) parts.push(number);
+  return parts.length ? parts.join(' · ') : null;
 }
 
 export function formatDisplayName(profile: Pick<LocalMemberProfileDetail, 'name' | 'hanjaName' | 'englishName'>) {

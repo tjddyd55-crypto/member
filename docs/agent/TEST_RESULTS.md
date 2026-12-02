@@ -684,10 +684,11 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 |---|---|---|---|
 | lint | `source /workspace/jci-codex/env.sh && npm run lint` | PASS | api·gathering-mobile 포함 |
 | typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
-| test | `npm test` | PASS | domain **281** + api **86 files / 725 tests** (신규 `member-book-mobile.test.ts` 7건, `gathering-local-ui.test.ts` +1) |
-| migrate | — | 없음 | 스키마·API 변경 없음(기존 P2-08 검색·프로필 조회만 사용) |
+| test | `npm test` | PASS | domain **281** + api **86 files / 727 tests** (`local-member-search.test.ts` +1, `member-book-mobile.test.ts` +1) |
+| migrate | — | 없음 | 스키마 변경 없음 |
 
-- 모바일: `/(app)/local/members` 목록(검색 300ms·필드·YB/OB 칩·68×91 사진·커서 페이지·당겨서 새로고침), `/(app)/local/members/[memberProfileId]` 상세(3:4 사진·공개 필드만·`tel:`).
+- 모바일: `/(app)/local/members` 목록(검색 300ms·필드·YB/OB 칩·68×91 사진·커서 페이지·당겨서 새로고침·목록 행 연락처 한 줄), `/(app)/local/members/[memberProfileId]` 상세(3:4 사진·공개 필드만·`tel:`).
+- API: `GET /api/local/:localId/members` — `q` 생략·빈 값(0~50자) 시 동일 로컬 ACTIVE 전원 목록(분류·공개범위·이름 정렬·커서 페이지). 응답 항목에 `phone`·`birthDate`·`joinedAt`·`memberNumber` 추가(연락처·생년월일은 `canViewPrivacyKey`와 상세 API 동일 규칙).
 - 로컬 홈 승인(D) 회원수첩 타일·배너 → 목록. `app-menu` 하드웨어 뒤로: 목록→로컬 홈, 상세→목록.
-- 헬퍼: `apps/gathering-mobile/src/features/local/member-book.ts` (빈 검색 시 API 필수 `q` 대체값 `이`).
+- 빈 검색: 클라이언트 `q` 생략 → 서버 전체 명단. (제거: 기본 검색어 `이` hack).
 - 실기기·Figma 360/390/430px 스크린샷 대조: NOT_RUN. Bugbot: NOT_RUN (push/PR 없음).

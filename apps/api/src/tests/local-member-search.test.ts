@@ -60,7 +60,13 @@ async function createSearchProfile(input: {
   helpWanted?: string;
   profileImageFileId?: string;
   localTarget?: string;
+  phone?: string;
+  birthDate?: Date;
+  joinedAt?: Date;
+  memberNumber?: string;
   privacyCompanyPrivate?: boolean;
+  privacyPhoneAdminsOnly?: boolean;
+  privacyBirthAdminsOnly?: boolean;
   secondaryCompany?: {
     companyName: string;
     industry?: string;
@@ -74,11 +80,14 @@ async function createSearchProfile(input: {
     data: {
       localId: targetLocal,
       name: input.name,
-      memberNumber: `S-${randomUUID().slice(0, 8)}`,
+      memberNumber: input.memberNumber ?? `S-${randomUUID().slice(0, 8)}`,
       currentPositionText: input.position ?? null,
       helpOffer: input.helpOffer ?? null,
       helpWanted: input.helpWanted ?? null,
       profileImageFileId: input.profileImageFileId ?? null,
+      phone: input.phone ?? null,
+      birthDate: input.birthDate ?? null,
+      joinedAt: input.joinedAt ?? null,
     },
   });
   profileIds.push(profile.id);
@@ -142,12 +151,29 @@ async function createSearchProfile(input: {
     });
   }
 
+  const privacyRows: Array<{ fieldKey: string; visibility: 'ADMINS' }> = [];
+  if (input.privacyPhoneAdminsOnly) privacyRows.push({ fieldKey: 'phone', visibility: 'ADMINS' });
+  if (input.privacyBirthAdminsOnly) privacyRows.push({ fieldKey: 'birthDate', visibility: 'ADMINS' });
+  if (privacyRows.length > 0) {
+    await prisma.privacySetting.createMany({
+      data: privacyRows.map((row) => ({
+        localId: targetLocal,
+        memberProfileId: profile.id,
+        fieldKey: row.fieldKey,
+        visibility: row.visibility,
+      })),
+    });
+  }
+
   return { profile, membershipId };
 }
 
-function searchUrl(params: Record<string, string>, targetLocal = localId) {
-  const qs = new URLSearchParams(params).toString();
-  return `/api/local/${targetLocal}/members?${qs}`;
+function searchUrl(params: Record<string, string | undefined>, targetLocal = localId) {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) qs.set(key, value);
+  }
+  return `/api/local/${targetLocal}/members?${qs.toString()}`;
 }
 
 beforeAll(async () => {
@@ -407,15 +433,28 @@ describe('로컬 회원 검색 API', () => {
     const ids = [...page1Body.items, ...page2Body.items].map((i: { id: string }) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
 
-    expectError(
-      await app.inject({
-        method: 'GET',
-        url: searchUrl({ q: '' }),
-        headers: viewer.headers,
-      }),
-      400,
-      'LOCAL_MEMBER_SEARCH_INVALID',
+    const allMembers = await app.inject({
+      method: 'GET',
+      url: searchUrl({}),
+      headers: viewer.headers,
+    });
+    expect(allMembers.statusCode).toBe(200);
+    const allBody = allMembers.json();
+    const allNames = (allBody.items as Array<{ name: string }>).map((i) => i.name);
+    expect(allNames).toEqual(
+      expect.arrayContaining(['테스트회원A', '테스트회원B', '테스트회원C']),
     );
+    expect(allNames.every((n) => n !== '테스트회원D')).toBe(true);
+
+    const allPaged = await app.inject({
+      method: 'GET',
+      url: searchUrl({ limit: '2' }),
+      headers: viewer.headers,
+    });
+    expect(allPaged.statusCode).toBe(200);
+    const allPagedBody = allPaged.json();
+    expect(allPagedBody.items).toHaveLength(2);
+    expect(allPagedBody.nextCursor).toBeTruthy();
 
     expectError(
       await app.inject({
@@ -539,6 +578,59 @@ describe('로컬 회원 검색 API', () => {
       headers: viewer.headers,
     });
     expect(bySecondaryArea.json().items).toHaveLength(1);
+  });
+
+  it('목록 연락처·생년월일은 공개 범위에 따르며 회원번호·가입일은 항상 노출한다', async () => {
+    const tag = randomUUID().slice(0, 8);
+    const targetPhone = '01090001234';
+    const adminAccount = await signup();
+    await prisma.localMembership.create({
+      data: { userId: adminAccount.id, localId, status: 'ACTIVE', role: 'LOCAL_ADMIN' },
+    });
+
+    const subjectUser = await signup();
+    const subject = await createSearchProfile({
+      name: `연락공개-${tag}`,
+      memberClass: 'YB',
+      linkUserId: subjectUser.id,
+      phone: targetPhone,
+      birthDate: new Date('1990-03-15'),
+      joinedAt: new Date('2018-07-01'),
+      memberNumber: `NB-${tag}`,
+      privacyPhoneAdminsOnly: true,
+      privacyBirthAdminsOnly: true,
+    });
+
+    const peer = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: tag, field: 'name' }),
+      headers: viewer.headers,
+    });
+    expect(peer.statusCode).toBe(200);
+    const peerItem = peer.json().items[0];
+    expect(peerItem.phone).toBeNull();
+    expect(peerItem.birthDate).toBeNull();
+    expect(peerItem.memberNumber).toBe(`NB-${tag}`);
+    expect(peerItem.joinedAt).toBe('2018-07-01');
+
+    const adminRes = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: tag, field: 'name' }),
+      headers: adminAccount.headers,
+    });
+    const adminItem = adminRes.json().items[0];
+    expect(adminItem.phone).toBe(targetPhone);
+    expect(adminItem.birthDate).toBe('1990-03-15');
+
+    const selfRes = await app.inject({
+      method: 'GET',
+      url: searchUrl({ q: tag, field: 'name' }),
+      headers: subjectUser.headers,
+    });
+    const selfItem = selfRes.json().items[0];
+    expect(selfItem.id).toBe(subject.profile.id);
+    expect(selfItem.phone).toBe(targetPhone);
+    expect(selfItem.birthDate).toBe('1990-03-15');
   });
 
   it('회사명 비공개 시 부회사 포함 회사 필드로는 매칭되지 않는다', async () => {

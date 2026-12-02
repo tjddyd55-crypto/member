@@ -23,6 +23,7 @@ import {
   buildMemberSearchParams,
   formatMemberBookClassPosition,
   formatMemberBookCompanyLine,
+  formatMemberBookListContactLine,
   formatMemberBookListSecondary,
 } from './member-book';
 import { resolveLocalScreenView } from './state';
@@ -50,6 +51,7 @@ function MemberRow({
   const classPosition = formatMemberBookClassPosition(item);
   const companyLine = formatMemberBookCompanyLine(item);
   const secondary = formatMemberBookListSecondary(item);
+  const contactLine = formatMemberBookListContactLine(item);
 
   return (
     <Pressable
@@ -82,6 +84,11 @@ function MemberRow({
         {secondary ? (
           <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowSubtle}>
             {secondary}
+          </Text>
+        ) : null}
+        {contactLine ? (
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.rowContact}>
+            {contactLine}
           </Text>
         ) : null}
       </View>
@@ -297,8 +304,8 @@ export function MemberBookListPane() {
       ListHeaderComponent={header}
       ListEmptyComponent={
         <EmptyState
-          title="검색 결과가 없습니다"
-          description="검색어나 필터를 바꿔 보세요."
+          title={debouncedQ.trim() ? '검색 결과가 없습니다' : '표시할 회원이 없습니다'}
+          description={debouncedQ.trim() ? '검색어나 필터를 바꿔 보세요.' : '필터 조건을 확인하세요.'}
         />
       }
       ListFooterComponent={
@@ -388,6 +395,7 @@ const styles = StyleSheet.create({
   rowName: { color: MEMBER_BOOK_COLORS.ink, fontSize: 16, fontWeight: '700' },
   rowMeta: { color: MEMBER_BOOK_COLORS.ink, fontSize: 13 },
   rowSubtle: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 12 },
+  rowContact: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 11 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: MEMBER_BOOK_COLORS.line, marginLeft: theme.layout.horizontalGutter + MEMBER_BOOK_LIST_PHOTO.width + theme.space[12] },
   footer: { paddingVertical: theme.space[16] },
 });

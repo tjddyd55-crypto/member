@@ -98,6 +98,11 @@ export type LocalMemberSearchItem = {
   memberClass: 'YB' | 'OB' | null;
   primaryCompany: { name: string | null; industry: string | null } | null;
   hasCroppedPhoto: boolean;
+  phone: string | null;
+  birthDate: string | null;
+  birthCalendarType: 'SOLAR' | 'LUNAR' | null;
+  memberNumber: string | null;
+  joinedAt: string | null;
 };
 
 export type LocalMemberSearchResponse = {
@@ -1070,14 +1075,15 @@ export const api = {
   searchLocalMembers(
     localId: string,
     options: {
-      q: string;
+      q?: string;
       field?: LocalMemberSearchField;
       class?: LocalMemberSearchClass;
       cursor?: string;
       limit?: number;
     },
   ) {
-    const params = new URLSearchParams({ q: options.q });
+    const params = new URLSearchParams();
+    if (options.q) params.set('q', options.q);
     if (options.field) params.set('field', options.field);
     if (options.class) params.set('class', options.class);
     if (options.cursor) params.set('cursor', options.cursor);

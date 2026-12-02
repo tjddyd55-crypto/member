@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useInvalidatedRefresh } from '../../../../src/state/useInvalidatedRefresh';
 import type { GatheringGroupDetail, GatheringMemberView } from '@member/contracts';
 import { api } from '../../../../src/api/client';
 import { GroupFinancePane } from '../../../../src/features/finance/FinancePanes';
@@ -79,6 +80,8 @@ export default function GroupDetailScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useInvalidatedRefresh(groupId, 'group', load);
 
   return (
     <Screen

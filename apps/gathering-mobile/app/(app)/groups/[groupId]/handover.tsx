@@ -50,7 +50,11 @@ export default function HandoverScreen() {
   return (
     <Screen>
       <Title>최종 인계</Title>
-      <Button label="집행부로" variant="text" onPress={() => router.replace(`/(app)/groups/${groupId}/officers`)} />
+      <Button
+        label="집행부로"
+        variant="text"
+        onPress={() => router.replace(`/(app)/groups/${groupId}/settings?section=officers`)}
+      />
       <Notice>최종 인계를 승인하면 이 회계연도의 장부와 영수증은 더 이상 고칠 수 없습니다. 정정은 다음 해 거래로 남깁니다.</Notice>
       {status === 'loading' ? <LoadingState /> : null}
       {status === 'error' ? <ErrorState message={message} onRetry={() => void load()} /> : null}

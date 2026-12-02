@@ -453,3 +453,24 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 22:15 | 전체 `npm test` | Postgres | NOT_RUN | 로컬 5432·55432 닫힘, Docker 없음. DB 통합 모임 회귀는 이 환경에서 실행하지 못함. 변경은 모임 앱 클라이언트 인증 경로뿐이며 API 테스트 소스는 세션 복구 테스트만 추가 |
 | 2026-12-01 22:15 | 실기기 부팅·비행기 모드·계정 전환 | — | NOT_RUN | 기기 없음 |
 | 2026-12-01 22:15 | Cursor Bugbot | 수동 1회 | NOT_RUN | D-21. 에이전트가 `bugbot run`을 달지 않음. Autofix 없음 |
+
+## STEP03 PR108 — 로그인 경합 안정화 (2026-12-02)
+
+| 항목 | 구현·테스트 이름 | 자동 검증 | 실기기 |
+|---|---|---|---|
+| (1) 늦은 401·epoch | `client.ts` `retryAfterRefresh` / `액세스 토큰 갱신 경로 > 늦은 401이 다른 계정 로그인 뒤 도착하면 갱신·재시도하지 않는다` | PASS | NOT_RUN |
+| (2) 로그아웃 상태 epoch | `AuthProvider.tsx` `shouldApplyLogoutState` / `명시 로그아웃 > 로컬 토큰을 먼저 지우고 epoch가 바뀌면 B 세션 상태를 건드리지 않는다` | PASS | NOT_RUN |
+| (3) 로그아웃 로컬 우선·timeout | `logout-session.ts` `revokeRefreshTokenOnServer` / `명시 로그아웃 > 서버 revoke는 제한 시간이 있고 늦은 응답이 새 토큰을 바꾸지 않는다` | PASS | NOT_RUN |
+| (4) 일시 오류 토큰 유지 | `refresh-session.ts`, `sessionBootDecision` / `부팅 복구 판단`·`리프레시 토큰 회전` 각 케이스 | PASS | NOT_RUN |
+| (5) 확정 인증 실패만 삭제 | `session-recovery.ts`, `client.ts` / `확정된 인증 실패는 로그인으로 보낸다`, `갱신 만료와 갱신 뒤 다시 401은 세션을 끝낸다` | PASS | NOT_RUN |
+| (6) 부팅 me() 일시 실패 유지 | `restore-session.ts` / `연결 오류 뒤 다시 조회하면 재로그인 없이 복구한다` 등 | PASS | NOT_RUN |
+| (7) 시나리오·딥링크 | `post-boot-navigation.ts`, 기존 refresh·부팅 테스트 / `딥링크·부팅 후 이동 > …`, `동시에 두 요청이 401이어도 갱신은 한 번이다` | PASS | NOT_RUN (재실행·딥링크 실기기 상위 에이전트 확인 예정) |
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-02 14:00 | STEP03 회귀 | `npm run test -w @member/api -- src/tests/gathering-session-recovery.test.ts` | PASS | 29 tests |
+| 2026-12-02 14:01 | 전체 테스트 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS | 70 files / 582 tests |
+| 2026-12-02 14:01 | 타입·린트 | `npm run typecheck`, `npm run lint` | PASS | 종료 코드 0 |
+| 2026-12-02 | 실기기 재실행·계정 전환·딥링크 | — | NOT_RUN | 상위 에이전트 확인 예정 |
+| 2026-12-02 | iOS | — | NOT_RUN | B-005 |
+| 2026-12-02 | Cursor Bugbot | — | NOT_RUN | STEP03 정책상 미실행 |

@@ -19,6 +19,9 @@ export const TRANSIENT_SESSION_MESSAGE =
 
 export const SESSION_INVALID_MESSAGE = '로그인이 만료되었습니다. 다시 로그인해 주세요.';
 
+export const SESSION_CHANGED_CODE = 'SESSION_CHANGED';
+export const SESSION_CHANGED_MESSAGE = '로그인 계정이 바뀌어 요청을 완료하지 못했습니다.';
+
 export type RefreshOutcome = 'refreshed' | 'invalid' | 'transient';
 
 export type SessionStatus = 'booting' | 'ready' | 'offline';
@@ -72,6 +75,10 @@ export function sessionGate(status: SessionStatus, hasUser: boolean): SessionGat
 }
 
 /** 부팅 중 사용자 조회 실패. login은 세션을 끝낸 뒤의 화면이고, retry는 토큰을 유지한다. */
+export function sessionEpochMatches(requestEpoch: number, readEpoch: () => number) {
+  return readEpoch() === requestEpoch;
+}
+
 export function sessionBootDecision(error: unknown): 'login' | 'retry' {
   if (isTransportFailure(error)) return 'retry';
   const code = readCode(error);

@@ -29,7 +29,7 @@
 
 | ID | 작업 | 상태 | 비고 |
 |---|---|---|---|
-| AUTH-106 | 부팅·refresh에서 일시적 오류와 세션 만료를 구분하고, 연결 실패 시 재시도 화면을 보인다 | REVIEW | 브랜치 `cursor/issue-106-session-recovery`. DONE 아님(사용자 확인·병합 전). 중복 완료 표시 없음 |
+| AUTH-106 | 부팅·refresh에서 일시적 오류와 세션 만료를 구분하고, 연결 실패 시 재시도 화면을 보인다 | REVIEW | 브랜치 `cursor/issue-106-session-recovery`, PR #108. STEP03/#106 경합 수정(2026-12-02): epoch·로그아웃·딥링크. DONE 아님 |
 
 ## PHASE 0 — 분석
 | ID | 작업 | 상태 | 비고 |

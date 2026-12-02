@@ -1,6 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { GatheringAuthProfile, GatheringAuthUser, GatheringProfileBody, GatheringRegisterBody } from '@member/contracts';
-import { api, onSessionCleared } from '../api/client';
+import { API_BASE, api, onSessionCleared } from '../api/client';
+import {
+  clearLocalSessionTokens,
+  revokeRefreshTokenOnServer,
+  shouldApplyLogoutState,
+} from './logout-session';
 import { syncPushRegistration } from '../push/sync';
 import { recoveryReveal } from '../session/recovery-reveal';
 import { tokenStorage } from '../storage/secure';
@@ -122,19 +127,19 @@ function useGatheringSession(): AuthState {
   const logout = useCallback(async () => {
     const epoch = bumpSessionEpoch();
     const refreshToken = await tokenStorage.getRefreshToken();
-    try {
-      await api.logout(refreshToken);
-    } catch {
-      // 네트워크가 끊겨도 이 기기의 토큰은 지운다.
-    }
-    await runSessionWrite(async () => {
-      if (readSessionEpoch() !== epoch) return;
-      await tokenStorage.clear();
+    const cleared = await clearLocalSessionTokens({
+      epoch,
+      readEpoch: readSessionEpoch,
+      clearTokens: () => tokenStorage.clear(),
     });
-    recoveryReveal.clear();
-    setUser(null);
-    setProfile(null);
-    setSessionStatus('ready');
+    if (!shouldApplyLogoutState(epoch, readSessionEpoch)) return;
+    if (cleared) {
+      recoveryReveal.clear();
+      setUser(null);
+      setProfile(null);
+      setSessionStatus('ready');
+    }
+    void revokeRefreshTokenOnServer({ apiBase: API_BASE, refreshToken });
   }, []);
 
   const retrySession = useCallback(async () => {

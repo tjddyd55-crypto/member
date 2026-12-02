@@ -7,10 +7,17 @@ import { refreshStoredSession } from '../../../gathering-mobile/src/api/refresh-
 import { bumpSessionEpoch, readSessionEpoch } from '../../../gathering-mobile/src/auth/session-epoch';
 import { restoreGatheringSession } from '../../../gathering-mobile/src/auth/restore-session';
 import {
+  SESSION_CHANGED_CODE,
   SESSION_INVALID_CODE,
   TRANSIENT_SESSION_CODE,
   sessionGate,
 } from '../../../gathering-mobile/src/auth/session-recovery';
+import { resolveSplashNavigation } from '../../../gathering-mobile/src/auth/post-boot-navigation';
+import {
+  clearLocalSessionTokens,
+  revokeRefreshTokenOnServer,
+  shouldApplyLogoutState,
+} from '../../../gathering-mobile/src/auth/logout-session';
 import * as sessionEpoch from '../../../gathering-mobile/src/auth/session-epoch';
 import * as sessionRecovery from '../../../gathering-mobile/src/auth/session-recovery';
 import * as invalidation from '../../../gathering-mobile/src/state/invalidation';
@@ -120,14 +127,18 @@ describe('세션 화면 게이트', () => {
     const recovery = source('src/auth/SessionRecoveryScreen.tsx');
     expect(layout.indexOf("gate === 'recovery'")).toBeLessThan(layout.indexOf('<AppChrome'));
     expect(layout).toContain("gate === 'login'");
-    expect(index.indexOf("gate === 'recovery'")).toBeLessThan(index.indexOf('/(app)/groups'));
+    expect(index).toContain('resolveSplashNavigation');
+    expect(index.indexOf("navigation.kind === 'recovery'")).toBeLessThan(
+      index.indexOf('<Redirect href={navigation.href}'),
+    );
     expect(recovery).toContain('다시 시도');
     expect(recovery).toContain('로그아웃');
     expect(recovery).not.toContain('setInterval');
     const provider = source('src/auth/AuthProvider.tsx');
     const logout = provider.slice(provider.indexOf('const logout'), provider.indexOf('const retrySession'));
-    expect(logout.indexOf('bumpSessionEpoch()')).toBeLessThan(logout.indexOf('api.logout'));
-    expect(logout.indexOf('tokenStorage.clear()')).toBeGreaterThan(logout.indexOf('catch'));
+    expect(logout.indexOf('bumpSessionEpoch()')).toBeLessThan(logout.indexOf('clearLocalSessionTokens'));
+    expect(logout.indexOf('clearLocalSessionTokens')).toBeLessThan(logout.indexOf('revokeRefreshTokenOnServer'));
+    expect(logout).toContain('shouldApplyLogoutState');
     expect(provider).toContain('retryingRef.current');
   });
 });
@@ -395,6 +406,32 @@ describe('액세스 토큰 갱신 경로', () => {
     expect(storage.clears).toBe(0);
   });
 
+  it('늦은 401이 다른 계정 로그인 뒤 도착하면 갱신·재시도하지 않는다', async () => {
+    const storage = memoryTokens({ accessToken: 'a-access', refreshToken: 'a-refresh' });
+    let refreshes = 0;
+    let release401: (value: unknown) => void = () => undefined;
+  const firstResponse = new Promise((resolve) => {
+      release401 = resolve;
+    });
+    let apiCalls = 0;
+    const client = loadClient(storage.tokenStorage, async (url) => {
+      if (String(url).endsWith('/auth/refresh')) {
+        refreshes += 1;
+        return jsonResponse(200, { tokens: { accessToken: 'new-access', refreshToken: 'new-refresh' } });
+      }
+      apiCalls += 1;
+      if (apiCalls === 1) return firstResponse as Promise<Response>;
+      return jsonResponse(200, { id: 'group-1' });
+    });
+    const pending = client.api.group('group-1');
+    bumpSessionEpoch();
+    await storage.tokenStorage.save({ accessToken: 'b-access', refreshToken: 'b-refresh' });
+    release401(jsonResponse(401, errorBody('UNAUTHORIZED', '인증이 필요합니다.')));
+    await expect(pending).rejects.toMatchObject({ code: SESSION_CHANGED_CODE });
+    expect(refreshes).toBe(0);
+    expect(storage.data.refresh).toBe('b-refresh');
+  });
+
   it('오류 메시지에 리프레시 토큰을 넣지 않는다', async () => {
     const secret = 'refresh-secret-value';
     const storage = memoryTokens({ accessToken: 'access', refreshToken: secret });
@@ -409,6 +446,65 @@ describe('액세스 토큰 갱신 경로', () => {
       expect(error).toMatchObject({ code: TRANSIENT_SESSION_CODE });
       expect(String(error instanceof Error ? error.message : error)).not.toContain(secret);
     }
+  });
+});
+
+describe('명시 로그아웃', () => {
+  it('로컬 토큰을 먼저 지우고 epoch가 바뀌면 B 세션 상태를 건드리지 않는다', async () => {
+    const storage = memoryTokens({ accessToken: 'a-access', refreshToken: 'a-refresh' });
+    const logoutEpoch = readSessionEpoch();
+    const cleared = await clearLocalSessionTokens({
+      epoch: logoutEpoch,
+      readEpoch: readSessionEpoch,
+      clearTokens: () => storage.tokenStorage.clear(),
+    });
+    expect(cleared).toBe(true);
+    expect(storage.data.access).toBeNull();
+    bumpSessionEpoch();
+    await storage.tokenStorage.save({ accessToken: 'b-access', refreshToken: 'b-refresh' });
+    expect(shouldApplyLogoutState(logoutEpoch, readSessionEpoch)).toBe(false);
+  });
+
+  it('서버 revoke는 제한 시간이 있고 늦은 응답이 새 토큰을 바꾸지 않는다', async () => {
+    const storage = memoryTokens({ accessToken: 'b-access', refreshToken: 'b-refresh' });
+    let answered = false;
+    const fetchImpl: typeof fetch = (_url, init) =>
+      new Promise((resolve) => {
+        init?.signal?.addEventListener('abort', () => {
+          answered = true;
+          resolve(jsonResponse(200, { ok: true }) as Response);
+        });
+      });
+    const revoke = revokeRefreshTokenOnServer({
+      apiBase: 'http://localhost:3001',
+      refreshToken: 'stale-refresh',
+      fetchImpl,
+      timeoutMs: 25,
+    });
+    await revoke;
+    expect(answered).toBe(true);
+    expect(storage.data.refresh).toBe('b-refresh');
+  });
+});
+
+describe('딥링크·부팅 후 이동', () => {
+  it('로그인 전 초대 링크는 복원 후 초대 화면으로 간다', () => {
+    expect(resolveSplashNavigation('app', 'invite-token', false)).toEqual({
+      kind: 'href',
+      href: '/invite/invite-token',
+    });
+    expect(resolveSplashNavigation('login', 'invite-token', false)).toEqual({
+      kind: 'href',
+      href: '/(auth)/login',
+    });
+    expect(resolveSplashNavigation('recovery', 'invite-token', false)).toEqual({ kind: 'recovery' });
+  });
+
+  it('복구 코드가 있으면 초대보다 복구 코드 화면을 우선한다', () => {
+    expect(resolveSplashNavigation('app', 'invite-token', true)).toEqual({
+      kind: 'href',
+      href: '/(auth)/recovery-codes',
+    });
   });
 });
 

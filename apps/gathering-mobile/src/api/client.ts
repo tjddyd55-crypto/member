@@ -36,12 +36,15 @@ import type {
 import { readSessionEpoch, runSessionWrite } from '../auth/session-epoch';
 import {
   AUTH_REQUEST_TIMEOUT_MS,
+  SESSION_CHANGED_CODE,
+  SESSION_CHANGED_MESSAGE,
   SESSION_INVALID_CODE,
   SESSION_INVALID_MESSAGE,
   TRANSIENT_SESSION_CODE,
   TRANSIENT_SESSION_MESSAGE,
   readErrorCode,
   repeatedUnauthorizedEndsSession,
+  sessionEpochMatches,
   type RefreshOutcome,
 } from '../auth/session-recovery';
 import { fetchWithTimeout, refreshStoredSession } from './refresh-session';
@@ -83,9 +86,13 @@ async function execute<T>(
   const epoch = readSessionEpoch();
   const response = await send(path, init);
   if (response.status === 401 && retry && !path.includes('/auth/login')) {
-    return retryAfterRefresh(path, init);
+    return retryAfterRefresh(path, init, epoch);
   }
   return readBody(response, path, init, epoch, afterRefresh);
+}
+
+function throwSessionChanged() {
+  throw new ApiError(SESSION_CHANGED_MESSAGE, 409, SESSION_CHANGED_CODE);
 }
 
 async function send(path: string, init: RequestInit) {
@@ -103,9 +110,14 @@ async function send(path: string, init: RequestInit) {
   return fetch(url, next);
 }
 
-async function retryAfterRefresh<T>(path: string, init: RequestInit): Promise<T> {
+async function retryAfterRefresh<T>(path: string, init: RequestInit, requestEpoch: number): Promise<T> {
+  if (!sessionEpochMatches(requestEpoch, readSessionEpoch)) throwSessionChanged();
   const outcome = await refreshTokens();
-  if (outcome === 'refreshed') return execute(path, init, false, true);
+  if (!sessionEpochMatches(requestEpoch, readSessionEpoch)) throwSessionChanged();
+  if (outcome === 'refreshed') {
+    if (!sessionEpochMatches(requestEpoch, readSessionEpoch)) throwSessionChanged();
+    return execute(path, init, false, true);
+  }
   if (outcome === 'invalid') {
     throw new ApiError(SESSION_INVALID_MESSAGE, 401, SESSION_INVALID_CODE);
   }
@@ -127,6 +139,7 @@ async function readBody<T>(
     }
     throw new ApiError(body.error?.message ?? `요청 실패 (${response.status})`, response.status, code);
   }
+  if (!sessionEpochMatches(epoch, readSessionEpoch)) throwSessionChanged();
   const result = (await response.json()) as T;
   invalidateMutation(path, init.method ?? 'GET');
   return result;

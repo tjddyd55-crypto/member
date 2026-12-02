@@ -194,7 +194,7 @@ describe('관리자 회원 등록 모바일 소스', () => {
     const hub = readFileSync(new URL('app/(app)/local/admin/index.tsx', mobile), 'utf8');
     expect(hub).toContain('회원 직접 등록');
     expect(hub).toContain('중복 회원·계정 연결');
-    expect(hub).not.toContain("router.push('/(app)/local/admin/link'");
+    expect(hub).toContain('/(app)/local/admin/duplicates');
     const memberNew = readFileSync(new URL('app/(app)/local/admin/member-new.tsx', mobile), 'utf8');
     expect(memberNew).toContain('beforeRemove');
     expect(memberNew).toContain('AdminMemberFormPane');

@@ -755,6 +755,21 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - 이름 변경: 기존 PATCH `/groups/:id`(GROUP_SETTINGS=협의회장만), 감사로그에는 이름 본문 없이 길이만 기록.
 - 실기기(Android/iOS): NOT_RUN. Bugbot: NOT_RUN.
 
+### STEP09 P2-10 관리자 UI (2026-12-02 KST, Composer, worktree `jci-wt-adm2` / `feat/local-p2-admin-ui-duplicates`, base `feat/local-p2-admin-ui-register`)
+
+| 항목 | 명령 | 결과 | 수치/비고 |
+|---|---|---|---|
+| lint | `source /workspace/jci-codex/env.sh && npm run lint` | PASS | api·gathering-mobile 포함 |
+| typecheck | `npm run typecheck` | PASS | 전 워크스페이스 |
+| test | `npm test` | PASS | domain **281** + api **93 files / 782 tests** (신규 `admin-duplicates-mobile.test.ts` **6건**, `admin-member-mobile.test.ts` 허브 기대값 갱신) |
+
+- 모바일: `/(app)/local/admin` 허브에서 **중복 회원·계정 연결** 활성화 → `duplicates` (세그먼트 **중복 후보**·**계정 연결**) · `link?membershipId=`.
+- 중복 후보: 그룹별 사유 칩(회원번호/연락처/이름+생일), 연결됨 배지, 프로필 탭 시 `member-edit`로 수동 정정(병합 UI 없음).
+- 계정 연결: 미연결 멤버십 목록·제안 수 배지·더 보기; 연결 화면에서 제안(신뢰도/사유 칩)·수동 검색·본인 확인 체크·메모·최종 확인 후에만 `POST profile-link`.
+- 클라이언트(추가 전용): `adminListDuplicateCandidates`·`adminListUnlinkedMemberships`·`adminListProfileLinkSuggestions`·`adminListProfileLinkCandidates`·`adminPostMemberProfileLink`·`adminListProfileLinkHistory`.
+- 헬퍼: `admin-duplicates.ts` (`canSubmitProfileLink`·`buildProfileLinkBody`·409 메시지).
+- **NOT_RUN**: 실기기·360/390/430 시각 확인, dev 인증 관리자 성공 경로 E2E, 연결 해제. Bugbot: NOT_RUN (push/PR 없음).
+
 ## STEP09 병합 확인 (2026-12-02 19:50 KST)
 - #134 P2-10 → develop `2534317`: 로컬 domain 281 + api 758 PASS, CI verify PASS(run 46862223640). Codex P2(unlinked-memberships 커서가 미반환 lookahead 행을 가리킴) 수정 + 1건 페이지 순회 회귀 테스트(수정 전 FAIL 확인).
 - #135 P2-13 → develop `7917f6e`: domain 281 + api 762 PASS, CI verify PASS(run 46863186323). Codex P2 2건(섹션 저장 시 타 섹션 미저장 편집 유지, `beforeRemove` 이탈 확인) 반영.

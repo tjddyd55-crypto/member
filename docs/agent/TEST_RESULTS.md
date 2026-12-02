@@ -790,3 +790,14 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - #142 P3-03 → develop `a614b55`: api 791→792(신규 pure fn·a11y·fullText), CI verify PASS(run 46878203543). Codex P2 1건(LabelRow 4줄 말줄임으로 도움 제공/요청 잘림) → `fullText` 속성으로 수정+소스 테스트. 가입일 '가입 ' 접두어 유지(날짜 모호성 방지).
 - #143 P3-04 → develop `373683d`: api 805(신규 12), CI verify PASS(run 46879651224), Codex 지적 0건. 헤더 제목·하드웨어 뒤로가기 추가.
 - Bugbot: 세 PR 모두 SKIPPED(저위험 UI). NOT_RUN: 360/390/430 시각 비교(P3-06), 실기기, 역대회장 실데이터(P4-05).
+
+## STEP10 P3-05 병합 확인 (2026-12-02 21:55 KST, Composer)
+- #145 P3-05 → develop `f30e1fb`(squash): lint·typecheck PASS, domain 281 + api 810 PASS(`my-info-edit-mobile.test.ts` 10: 사진 헬퍼·원시 hex 금지·detail 사진·a11y 소스 테스트). CI verify PASS(run 46882399965, head `4ea8505`), Codex 지적 0건. Bugbot SKIPPED(저위험 UI).
+
+## STEP10 P3-06 360/390/430 웹 시각 확인 (2026-12-02 21:55 KST)
+- 방법: worktree 에서 `npx expo export -c --platform web`(Metro 캐시 `-c` 필수 — 다른 체크아웃에서 만든 캐시가 expo-router 앱 루트를 잘못 가리켜 "No routes found" 발생; 앱 전용 의존성 `expo-image-picker` 등은 worktree 루트 node_modules 에 복사해야 해석됨) → 정적 서버 + Playwright(시스템 Chrome, `CHROME_PATH`) + `**/api/**` 목 응답(전부 가상 데이터, 실서버·실데이터 미사용, 토큰은 localStorage 가짜 값).
+- 결과: 홈·회원수첩·회원 상세·역대회장·내 정보 편집 5화면 × 360/390/430 = 15장, `scrollWidth > clientWidth` 0건, 페이지 오류 0건. 캡처는 박스 `/workspace/jci-codex/p306-shots/`(저장소 미포함).
+- 수정(코드 리뷰+스크린샷): 회원수첩 구분 칩 `minWidth:100`+wrap 으로 360px 에서 2줄 → 한 줄 3등분, 역대회장 빈 상태 좌측 여백 추가. 신규 소스 테스트 반영, domain 281 + api 809 PASS(수정 PR 브랜치).
+- 미수행(NOT_RUN): Figma 이미지와 픽셀 단위 대조(Figma 에는 내 정보 편집 전용 프레임 없음), S25 실기기, 역대회장 4열 그리드 실데이터 화면(데이터 없음 → 빈 상태만 캡처, 4열 폭 계산은 단위 테스트), 앱 상단 크롬(☰ 내 로컬)과 화면 네이비 헤더가 이중으로 보이는 구조는 기존 AppChrome 설계로 이번에 변경 안 함.
+- 관찰(미수정): 내 정보 편집 사진 블록 폭이 120px 라 '사진 선택/삭제' 버튼이 세로로 쌓임(기능 이상 없음).
+

@@ -438,3 +438,12 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 02:29 KST | 비로그인 GET 스모크 | `/api/gathering/groups`, `/home`, `/finance`, `/finance/archive`, `/finance/years/2026/ledger`, `ledger?type=sponsorship`, `/sponsorships` | PASS | 모두 401 `UNAUTHORIZED` (`인증이 필요합니다.`). 쓰기 요청 없음 |
 | 2026-12-01 | 인증 GET 스모크(`/home`, finance 요약, ledger, archive) | 기존 Dev 테스트 계정 | BLOCKED | 박스에 기존 Dev 모임 테스트 계정 자격증명 없음. 신규 계정 미생성(쓰기 금지). Prod 심사용 계정 미사용 |
 | 2026-12-01 | production `gathering-api` 배포 설정(REL용, 읽기 전용) | describe-service (production env, 설정만) | 확인 | preDeployCommand `npm run db:migrate:deploy`(스크립트는 `prisma migrate deploy --schema prisma/schema.prisma`), startCommand `npm run start -w @member/api`, branch `main`, healthcheck `/health`. 설정·배포·DB 변경 없음. 최근 production 배포는 2026-11-28 17:37 KST SUCCESS(이번 작업에서 미접촉) |
+
+## STEP07 #115 — 전체 회계·일정 재무 공통 입력 폼 (2026-12-02)
+
+| 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
+|---|---|---|---|---|
+| 2026-12-02 | API·도메인 회귀 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS | 71 files / 564 tests |
+| 2026-12-02 | STEP07 전용 | `npm run test -w @member/api -- gathering-finance-entry-form` | PASS | UI 4 + API 1 (entry-events·행사 연결·이월 거부·권한 403) |
+| 2026-12-02 | 타입·린트 | `npm run typecheck`, `npm run lint` | PASS | 종료 코드 0 (`@member/contracts` build 포함) |
+| 2026-12-02 | Android/iOS 실기기 | 수동 탭·저장·복귀 | NOT_RUN | VM/CI 정적·API 검증만 |

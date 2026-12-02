@@ -56,16 +56,34 @@ function sponsorshipToLedgerItem(
   };
 }
 
+function financeAddHref(
+  groupId: string,
+  eventId: string,
+  query: { type?: 'expense' | 'income'; sponsorship?: boolean },
+  eventContext?: boolean,
+) {
+  const params = new URLSearchParams();
+  if (query.sponsorship) params.set('sponsorship', '1');
+  else if (query.type) params.set('type', query.type);
+  params.set('eventId', eventId);
+  if (eventContext) params.set('eventContext', '1');
+  return `/(app)/groups/${groupId}/finance/add?${params}`;
+}
+
 export function EventLedgerDetailPane({
   groupId,
   eventId,
   canWrite,
   yearOverride,
+  embedded = false,
+  active = true,
 }: {
   groupId: string;
   eventId: string;
   canWrite: boolean;
   yearOverride?: number;
+  embedded?: boolean;
+  active?: boolean;
 }) {
   const [ledger, setLedger] = useState<GatheringEventYearLedger | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -91,7 +109,7 @@ export function EventLedgerDetailPane({
   }, [groupId, eventId, yearOverride]);
 
   const load = useRefreshLoad(read);
-  useInvalidatedRefresh(groupId, 'finance', load);
+  useInvalidatedRefresh(groupId, 'finance', load, active);
 
   const eventTitles = useMemo(
     () => (ledger ? { [ledger.event.id]: ledger.event.title } : {}),
@@ -108,16 +126,18 @@ export function EventLedgerDetailPane({
 
   const txnItems = transactionsToLedgerItems(ledger.transactions);
   const sponsorItems = ledger.sponsorships.map(sponsorshipToLedgerItem);
+  const eventContext = embedded;
 
-  return (
-    <Screen scroll>
-      <View style={styles.stack}>
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => router.push(`/(app)/groups/${groupId}/events/${eventId}`)}
-        >
-          <Text style={styles.eventDetailLink}>행사 상세 보기</Text>
-        </Pressable>
+  const body = (
+    <View style={styles.stack}>
+        {!embedded ? (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push(`/(app)/groups/${groupId}/events/${eventId}`)}
+          >
+            <Text style={styles.eventDetailLink}>행사 상세 보기</Text>
+          </Pressable>
+        ) : null}
 
         <View style={styles.summaryCard}>
           <Text style={styles.summaryTitle}>{ledger.event.title}</Text>
@@ -189,25 +209,21 @@ export function EventLedgerDetailPane({
             <Button
               label="찬조·협찬 기록"
               variant="secondary"
-              onPress={() =>
-                router.push(
-                  `/(app)/groups/${groupId}/finance/add?sponsorship=1&eventId=${encodeURIComponent(eventId)}`,
-                )
-              }
+              onPress={() => router.push(financeAddHref(groupId, eventId, { sponsorship: true }, eventContext))}
             />
             <Button
               label="+ 거래 추가"
               variant="primary"
-              onPress={() =>
-                router.push(
-                  `/(app)/groups/${groupId}/finance/add?type=expense&eventId=${encodeURIComponent(eventId)}`,
-                )
-              }
+              onPress={() => router.push(financeAddHref(groupId, eventId, { type: 'expense' }, eventContext))}
             />
           </View>
         ) : null}
       </View>
+  );
 
+  return (
+    <>
+      {embedded ? body : <Screen scroll>{body}</Screen>}
       {selectedTransaction ? (
         <TransactionEditorModal
           groupId={groupId}
@@ -220,7 +236,7 @@ export function EventLedgerDetailPane({
           }}
         />
       ) : null}
-    </Screen>
+    </>
   );
 }
 

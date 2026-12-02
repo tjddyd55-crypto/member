@@ -3,7 +3,11 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { router } from 'expo-router';
-import type { GatheringFinanceSummary, GatheringMemberView } from '@member/contracts';
+import type {
+  GatheringFinanceEntryEvent,
+  GatheringFinanceSummary,
+  GatheringMemberView,
+} from '@member/contracts';
 import { api } from '../../api/client';
 import { DateTimeField } from '../../design/pickers';
 import {
@@ -32,6 +36,11 @@ import {
 } from './sponsorship-form';
 import { SponsorshipProviderPickerSheet } from './SponsorshipProviderPickerSheet';
 import { ProgressBar } from '../../design/ProgressBar';
+import {
+  ENTRY_EVENT_NONE_LABEL,
+  findEntryEvent,
+  formatEntryEventLabel,
+} from './entry-form-events';
 
 export type EntrySegment = 'income' | 'expense' | 'sponsorship';
 
@@ -50,11 +59,13 @@ export function EntryFormScreen({
   initialSegment,
   initialEventId,
   sponsorshipId,
+  lockEventContext = false,
 }: {
   groupId: string;
   initialSegment: EntrySegment;
   initialEventId?: string | null;
   sponsorshipId?: string;
+  lockEventContext?: boolean;
 }) {
   const toast = useToast();
   const { alert, dialog } = useAppAlert();
@@ -75,6 +86,9 @@ export function EntryFormScreen({
   const [txnRelatedMember, setTxnRelatedMember] = useState<GatheringMemberView | null>(null);
   const [memberPickerFor, setMemberPickerFor] = useState<'provider' | 'related' | null>(null);
   const [members, setMembers] = useState<GatheringMemberView[]>([]);
+  const [entryEvents, setEntryEvents] = useState<GatheringFinanceEntryEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState('');
 
   const [sponsorDraft, setSponsorDraft] = useState<SponsorshipDraft>(() => ({
     kind: 'CHANJO',
@@ -131,12 +145,58 @@ export function EntryFormScreen({
   }, [initialEventId]);
 
   useEffect(() => {
+    if (lockEventContext && initialEventId) {
+      setTxnEventId(initialEventId);
+      setSponsorDraft((prev) => ({ ...prev, eventId: initialEventId }));
+    }
+  }, [segment, lockEventContext, initialEventId]);
+
+  useEffect(() => {
     void api.members(groupId).then((res) => setMembers(res.items));
   }, [groupId]);
 
+  const loadEntryEvents = useCallback(async () => {
+    if (lockEventContext) {
+      if (!initialEventId) return;
+      setEventsLoading(true);
+      setEventsError('');
+      try {
+        const page = await api.financeEntryEvents(groupId);
+        setEntryEvents(page.items);
+        if (!page.items.some((item) => item.id === initialEventId)) {
+          const detail = await api.event(groupId, initialEventId);
+          setEntryEvents((prev) => [
+            { id: detail.id, title: detail.title, startsAt: detail.startsAt, status: detail.status },
+            ...prev,
+          ]);
+        }
+      } catch (error) {
+        setEventsError(error instanceof Error ? error.message : '행사 정보를 불러오지 못했습니다.');
+      } finally {
+        setEventsLoading(false);
+      }
+      return;
+    }
+    setEventsLoading(true);
+    setEventsError('');
+    try {
+      const page = await api.financeEntryEvents(groupId);
+      setEntryEvents(page.items);
+    } catch (error) {
+      setEventsError(error instanceof Error ? error.message : '일정 목록을 불러오지 못했습니다.');
+    } finally {
+      setEventsLoading(false);
+    }
+  }, [groupId, initialEventId, lockEventContext]);
+
+  useEffect(() => {
+    if (loading || loadError || !summary) return;
+    void loadEntryEvents();
+  }, [loadEntryEvents, loadError, loading, summary]);
+
   const yearClosed = summary?.status === 'CLOSED';
-  const events = summary?.events ?? [];
   const financeYear = summary?.year;
+  const lockedEvent = findEntryEvent(entryEvents, lockEventContext ? initialEventId : null);
 
   const duesHint = useMemo(
     () => (segment === 'income' ? duesEntryNotice(txnLabel.trim()) : null),
@@ -250,8 +310,9 @@ export function EntryFormScreen({
       };
       if (txnRelatedMember) body.relatedMembershipId = txnRelatedMember.membershipId;
       if (counterparty) body.counterpartyName = counterparty;
-      if (txnEventId) {
-        await api.createTransaction(groupId, txnEventId, body);
+      const eventId = lockEventContext && initialEventId ? initialEventId : txnEventId;
+      if (eventId) {
+        await api.createTransaction(groupId, eventId, body);
       } else {
         await api.createGeneralTransaction(groupId, { ...body, year: financeYear });
       }
@@ -273,6 +334,7 @@ export function EntryFormScreen({
     }
     const draft: SponsorshipDraft = {
       ...sponsorDraft,
+      eventId: lockEventContext && initialEventId ? initialEventId : sponsorDraft.eventId,
       providerMembershipId: providerManual ? null : sponsorDraft.providerMembershipId,
       providerName: providerManual ? sponsorDraft.providerName : '',
     };
@@ -409,30 +471,27 @@ export function EntryFormScreen({
             keyboardType="number-pad"
           />
           <TextField label="비고" value={txnNote} onChangeText={setTxnNote} multiline maxLength={500} />
-          {events.length > 0 ? (
-            <>
-              <Body>관련 행사 (선택)</Body>
-              <View style={styles.chipRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.chip, !txnEventId ? styles.chipActive : null]}
-                  onPress={() => setTxnEventId(null)}
-                >
-                  <Text style={styles.chipText}>없음</Text>
-                </Pressable>
-                {events.map((event) => (
-                  <Pressable
-                    key={event.eventId}
-                    accessibilityRole="button"
-                    style={[styles.chip, txnEventId === event.eventId ? styles.chipActive : null]}
-                    onPress={() => setTxnEventId(event.eventId)}
-                  >
-                    <Text style={styles.chipText}>{event.title}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          ) : null}
+          {lockEventContext ? (
+            lockedEvent ? (
+              <>
+                <Body>관련 행사</Body>
+                <Text style={styles.readOnlyEvent}>{formatEntryEventLabel(lockedEvent)}</Text>
+              </>
+            ) : eventsLoading ? (
+              <LoadingState />
+            ) : eventsError ? (
+              <Notice>{eventsError}</Notice>
+            ) : null
+          ) : (
+            <EntryEventPicker
+              events={entryEvents}
+              loading={eventsLoading}
+              error={eventsError}
+              selectedId={txnEventId}
+              onSelect={setTxnEventId}
+              onRetry={() => void loadEntryEvents()}
+            />
+          )}
           <TextField
             label={segment === 'expense' ? '지급 대상' : '거래처'}
             value={txnCounterparty}
@@ -517,30 +576,27 @@ export function EntryFormScreen({
               />
             </View>
           )}
-          {events.length > 0 ? (
-            <>
-              <Body>관련 행사 (선택)</Body>
-              <View style={styles.chipRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.chip, !sponsorDraft.eventId ? styles.chipActive : null]}
-                  onPress={() => setSponsorDraft((prev) => ({ ...prev, eventId: null }))}
-                >
-                  <Text style={styles.chipText}>없음</Text>
-                </Pressable>
-                {events.map((event) => (
-                  <Pressable
-                    key={event.eventId}
-                    accessibilityRole="button"
-                    style={[styles.chip, sponsorDraft.eventId === event.eventId ? styles.chipActive : null]}
-                    onPress={() => setSponsorDraft((prev) => ({ ...prev, eventId: event.eventId }))}
-                  >
-                    <Text style={styles.chipText}>{event.title}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          ) : null}
+          {lockEventContext ? (
+            lockedEvent ? (
+              <>
+                <Body>관련 행사</Body>
+                <Text style={styles.readOnlyEvent}>{formatEntryEventLabel(lockedEvent)}</Text>
+              </>
+            ) : eventsLoading ? (
+              <LoadingState />
+            ) : eventsError ? (
+              <Notice>{eventsError}</Notice>
+            ) : null
+          ) : (
+            <EntryEventPicker
+              events={entryEvents}
+              loading={eventsLoading}
+              error={eventsError}
+              selectedId={sponsorDraft.eventId}
+              onSelect={(eventId) => setSponsorDraft((prev) => ({ ...prev, eventId }))}
+              onRetry={() => void loadEntryEvents()}
+            />
+          )}
           <TextField
             label="항목명"
             value={sponsorDraft.title}
@@ -631,6 +687,57 @@ export function EntryFormScreen({
   );
 }
 
+function EntryEventPicker({
+  events,
+  loading,
+  error,
+  selectedId,
+  onSelect,
+  onRetry,
+}: {
+  events: GatheringFinanceEntryEvent[];
+  loading: boolean;
+  error: string;
+  selectedId: string | null;
+  onSelect: (eventId: string | null) => void;
+  onRetry: () => void;
+}) {
+  if (loading) return <LoadingState />;
+  if (error) {
+    return (
+      <View style={styles.stack}>
+        <Notice>{error}</Notice>
+        <Button label="다시 시도" variant="text" onPress={onRetry} />
+      </View>
+    );
+  }
+  return (
+    <>
+      <Body>관련 행사 (선택)</Body>
+      {events.length === 0 ? <EmptyState title="등록된 일정이 없습니다" /> : null}
+      <View style={styles.chipRow}>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.chip, !selectedId ? styles.chipActive : null]}
+          onPress={() => onSelect(null)}
+        >
+          <Text style={styles.chipText}>{ENTRY_EVENT_NONE_LABEL}</Text>
+        </Pressable>
+        {events.map((event) => (
+          <Pressable
+            key={event.id}
+            accessibilityRole="button"
+            style={[styles.chip, selectedId === event.id ? styles.chipActive : null]}
+            onPress={() => onSelect(event.id)}
+          >
+            <Text style={styles.chipText}>{formatEntryEventLabel(event)}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   title: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: theme.colors.text.primary },
   stack: { gap: theme.space[12] },
@@ -671,4 +778,5 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg.subtle,
   },
   chipText: { ...theme.typography.bodySmall, color: theme.colors.text.primary },
+  readOnlyEvent: { ...theme.typography.body, fontWeight: '600', color: theme.colors.text.primary },
 });

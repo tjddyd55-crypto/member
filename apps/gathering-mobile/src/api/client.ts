@@ -9,6 +9,7 @@ import type {
   GatheringEventView,
   GatheringEventYearLedger,
   GatheringFinanceArchiveItem,
+  GatheringFinanceEntryEvent,
   GatheringFinanceSummary,
   GatheringLedgerPage,
   GatheringMemberSponsorshipPage,
@@ -559,6 +560,11 @@ export const api = {
   finance(groupId: string, year?: number) {
     const query = year ? `?year=${year}` : '';
     return request<GatheringFinanceSummary>(`/api/gathering/groups/${groupId}/finance${query}`);
+  },
+  financeEntryEvents(groupId: string) {
+    return request<{ items: GatheringFinanceEntryEvent[] }>(
+      `/api/gathering/groups/${groupId}/finance/entry-events`,
+    );
   },
   financeArchive(groupId: string) {
     return request<{ items: GatheringFinanceArchiveItem[] }>(

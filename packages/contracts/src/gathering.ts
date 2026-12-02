@@ -779,6 +779,13 @@ export type GatheringFinanceArchiveItem = {
   finalBalanceWon: number;
 };
 
+export type GatheringFinanceEntryEvent = {
+  id: string;
+  title: string;
+  startsAt: string;
+  status: 'SCHEDULED' | 'CANCELLED';
+};
+
 export type GatheringFinanceSummary = {
   year: number;
   status: string;

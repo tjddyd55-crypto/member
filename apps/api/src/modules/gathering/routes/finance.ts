@@ -22,6 +22,7 @@ import {
   listReceipts,
 } from '../finance/receipts.js';
 import { eventYearLedger, financeArchive, listYearLedger } from '../finance/ledger.js';
+import { listFinanceEntryEvents } from '../finance/entry-events.js';
 import { financeSummary } from '../finance/summary.js';
 import {
   completeSponsorshipAttachmentUpload,
@@ -64,6 +65,11 @@ export const gatheringFinanceRoutes: FastifyPluginAsync = async (app) => {
     const params = groupParams.parse(request.params);
     const query = gatheringFinanceQuerySchema.parse(request.query);
     return financeSummary(requireGatheringUserId(request), params.groupId, query.year);
+  });
+
+  app.get('/api/gathering/groups/:groupId/finance/entry-events', auth, async (request) => {
+    const params = groupParams.parse(request.params);
+    return listFinanceEntryEvents(requireGatheringUserId(request), params.groupId);
   });
 
   app.get('/api/gathering/groups/:groupId/finance/archive', auth, async (request) => {

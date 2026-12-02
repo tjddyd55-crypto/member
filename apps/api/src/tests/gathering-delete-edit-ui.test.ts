@@ -21,15 +21,13 @@ describe('행사 삭제·수정 UI', () => {
     expect(media).toContain('삭제되었습니다.');
     expect(media).toContain('api.deleteEventMedia');
     expect(source('media/MediaViewer.tsx')).toContain('item.canDelete && props.onDelete');
-    const finance = source('finance/FinancePanes.tsx');
-    for (const text of [
-      '수입·지출 수정',
-      '마감된 회계연도의 거래는 수정·삭제할 수 없습니다.',
-      '이 거래를 삭제할까요?',
-      'api.updateTransaction',
-      '.deleteTransaction(',
-      'disabled={!canWrite || saving}',
-    ])
-      expect(finance).toContain(text);
+    const finance = source('finance/EventLedgerDetailPane.tsx');
+    const editor = source('finance/AccountingMainPane.tsx');
+    expect(editor).toContain('수입·지출 수정');
+    expect(finance).toContain('!txn.locked');
+    expect(editor).toContain('이 거래를 삭제할까요?');
+    expect(editor).toContain('api.updateTransaction');
+    expect(editor).toContain('.deleteTransaction(');
+    expect(finance).toContain('TransactionEditorModal');
   });
 });

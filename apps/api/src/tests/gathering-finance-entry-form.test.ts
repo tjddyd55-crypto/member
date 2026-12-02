@@ -149,7 +149,14 @@ describe('STEP07 #115 UI 소스', () => {
     expect(addSource).toContain('lockEventContext');
     expect(addSource).toContain('eventContext');
     expect(entrySource).toContain('lockEventContext');
-    expect(entrySource).toMatch(/if\s*\(\s*saving\s*\)\s*return/);
+    expect(entrySource).toContain('loading={saving}');
+  });
+
+  it('저장·삭제는 savingRef in-flight 가드와 saving UI 상태를 함께 쓴다', () => {
+    expect(entrySource).toContain('savingRef');
+    expect(entrySource).toMatch(/savingRef\.current/);
+    expect(entrySource).toMatch(/if\s*\(\s*savingRef\.current\s*\)\s*return/);
+    expect(entrySource).toContain('loading={saving}');
   });
 
   it('일정 상세 재무는 EventLedgerDetailPane과 영수증 패널을 쓰고 공통 폼으로 진입한다', () => {
@@ -165,7 +172,7 @@ describe('STEP07 #115 UI 소스', () => {
 });
 
 describe('STEP07 #115 API', () => {
-  it('거래 없는·찬조만·예정 일정이 entry-events 후보에 포함된다', async () => {
+  it('행사 A 연결 저장은 원장·행사 장부에 1회, 행사 B·행사 없음은 전체 원장만', async () => {
     const owner = await register('entry회장');
     const treasurer = await register('entry총무');
     const token = owner.tokens.accessToken;
@@ -258,12 +265,13 @@ describe('STEP07 #115 API', () => {
       },
     });
     expect(sponsorship.statusCode).toBe(200);
-  const generalOnly = await app.inject({
+    const generalOnly = await app.inject({
       method: 'POST',
       url: `${base}/finance/general-transactions`,
       headers: auth(treasurerToken),
       payload: { direction: 'INCOME', label: '전체', amountWon: 1_000, paidAt, year },
     });
+    expect(generalOnly.statusCode).toBe(200);
     const incomeId = income.json().id as string;
     const expenseId = expense.json().id as string;
     const sponsorId = sponsorship.json().id as string;
@@ -307,32 +315,208 @@ describe('STEP07 #115 API', () => {
     expect(eventBLedger.json().transactions).toHaveLength(0);
     expect(eventBLedger.json().sponsorships).toHaveLength(0);
 
+    const eventTxnIds = (eventLedger.json().transactions as Array<{ id: string }>).map((row) => row.id);
+    const eventBSponsorIds = (eventBLedger.json().sponsorships as Array<{ id: string }>).map((row) => row.id);
+    const eventBTxnIds = (eventBLedger.json().transactions as Array<{ id: string }>).map((row) => row.id);
+    expect(eventTxnIds).not.toContain(generalId);
+    expect(eventBTxnIds).not.toContain(generalId);
+    expect(eventBSponsorIds).not.toContain(generalId);
+    expect(eventBLedger.json().sponsorships.map((row: { id: string }) => row.id)).not.toContain(sponsorId);
+
     const body = summary.json();
     expect(body.balanceWon).toBe(body.openingBalanceWon + body.incomeWon - body.expenseWon);
     expect(body.incomeWon).toBeGreaterThanOrEqual(11_000);
     expect(body.expenseWon).toBeGreaterThanOrEqual(3_000);
     expect(body.sponsorshipSummary.count).toBeGreaterThanOrEqual(2);
+  });
 
-    const foreignCreate = await app.inject({
+  it('entry-events는 삭제 일정 제외·타 모임 일정 미포함, FINANCE_WRITE 없으면 403', async () => {
+    const owner = await register('entry이벤트회장');
+    const treasurer = await register('entry이벤트총무');
+    const token = owner.tokens.accessToken;
+    const treasurerToken = treasurer.tokens.accessToken;
+    const group = await createGroup(token, 'entry-events');
+    const year = group.financeYear.year;
+    const base = `/api/gathering/groups/${group.id}`;
+    await join(token, treasurerToken, group.id);
+    await assignTreasurer(token, treasurerToken, group.id, treasurer.user.id);
+    const keep = await app.inject({
+      method: 'POST',
+      url: `${base}/events`,
+      headers: auth(token),
+      payload: { title: '유지', startsAt: `${year}-03-01T03:00:00.000Z` },
+    });
+    const deleted = await app.inject({
+      method: 'POST',
+      url: `${base}/events`,
+      headers: auth(token),
+      payload: { title: '삭제', startsAt: `${year}-02-01T03:00:00.000Z` },
+    });
+    await prisma.gatheringEvent.update({
+      where: { id: deleted.json().id as string },
+      data: { deletedAt: new Date() },
+    });
+    const otherOwner = await register('타모임회장');
+    const otherGroup = await createGroup(otherOwner.tokens.accessToken, '타모임');
+    const foreignEvent = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/groups/${otherGroup.id}/events`,
+      headers: auth(otherOwner.tokens.accessToken),
+      payload: { title: '타행사', startsAt: `${year}-04-01T03:00:00.000Z` },
+    });
+    const list = await app.inject({
+      method: 'GET',
+      url: `${base}/finance/entry-events`,
+      headers: auth(treasurerToken),
+    });
+    expect(list.statusCode).toBe(200);
+    const ids = (list.json().items as Array<{ id: string }>).map((item) => item.id);
+    expect(ids).toContain(keep.json().id);
+    expect(ids).not.toContain(deleted.json().id);
+    expect(ids).not.toContain(foreignEvent.json().id);
+
+    const member = await register('entry일반');
+    await join(token, member.tokens.accessToken, group.id);
+    const deniedList = await app.inject({
+      method: 'GET',
+      url: `${base}/finance/entry-events`,
+      headers: auth(member.tokens.accessToken),
+    });
+    expect(deniedList.statusCode).toBe(403);
+  });
+
+  it('타 단체 eventId·존재하지 않는 eventId 저장은 거부되고 DB에 생기지 않는다', async () => {
+    const owner = await register('entry외부회장');
+    const treasurer = await register('entry외부총무');
+    const token = owner.tokens.accessToken;
+    const treasurerToken = treasurer.tokens.accessToken;
+    const group = await createGroup(token, '외부event');
+    const year = group.financeYear.year;
+    const base = `/api/gathering/groups/${group.id}`;
+    await join(token, treasurerToken, group.id);
+    await assignTreasurer(token, treasurerToken, group.id, treasurer.user.id);
+    const paidAt = `${year}-06-01T03:00:00.000Z`;
+    const otherOwner = await register('외부타회장');
+    const otherGroup = await createGroup(otherOwner.tokens.accessToken, '외부타모임');
+    const foreignEvent = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/groups/${otherGroup.id}/events`,
+      headers: auth(otherOwner.tokens.accessToken),
+      payload: { title: '타', startsAt: `${year}-05-01T03:00:00.000Z` },
+    });
+    const foreignEventId = foreignEvent.json().id as string;
+    const txnBefore = await prisma.gatheringFinanceTransaction.count({ where: { groupId: group.id } });
+    const sponsorBefore = await prisma.gatheringSponsorship.count({ where: { groupId: group.id } });
+
+    const foreignTxn = await app.inject({
+      method: 'POST',
+      url: `${base}/events/${foreignEventId}/transactions`,
+      headers: auth(treasurerToken),
+      payload: { direction: 'EXPENSE', label: 'x', amountWon: 1, paidAt },
+    });
+    expect([400, 403, 404]).toContain(foreignTxn.statusCode);
+
+    const missingTxn = await app.inject({
       method: 'POST',
       url: `${base}/events/foreign-event-id/transactions`,
       headers: auth(treasurerToken),
       payload: { direction: 'EXPENSE', label: 'x', amountWon: 1, paidAt },
     });
-    expect(foreignCreate.statusCode).toBe(404);
+    expect(missingTxn.statusCode).toBe(404);
 
-    const member = await register('entry회원');
-    await join(token, member.tokens.accessToken, group.id);
-    const denied = await app.inject({
-      method: 'GET',
-      url: `${base}/finance/entry-events`,
-      headers: auth(member.tokens.accessToken),
-    });
-    expect(denied.statusCode).toBe(403);
-
-    const carry = await app.inject({
+    const foreignSponsor = await app.inject({
       method: 'POST',
-      url: `${base}/events/${eventAId}/transactions`,
+      url: `${base}/finance/years/${year}/sponsorships`,
+      headers: auth(treasurerToken),
+      payload: {
+        kind: 'CHANJO',
+        title: '타찬조',
+        occurredAt: paidAt,
+        eventId: foreignEventId,
+        providerName: '외부',
+      },
+    });
+    expect([400, 403, 404]).toContain(foreignSponsor.statusCode);
+
+    expect(await prisma.gatheringFinanceTransaction.count({ where: { groupId: group.id } })).toBe(
+      txnBefore,
+    );
+    expect(await prisma.gatheringSponsorship.count({ where: { groupId: group.id } })).toBe(
+      sponsorBefore,
+    );
+  });
+
+  it('FINANCE_WRITE 없는 회원은 저장 403, 마감 연도 저장 409, 이월+CARRY_OVER eventId 거부', async () => {
+    const owner = await register('entry권한회장');
+    const treasurer = await register('entry권한총무');
+    const token = owner.tokens.accessToken;
+    const treasurerToken = treasurer.tokens.accessToken;
+    const group = await createGroup(token, '권한검증');
+    const year = group.financeYear.year;
+    const base = `/api/gathering/groups/${group.id}`;
+    await join(token, treasurerToken, group.id);
+    await assignTreasurer(token, treasurerToken, group.id, treasurer.user.id);
+    const event = await app.inject({
+      method: 'POST',
+      url: `${base}/events`,
+      headers: auth(token),
+      payload: { title: 'A', startsAt: `${year}-03-01T03:00:00.000Z` },
+    });
+    const eventId = event.json().id as string;
+    const paidAt = `${year}-06-15T03:00:00.000Z`;
+
+    const member = await register('entry권한회원');
+    await join(token, member.tokens.accessToken, group.id);
+    const deniedGeneral = await app.inject({
+      method: 'POST',
+      url: `${base}/finance/general-transactions`,
+      headers: auth(member.tokens.accessToken),
+      payload: { direction: 'INCOME', label: '금지', amountWon: 1, paidAt, year },
+    });
+    expect(deniedGeneral.statusCode).toBe(403);
+    const deniedEventTxn = await app.inject({
+      method: 'POST',
+      url: `${base}/events/${eventId}/transactions`,
+      headers: auth(member.tokens.accessToken),
+      payload: { direction: 'EXPENSE', label: '금지', amountWon: 1, paidAt },
+    });
+    expect(deniedEventTxn.statusCode).toBe(403);
+    const deniedSponsor = await app.inject({
+      method: 'POST',
+      url: `${base}/finance/years/${year}/sponsorships`,
+      headers: auth(member.tokens.accessToken),
+      payload: { kind: 'CHANJO', title: '금지', occurredAt: paidAt, providerName: 'x' },
+    });
+    expect(deniedSponsor.statusCode).toBe(403);
+
+    await prisma.gatheringFinanceYear.update({
+      where: { groupId_year: { groupId: group.id, year } },
+      data: { status: 'CLOSED', closedAt: new Date() },
+    });
+    const closedTxn = await app.inject({
+      method: 'POST',
+      url: `${base}/events/${eventId}/transactions`,
+      headers: auth(treasurerToken),
+      payload: { direction: 'INCOME', label: '마감', amountWon: 1, paidAt },
+    });
+    expect(closedTxn.statusCode).toBe(409);
+    expect(closedTxn.json().error.code).toBe('FINANCE_YEAR_CLOSED');
+    const closedSponsor = await app.inject({
+      method: 'POST',
+      url: `${base}/finance/years/${year}/sponsorships`,
+      headers: auth(treasurerToken),
+      payload: { kind: 'CHANJO', title: '마감', occurredAt: paidAt, providerName: 'x' },
+    });
+    expect(closedSponsor.statusCode).toBe(409);
+    expect(closedSponsor.json().error.code).toBe('FINANCE_YEAR_CLOSED');
+
+    await prisma.gatheringFinanceYear.update({
+      where: { groupId_year: { groupId: group.id, year } },
+      data: { status: 'OPEN', closedAt: null },
+    });
+    const carryOpen = await app.inject({
+      method: 'POST',
+      url: `${base}/events/${eventId}/transactions`,
       headers: auth(treasurerToken),
       payload: {
         direction: 'INCOME',
@@ -342,7 +526,7 @@ describe('STEP07 #115 API', () => {
         kind: 'CARRY_OVER',
       },
     });
-    expect(carry.statusCode).toBe(400);
-    expect(carry.json().error.code).toBe('CARRY_OVER_EVENT_FORBIDDEN');
+    expect(carryOpen.statusCode).toBe(400);
+    expect(carryOpen.json().error.code).toBe('CARRY_OVER_EVENT_FORBIDDEN');
   });
 });

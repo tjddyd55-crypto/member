@@ -443,7 +443,7 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 
 | 날짜(KST) | 대상 | 방법 | 결과 | 증빙 |
 |---|---|---|---|---|
-| 2026-12-02 | API·도메인 회귀 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS | 71 files / 564 tests |
-| 2026-12-02 | STEP07 전용 | `npm run test -w @member/api -- gathering-finance-entry-form` | PASS | UI 4 + API 1 (entry-events·행사 연결·이월 거부·권한 403) |
+| 2026-12-02 | API·도메인 회귀 | `source /workspace/jci-codex/env.sh` 후 `npm test` | PASS | 71 files / 568 tests |
+| 2026-12-02 | STEP07 전용 | `npm run test -w @member/api -- gathering-finance-entry-form gathering-entry-form-ui` | PASS | UI 5 + API 4 (savingRef·원장 일치·entry-events·타모임·403/409/이월) |
 | 2026-12-02 | 타입·린트 | `npm run typecheck`, `npm run lint` | PASS | 종료 코드 0 (`@member/contracts` build 포함) |
 | 2026-12-02 | Android/iOS 실기기 | 수동 탭·저장·복귀 | NOT_RUN | VM/CI 정적·API 검증만 |

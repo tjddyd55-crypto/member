@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
@@ -76,6 +76,7 @@ export function EntryFormScreen({
   const [loadError, setLoadError] = useState('');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const [txnLabel, setTxnLabel] = useState('');
   const [txnAmount, setTxnAmount] = useState('');
@@ -278,7 +279,7 @@ export function EntryFormScreen({
   };
 
   const saveTransaction = async () => {
-    if (saving) return;
+    if (savingRef.current) return;
     setFormError('');
     if (!financeYear) {
       setFormError('회계 연도를 확인하지 못했습니다.');
@@ -298,6 +299,8 @@ export function EntryFormScreen({
       setFormError('거래처 이름은 60자 이하여야 합니다.');
       return;
     }
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const direction = segment === 'income' ? 'INCOME' : 'EXPENSE';
@@ -321,12 +324,13 @@ export function EntryFormScreen({
     } catch (error) {
       setFormError(error instanceof Error ? error.message : '거래를 저장하지 못했습니다.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const saveSponsorship = async () => {
-    if (saving) return;
+    if (savingRef.current) return;
     setFormError('');
     if (!financeYear) {
       setFormError('회계 연도를 확인하지 못했습니다.');
@@ -343,6 +347,8 @@ export function EntryFormScreen({
       setFormError(built.message);
       return;
     }
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const savedId = sponsorshipId
@@ -358,18 +364,21 @@ export function EntryFormScreen({
     } catch (error) {
       setFormError(error instanceof Error ? error.message : '찬조·협찬을 저장하지 못했습니다.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const removeSponsorship = () => {
-    if (!sponsorshipId || saving) return;
+    if (!sponsorshipId || savingRef.current) return;
     alert('이 찬조·협찬 기록을 삭제할까요?', undefined, [
       { text: '취소', style: 'cancel' },
       {
         text: '삭제',
         style: 'destructive',
         onPress: () => {
+          if (savingRef.current) return;
+          savingRef.current = true;
           setSaving(true);
           void api
             .deleteSponsorship(groupId, sponsorshipId)
@@ -380,7 +389,10 @@ export function EntryFormScreen({
             .catch((error: unknown) =>
               setFormError(error instanceof Error ? error.message : '삭제하지 못했습니다.'),
             )
-            .finally(() => setSaving(false));
+            .finally(() => {
+              savingRef.current = false;
+              setSaving(false);
+            });
         },
       },
     ]);

@@ -1,0 +1,128 @@
+name: cursor-gate
+
+# GitHub Issue 기반 Cursor 자동 실행 사전 조건 게이트 (AI 미사용).
+# 설명: .github/cursor/README.md
+# issues 이벤트 워크플로는 기본 브랜치에 있을 때만 실행된다.
+# 게이트 통과 시에만 Cursor Automation 웹훅을 POST 한다.
+# 고위험/승인 필요 작업의 웹훅은 cursor-approval 환경 검토 후에만 호출한다.
+
+on:
+  issues:
+    types: [labeled, unlabeled, closed]
+  # Cursor 가 만든 PR 의 완료 보고를 Issue 로 옮긴다. base 브랜치 코드만 실행하고 PR 코드는 체크아웃하지 않는다.
+  pull_request_target:
+    types: [opened, edited, reopened, ready_for_review, closed]
+  schedule:
+    # 시간당 1회. 진행 중 작업이 없으면 빠르게 종료한다. AI/웹훅은 대기열이 실제로 시작될 때만 호출한다.
+    - cron: "20 * * * *"
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Issue 로 다시 동기화할 Cursor PR 번호 (비우면 대기열 재검사)"
+        required: false
+        default: ""
+      approve_issue:
+        description: "고위험/승인 필요 Issue 번호. GitHub UI에서 실행한 뒤 cursor-approval 환경 검토를 승인해야 시작됩니다. 댓글 /cursor-approve 만으로는 실행되지 않습니다."
+        required: false
+        default: ""
+      check_stuck:
+        description: "진행 중 작업의 시간 초과·PR 미생성을 검사합니다. 에이전트 종료가 확인되지 않으면 다음 작업을 시작하지 않습니다."
+        type: boolean
+        default: false
+      stuck_timeout_minutes:
+        description: "시간 초과 기준(분). 비우면 설정 파일 값(기본 90)을 씁니다."
+        required: false
+        default: ""
+      release_queue:
+        description: "에이전트 종료를 확인하지 못해 보류된 Issue 번호. 해당 작업은 재실행하지 않고 대기열만 재개합니다."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  gate:
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.approve_issue == '') ||
+      (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'cursor-ready') ||
+      (github.event_name == 'issues' && github.event.action == 'unlabeled' && (github.event.label.name == 'cursor-in-progress' || github.event.label.name == 'cursor-testing')) ||
+      (github.event_name == 'issues' && github.event.action == 'closed') ||
+      (github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'cursor/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # 승인 대기 작업과 분리한다. 환경 검토로 오래 기다려도 다른 게이트 실행이 막히지 않는다.
+    concurrency:
+      group: cursor-gate-${{ github.repository }}
+      cancel-in-progress: false
+    outputs:
+      needs_approval: ${{ steps.run.outputs.needs_approval }}
+      issue_number: ${{ steps.run.outputs.issue_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - id: run
+        uses: actions/github-script@v7
+        env:
+          CURSOR_WEBHOOK_URL: ${{ vars.CURSOR_AUTOMATION_WEBHOOK_URL }}
+          CURSOR_WEBHOOK_TOKEN: ${{ secrets.CURSOR_AUTOMATION_WEBHOOK_TOKEN }}
+          CHECK_STUCK: ${{ github.event_name == 'schedule' && 'true' || inputs.check_stuck || '' }}
+          STUCK_TIMEOUT_OVERRIDE: ${{ inputs.stuck_timeout_minutes || '' }}
+          RELEASE_QUEUE: ${{ inputs.release_queue || '' }}
+          CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
+        with:
+          script: |
+            const gate = require('./.github/scripts/cursor-gate.js');
+            await gate({ github, context, core, root: process.env.GITHUB_WORKSPACE });
+
+  approve-and-start:
+    needs: gate
+    if: needs.gate.outputs.needs_approval == 'true' && needs.gate.outputs.issue_number != ''
+    environment: cursor-approval
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: cursor-approve-${{ github.repository }}-issue-${{ needs.gate.outputs.issue_number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        env:
+          CURSOR_WEBHOOK_URL: ${{ vars.CURSOR_AUTOMATION_WEBHOOK_URL }}
+          CURSOR_WEBHOOK_TOKEN: ${{ secrets.CURSOR_AUTOMATION_WEBHOOK_TOKEN }}
+          APPROVE_ISSUE: ${{ needs.gate.outputs.issue_number }}
+        with:
+          script: |
+            const gate = require('./.github/scripts/cursor-gate.js');
+            await gate({ github, context, core, root: process.env.GITHUB_WORKSPACE, approveIssue: process.env.APPROVE_ISSUE });
+
+  approve-dispatch:
+    if: github.event_name == 'workflow_dispatch' && inputs.approve_issue != ''
+    environment: cursor-approval
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: cursor-approve-${{ github.repository }}-issue-${{ inputs.approve_issue }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        env:
+          CURSOR_WEBHOOK_URL: ${{ vars.CURSOR_AUTOMATION_WEBHOOK_URL }}
+          CURSOR_WEBHOOK_TOKEN: ${{ secrets.CURSOR_AUTOMATION_WEBHOOK_TOKEN }}
+          APPROVE_ISSUE: ${{ inputs.approve_issue }}
+        with:
+          script: |
+            const gate = require('./.github/scripts/cursor-gate.js');
+            await gate({ github, context, core, root: process.env.GITHUB_WORKSPACE, approveIssue: process.env.APPROVE_ISSUE });

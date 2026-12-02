@@ -235,4 +235,15 @@ describe('회원수첩 모바일 화면 소스', () => {
     const editRoute = readFileSync(new URL('app/(app)/local/me/edit.tsx', mobile), 'utf8');
     expect(editRoute).toContain('내 정보 편집');
   });
+
+  it('소개·도움 분야 행은 줄 수 제한 없이 전체 텍스트를 보여준다', () => {
+    const detail = readFileSync(
+      new URL('../../../gathering-mobile/src/features/local/MemberBookDetailPane.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(detail).toContain('fullText ? undefined : 4');
+    for (const label of ['전문 분야', '취미', '도움 제공', '도움 요청']) {
+      expect(detail).toMatch(new RegExp(`<LabelRow label="${label}" value=\\{[^}]+\\} fullText />`));
+    }
+  });
 });

@@ -47,14 +47,21 @@ function LabelRow({
   label,
   value,
   telHref,
+  fullText = false,
 }: {
   label: string;
   value: string | null | undefined;
   telHref?: string | null;
+  /** 소개·도움 분야처럼 긴 글은 줄 수 제한 없이 전체를 보여준다 */
+  fullText?: boolean;
 }) {
   if (!value?.trim()) return null;
   const body = (
-    <Text style={styles.value} numberOfLines={4} ellipsizeMode="tail">
+    <Text
+      style={styles.value}
+      numberOfLines={fullText ? undefined : 4}
+      ellipsizeMode={fullText ? undefined : 'tail'}
+    >
       {value}
     </Text>
   );
@@ -299,10 +306,10 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
         {profile.introduction?.trim() ? (
           <Text style={styles.paragraph}>{profile.introduction.trim()}</Text>
         ) : null}
-        <LabelRow label="전문 분야" value={profile.specialty} />
-        <LabelRow label="취미" value={profile.hobby} />
-        <LabelRow label="도움 제공" value={profile.helpOffer} />
-        <LabelRow label="도움 요청" value={profile.helpWanted} />
+        <LabelRow label="전문 분야" value={profile.specialty} fullText />
+        <LabelRow label="취미" value={profile.hobby} fullText />
+        <LabelRow label="도움 제공" value={profile.helpOffer} fullText />
+        <LabelRow label="도움 요청" value={profile.helpWanted} fullText />
       </Section>
       ) : null}
 

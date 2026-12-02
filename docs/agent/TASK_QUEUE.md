@@ -55,7 +55,7 @@
 | P1-08 | 본사 최고관리자 웹에서 최초 로컬 관리자(회장 등) 지정(LOCAL_OWNER, 감사로그). 이후 로컬 회장이 사무국장 지정·권한 부여는 PHASE 5 | DONE | P1-02, D-10 |
 | P1-09 | gathering-mobile "내 로컬" 진입(드로어 전역 메뉴 맨 앞 추가 — 전역 하단 탭 바 없음) + A/B/C/D 상태 화면, 거절 시 "다시 가입 요청" (Figma 01 본문·토큰) | REVIEW (STEP 08, worktree `feat/local-p1-09`) | P1-03 |
 | P1-09b | **재가입 허용(D-14)**: 거절(REJECTED)된 요청이 있어도 사용자가 다시 요청하면 새 PENDING 요청 생성(거절 이력·감사 로그는 삭제·덮어쓰기 없이 유지, 거절 사유 이력 보존), 중복 PENDING은 계속 방지(현재 200 `{created:false}` 멱등 응답 유지), 취소(WITHDRAWN) 재요청 유지, 레이트리미터 유지. `LOCAL_REQUEST_REJECTED` 거절 제거. 현재 `LocalMembership`은 (userId, localId) 유니크 한 행이므로 거절 이력은 감사 로그/`AuditLog`에 남기고 필요하면 추가형 이력 테이블로 보강(추가만). 테스트: 거절→재요청 성공, 거절 감사 로그 보존, 중복 PENDING 409, 다른 로컬 영향 없음, 재요청 후 승인/재거절, 접근은 PENDING 동안 차단. P1-09 모바일 화면보다 먼저 서버 변경 | REVIEW (D-22 재개, STEP 04 · PR #114) | P1-04, P1-05, D-14 |
-| P1-10 | PHASE 1 권한 통합 테스트 묶음 + 모임 회귀 | TODO (D-22 재개, STEP 08) | P1-01..09 |
+| P1-10 | PHASE 1 권한 통합 테스트 묶음 + 모임 회귀 | REVIEW (D-22, STEP 08 · worktree `jci-wt-p110` `test/local-p1-10`) | P1-01..09 |
 
 ## PHASE 2 — 회원수첩·내 정보
 | ID | 작업 | 상태 |

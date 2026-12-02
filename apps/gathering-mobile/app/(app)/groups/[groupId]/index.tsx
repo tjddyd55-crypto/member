@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
-  BackHandler,
   Linking,
   Modal,
   Pressable,
@@ -10,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import type { GatheringGroupDetail, GatheringMemberView } from '@member/contracts';
 import { api } from '../../../../src/api/client';
 import { GroupFinancePane } from '../../../../src/features/finance/FinancePanes';
@@ -26,6 +25,7 @@ import {
   TextField,
 } from '../../../../src/design/ui';
 import { tabIconSize, tabLabelSize } from '../../../../src/features/group/tab-layout';
+import { gatheringGroupTab, type GatheringGroupTab } from '../../../../src/features/group/app-menu';
 import { HomePane } from '../../../../src/features/group/HomePane';
 import { ManualMemberSheet } from '../../../../src/features/group/ManualMemberSheet';
 import { LinkMemberSheet } from '../../../../src/features/group/LinkMemberSheet';
@@ -42,7 +42,7 @@ import { theme } from '../../../../src/theme';
 
 import { DocumentsPane } from '../../../../src/features/documents/DocumentsPane';
 
-type Tab = 'home' | 'members' | 'schedule' | 'photos' | 'finance' | 'documents';
+type Tab = GatheringGroupTab;
 
 const TABS: Array<{ id: Tab; label: string; icon: ComponentProps<typeof Ionicons>['name'] }> = [
   { id: 'home', label: '홈', icon: 'home' },
@@ -59,22 +59,11 @@ export default function GroupDetailScreen() {
   const { width } = useWindowDimensions();
   const labelSize = tabLabelSize(width);
   const iconSize = tabIconSize(width);
-  const [tab, setTab] = useState<Tab>('home');
-  useEffect(() => {
-    setTab(TABS.find((item) => item.id === params.view)?.id ?? 'home');
-  }, [params.view, groupId]);
+  // URL params are the single source of truth for the active tab, including HomePane shortcuts.
+  const tab = gatheringGroupTab(params.view);
   const [group, setGroup] = useState<GatheringGroupDetail | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
-
-  useFocusEffect(useCallback(() => {
-    // A menu reset leaves no native history. Consume back while this screen is focused.
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      router.replace('/(app)/groups');
-      return true;
-    });
-    return () => subscription.remove();
-  }, []));
 
   const load = useCallback(async () => {
     setStatus('loading');
@@ -105,7 +94,7 @@ export default function GroupDetailScreen() {
                 accessibilityRole="tab"
                 accessibilityLabel={item.label}
                 accessibilityState={{ selected }}
-                onPress={() => setTab(item.id)}
+                onPress={() => router.setParams({ view: item.id })}
                 style={[styles.tab, selected && styles.tabOn]}
               >
                 <Ionicons

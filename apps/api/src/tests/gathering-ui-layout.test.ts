@@ -20,6 +20,12 @@ describe('모임 화면 배치', () => {
     expect(hardwareBackDestination('/groups/group-1', true)).toBe('/(app)/groups');
     expect(hardwareBackDestination('/groups/group-1/settings', false)).toBe('/(app)/groups/group-1');
     expect(hardwareBackDestination('/groups/group-1/manage', false)).toBe('/(app)/groups/group-1');
+    expect(hardwareBackDestination('/groups/group-1/members/m1/sponsorships', false)).toBe(
+      '/(app)/groups/group-1?view=members',
+    );
+    expect(hardwareBackDestination('/groups/group-1/albums/event/ev1', false)).toBe(
+      '/(app)/groups/group-1?view=photos',
+    );
     expect(hardwareBackDestination('/groups/group-1/events/event-1', true)).toBeNull();
     expect(hardwareBackDestination('/profile', false)).toBe('/(app)/groups');
     expect(hardwareBackDestination('/calendar', false)).toBe('/(app)/groups');

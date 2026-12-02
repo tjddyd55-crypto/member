@@ -438,3 +438,30 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 | 2026-12-01 02:29 KST | 비로그인 GET 스모크 | `/api/gathering/groups`, `/home`, `/finance`, `/finance/archive`, `/finance/years/2026/ledger`, `ledger?type=sponsorship`, `/sponsorships` | PASS | 모두 401 `UNAUTHORIZED` (`인증이 필요합니다.`). 쓰기 요청 없음 |
 | 2026-12-01 | 인증 GET 스모크(`/home`, finance 요약, ledger, archive) | 기존 Dev 테스트 계정 | BLOCKED | 박스에 기존 Dev 모임 테스트 계정 자격증명 없음. 신규 계정 미생성(쓰기 금지). Prod 심사용 계정 미사용 |
 | 2026-12-01 | production `gathering-api` 배포 설정(REL용, 읽기 전용) | describe-service (production env, 설정만) | 확인 | preDeployCommand `npm run db:migrate:deploy`(스크립트는 `prisma migrate deploy --schema prisma/schema.prisma`), startCommand `npm run start -w @member/api`, branch `main`, healthcheck `/health`. 설정·배포·DB 변경 없음. 최근 production 배포는 2026-11-28 17:37 KST SUCCESS(이번 작업에서 미접촉) |
+
+## STEP02 PR104 — 모임 뒤로가기 검증·보완 (Issue #103, 2026-12-02)
+
+브랜치 `fix/issue-103-gathering-tab-back` · `origin/develop`(`7ebcb91`) rebase 후 수정 · 서버 런타임 변경 없음.
+
+| 명령 | 결과 | 증빙 |
+|---|---|---|
+| `npm test` (env.sh, 로컬 Postgres) | PASS | 70 files / **588** tests |
+| `npm run typecheck` | PASS | 종료 코드 0 |
+| `npm run lint` | PASS | 종료 코드 0 |
+
+### 경로별 뒤로 동작 (코드 추적 + 단위·소스 테스트)
+
+| # | 경로 | Android 하드웨어 (AppChrome) | 앱 헤더 뒤로 | iOS 스와이프 (Stack) | 수정 |
+|---|---|---|---|---|---|
+| 1 | 모임 목록 → 모임 홈 → **회원 탭** → 뒤로 → **같은 모임 홈**(view=home) | `shouldReturnToGroupHome` → `setParams({ view:'home' })` | 하단 탭 화면: 전용 헤더 뒤로 없음(드로어·하드웨어만) | `headerShown:false` Stack 기본 제스처; 탭 URL은 `?view=` 유지 | 없음(기존) |
+| 2 | **사진 탭** → 뒤로 → 모임 홈 | 동일 | 동일 | 동일 | 없음 |
+| 3 | **일정 탭** → 뒤로 → 모임 홈 | 동일 | 동일 | 동일 | 없음 |
+| 4 | **회계 탭** → 뒤로 → 모임 홈 | 동일 | 동일 | 동일 | 없음 |
+| 5 | **자료실 탭** → 뒤로 → 모임 홈 | 동일 (`documents` 라우트는 `?view=documents` 리다이렉트) | 동일 | 동일 | 없음 |
+| 6 | **회원 상세**(찬조·협찬) → 회원 탭 | 스택 있음: `null`(네이티브 pop). 없음: `hardwareBackDestination` → `?view=members` | 닫기: `router.back()` | pop 시 회원 탭 유지(진입 스택 가정) | **보완** (`groupHomeHref`·`groupTabBackView`) |
+| 7 | **사진 상세**(앨범/폴더) → 사진 탭 | 스택 없음: `?view=photos` | `AlbumGallery` 헤더: `back` 또는 `groupHomeHref` | pop 또는 폴백 | **보완** (헤더·하드웨어 view 복원) |
+| 8 | **일정 상세** → 일정 탭 | 스택 없음: `?view=schedule` | `[eventId].tsx` 헤더 동일 규칙 | pop 또는 폴백 | **보완** |
+| 9 | **회계 상세**/입력(`finance/add` 등) → 진입 화면 | 스택 있음: pop(`EntryFormScreen` 등). 없음: `?view=finance` | 폼·상세는 `router.back()` (EntryForm 변경 없음) | pop | **보완** (하드웨어·탭 view만; `/finance/*`는 `/events`보다 먼저 매칭) |
+| 10 | **모임 홈**(view=home) → 전체 모임 목록 | `hardwareBackDestination` → `/(app)/groups` | 전역 헤더에 뒤로 아이콘 없음 | 단일 화면이면 제스처 무발; reset 진입 후 스택 1칸이면 하드웨어와 동일 규칙 | 없음 |
+
+실기기: Android **NOT_RUN(PENDING)**(상위 에이전트) · iOS **NOT_RUN** (B-005).

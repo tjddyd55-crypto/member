@@ -27,6 +27,7 @@ export function BasicSection({ groupId }: { groupId: string }) {
 
   const selectedYear = useRef<number | undefined>(undefined);
   const hasData = useRef(false);
+  const serverName = useRef('');
   const read = useCallback(async (year?: number) => {
     if (year !== undefined) selectedYear.current = year;
     setMessage('');
@@ -38,7 +39,10 @@ export function BasicSection({ groupId }: { groupId: string }) {
       ]);
       setGroup(nextGroup);
       setSummary(nextSummary);
-      setName(nextGroup.name);
+      // 저장하지 않은 이름 입력은 연도 선택·초대 승인 토글 등 다른 갱신으로 덮어쓰지 않는다.
+      const previous = serverName.current;
+      setName((draft) => (draft === previous ? nextGroup.name : draft));
+      serverName.current = nextGroup.name;
       setApproval(nextGroup.inviteRequiresApproval);
       hasData.current = true;
       setStatus('ready');
@@ -65,6 +69,7 @@ export function BasicSection({ groupId }: { groupId: string }) {
       const next = await api.updateGroup(groupId, { name: trimmedName });
       setGroup(next);
       setName(next.name);
+      serverName.current = next.name;
       toast('저장되었습니다');
     } catch (caught) {
       setNameError(caught instanceof Error ? caught.message : '모임 이름을 저장하지 못했습니다.');

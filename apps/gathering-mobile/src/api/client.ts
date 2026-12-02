@@ -254,6 +254,90 @@ export type LocalAdminImportCommitResponse = {
   profileIds: string[];
 };
 
+export type AdminDuplicateReason = 'memberNumber' | 'phone' | 'nameBirth';
+
+export type AdminDuplicateProfileView = {
+  memberProfileId: string;
+  name: string;
+  memberNumber: string | null;
+  phoneMasked: string | null;
+  linked: boolean;
+};
+
+export type AdminDuplicateGroup = {
+  groupId: string;
+  reasons: AdminDuplicateReason[];
+  profiles: AdminDuplicateProfileView[];
+};
+
+export type AdminDuplicateCandidatesResponse = {
+  autoMerge: false;
+  groups: AdminDuplicateGroup[];
+};
+
+export type AdminUnlinkedMembershipItem = {
+  membershipId: string;
+  displayName: string | null;
+  phoneMasked: string | null;
+  role: string;
+  suggestionCount: number;
+};
+
+export type AdminUnlinkedMembershipsResponse = {
+  items: AdminUnlinkedMembershipItem[];
+  nextCursor: string | null;
+};
+
+export type AdminProfileLinkSuggestionReason = 'phone' | 'name';
+
+export type AdminProfileLinkConfidence = 'HIGH' | 'MEDIUM' | 'LOW';
+
+export type AdminProfileLinkSuggestionItem = {
+  memberProfileId: string;
+  name: string;
+  memberNumber: string | null;
+  phoneMasked: string | null;
+  reasons: AdminProfileLinkSuggestionReason[];
+  confidence: AdminProfileLinkConfidence;
+};
+
+export type AdminProfileLinkSuggestionsResponse = {
+  requiresAdminConfirmation: true;
+  items: AdminProfileLinkSuggestionItem[];
+};
+
+export type AdminProfileLinkCandidateItem = {
+  memberProfileId: string;
+  name: string;
+  memberNumber: string | null;
+  phoneMasked: string | null;
+};
+
+export type AdminProfileLinkCandidatesResponse = {
+  items: AdminProfileLinkCandidateItem[];
+};
+
+export type AdminProfileLinkBody = {
+  memberProfileId: string;
+  identityVerified: true;
+  verificationNote: string;
+};
+
+export type AdminProfileLinkPostResponse = {
+  membership: { id: string; memberProfileId: string | null };
+};
+
+export type AdminProfileLinkHistoryItem = {
+  action: 'LINKED' | 'UNLINKED';
+  createdAt: string;
+  verificationNote: string;
+  actedByDisplayName: string | null;
+};
+
+export type AdminProfileLinkHistoryResponse = {
+  items: AdminProfileLinkHistoryItem[];
+};
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -1299,6 +1383,37 @@ export const api = {
     return request<{ createdCount: number; skippedCount: number; profileIds: string[] }>(
       `/api/local/${localId}/admin/member-profiles/import/commit`,
       { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  adminListDuplicateCandidates(localId: string) {
+    return request<AdminDuplicateCandidatesResponse>(`/api/local/${localId}/admin/duplicate-candidates`);
+  },
+  adminListUnlinkedMemberships(localId: string, query?: { limit?: number; cursor?: string }) {
+    const params = new URLSearchParams();
+    if (query?.limit != null) params.set('limit', String(query.limit));
+    if (query?.cursor) params.set('cursor', query.cursor);
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return request<AdminUnlinkedMembershipsResponse>(`/api/local/${localId}/admin/unlinked-memberships${suffix}`);
+  },
+  adminListProfileLinkSuggestions(localId: string, membershipId: string) {
+    return request<AdminProfileLinkSuggestionsResponse>(
+      `/api/local/${localId}/admin/members/${membershipId}/profile-link-suggestions`,
+    );
+  },
+  adminListProfileLinkCandidates(localId: string, q: string) {
+    return request<AdminProfileLinkCandidatesResponse>(
+      `/api/local/${localId}/admin/profile-link-candidates?q=${encodeURIComponent(q)}`,
+    );
+  },
+  adminPostMemberProfileLink(localId: string, membershipId: string, body: AdminProfileLinkBody) {
+    return request<AdminProfileLinkPostResponse>(
+      `/api/local/${localId}/admin/members/${membershipId}/profile-link`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  adminListProfileLinkHistory(localId: string, membershipId: string) {
+    return request<AdminProfileLinkHistoryResponse>(
+      `/api/local/${localId}/admin/members/${membershipId}/profile-link-history`,
     );
   },
 };

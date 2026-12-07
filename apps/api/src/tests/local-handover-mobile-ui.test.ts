@@ -65,6 +65,9 @@ describe('local-handover · 라우트·링크', () => {
     const pane = readFileSync(new URL('src/features/local/SuccessorPlansPane.tsx', mobile), 'utf8');
     expect(pane).toContain('지정된 차기 회장이 없습니다');
     expect(pane).toContain('localPreviewSuccessorPlan');
+    expect(pane).toContain('Promise.allSettled');
+    expect(pane).toContain('getLocalMyProfile');
+    expect(pane).toMatch(/const q = memberQuery\.trim\(\);\s*setSelectedMemberId\(null\);/);
   });
 
   it('홈·관리 허브 링크', () => {

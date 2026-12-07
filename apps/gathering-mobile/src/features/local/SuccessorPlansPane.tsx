@@ -78,13 +78,22 @@ export function SuccessorPlansPane({ localId, membershipRole }: Props) {
       if (!options?.silent) setLoadStatus('loading');
       setLoadMessage('');
       try {
-        const [listRes, mine] = await Promise.all([
+        const [listOutcome, mineOutcome] = await Promise.allSettled([
           api.localListSuccessorPlans(localId, { organization, targetYear }),
           api.getLocalMyProfile(localId),
         ]);
         if (run !== loadGeneration.current) return;
-        setItems(listRes.items);
-        setMyProfileId(mine.profile.id);
+        if (listOutcome.status === 'rejected') {
+          setLoadMessage(
+            resolveLocalHandoverError(listOutcome.reason, '차기 회장 지정 목록을 불러오지 못했습니다.'),
+          );
+          setLoadStatus('error');
+          return;
+        }
+        setItems(listOutcome.value.items);
+        setMyProfileId(
+          mineOutcome.status === 'fulfilled' ? mineOutcome.value.profile.id : null,
+        );
         setLoadStatus('ready');
       } catch (error) {
         if (run !== loadGeneration.current) return;
@@ -103,6 +112,7 @@ export function SuccessorPlansPane({ localId, membershipRole }: Props) {
 
   const runMemberSearch = useCallback(async () => {
     const q = memberQuery.trim();
+    setSelectedMemberId(null);
     if (q.length < 1) {
       setMemberResults([]);
       return;

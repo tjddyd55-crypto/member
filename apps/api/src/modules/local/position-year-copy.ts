@@ -90,8 +90,13 @@ function metaMatchesFilters(
     if (!years.includes(filters.year)) return false;
   }
   if (filters.memberProfileId !== undefined) {
-    const memberId = meta.memberProfileId ?? meta.previousMemberProfileId;
-    if (memberId !== filters.memberProfileId) return false;
+    // A replacement event concerns both the new and the previous member.
+    if (
+      meta.memberProfileId !== filters.memberProfileId &&
+      meta.previousMemberProfileId !== filters.memberProfileId
+    ) {
+      return false;
+    }
   }
   if (filters.positionId !== undefined && meta.positionId !== filters.positionId) return false;
   return true;
@@ -113,6 +118,7 @@ function historyEntryFromRow(row: {
     year: meta?.year ?? null,
     positionId: meta?.positionId ?? null,
     memberProfileId: meta?.memberProfileId ?? null,
+    previousMemberProfileId: meta?.previousMemberProfileId ?? null,
     assignmentId: meta?.assignmentId ?? null,
     source: meta?.source ?? null,
     fromYear: meta?.fromYear ?? null,
@@ -162,6 +168,7 @@ async function listPositionHistory(
   let lastScanned: { createdAt: Date; id: string } | null = cursorRow;
   const maxScans = hasMetaFilter ? 20 : 1;
   let scans = 0;
+  let exhausted = false;
 
   while (items.length < limit + 1 && scans < maxScans) {
     scans += 1;
@@ -184,7 +191,10 @@ async function listPositionHistory(
       },
     });
 
-    if (!rows.length) break;
+    if (!rows.length) {
+      exhausted = true;
+      break;
+    }
 
     for (const row of rows) {
       if (row.localId !== localId) continue;
@@ -196,19 +206,29 @@ async function listPositionHistory(
 
     const tail = rows[rows.length - 1]!;
     lastScanned = { createdAt: tail.createdAt, id: tail.id };
-    if (rows.length < batchSize) break;
+    if (rows.length < batchSize) {
+      exhausted = true;
+      break;
+    }
     if (!hasMetaFilter) break;
   }
 
   const hasMore = items.length > limit;
   const page = hasMore ? items.slice(0, limit) : items;
-  const nextCursor = hasMore && page.length > 0 ? page[page.length - 1]!.id : null;
+  // The scan cap stopped us before enough matches were found and older rows may remain:
+  // continue from the last scanned row instead of reporting a (wrongly) complete result.
+  const capped = !hasMore && !exhausted && hasMetaFilter && scans >= maxScans;
+  const nextCursor = hasMore && page.length > 0
+    ? page[page.length - 1]!.id
+    : capped && lastScanned && lastScanned !== cursorRow
+      ? lastScanned.id
+      : null;
 
   return {
     items: page,
     nextCursor,
-    // Meta filters are applied after the DB index on (localId, action); very large logs may require paging with cursor.
-    scanLimited: hasMetaFilter && scans >= maxScans && hasMore,
+    // Meta filters are applied after the DB filter on (localId, action); a capped scan returns a cursor to continue.
+    scanLimited: capped,
   };
 }
 

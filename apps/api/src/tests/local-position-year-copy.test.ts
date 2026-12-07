@@ -494,4 +494,128 @@ describe('로컬 직책 연도 복사·이력(P4-04)', () => {
       }
     }
   });
+
+  it('배정 교체(회원 A→B) 이력은 memberProfileId=A 필터로 조회되고 previousMemberProfileId 는 A 이다', async () => {
+    const swapYear = 2066;
+    await call('PUT', `/years/${swapYear}/slots`, {
+      slots: [{ positionId: viceId, capacity: 3, sortOrder: 20 }],
+    });
+    const assigned = await call('POST', `/years/${swapYear}/assignments`, {
+      positionId: viceId,
+      memberProfileId,
+      note: 'A회원 가상 배정',
+    });
+    expect(assigned.statusCode).toBe(201);
+    const assignmentId = assigned.json().assignment.assignmentId as string;
+
+    const replaced = await call('PATCH', `/years/${swapYear}/assignments/${assignmentId}`, {
+      memberProfileId: memberBProfileId,
+    });
+    expect(replaced.statusCode).toBe(200);
+
+    const history = await call('GET', `/history?memberProfileId=${memberProfileId}`);
+    expect(history.statusCode).toBe(200);
+    const updated = (history.json().items as Array<{
+      action: string;
+      assignmentId: string | null;
+      previousMemberProfileId: string | null;
+    }>).find(
+      (item) =>
+        item.action === 'LOCAL_POSITION_ASSIGNMENT_UPDATED' && item.assignmentId === assignmentId,
+    );
+    expect(updated).toBeDefined();
+    expect(updated!.previousMemberProfileId).toBe(memberProfileId);
+  });
+
+  it('메타 필터 스캔 상한: 비매칭 감사 로그 100건 이상 뒤 매칭 1건은 cursor·scanLimited 로 이어서 조회된다', async () => {
+    const SCAN_NOISE_COUNT = 110;
+    const decoyPositionId = randomUUID();
+    const noiseMarker = `${fixture}-history-scan-noise`;
+    const matchMarker = `${fixture}-history-scan-match`;
+    const scanYear = 2092;
+    const anchorMs = Date.now() + 86_400_000;
+    const matchingCreatedAt = new Date(anchorMs - 60_000);
+    let matchingLogId: string | undefined;
+
+    try {
+      const matching = await prisma.auditLog.create({
+        data: {
+          action: 'LOCAL_POSITION_ASSIGNED',
+          localId,
+          actorUserId: admin.id,
+          createdAt: matchingCreatedAt,
+          metaJson: JSON.stringify({
+            assignmentId: randomUUID(),
+            positionId: chairId,
+            memberProfileId,
+            year: scanYear,
+            _testMarker: matchMarker,
+          }),
+        },
+      });
+      matchingLogId = matching.id;
+
+      await prisma.auditLog.createMany({
+        data: Array.from({ length: SCAN_NOISE_COUNT }, (_, index) => ({
+          action: 'LOCAL_POSITION_ASSIGNED',
+          localId,
+          actorUserId: admin.id,
+          createdAt: new Date(anchorMs + index * 1000),
+          metaJson: JSON.stringify({
+            assignmentId: randomUUID(),
+            positionId: decoyPositionId,
+            memberProfileId: randomUUID(),
+            year: scanYear + 1,
+            _testMarker: noiseMarker,
+          }),
+        })),
+      });
+
+      let cursor: string | undefined;
+      let found: { id: string; positionId: string | null } | undefined;
+      const maxPages = 15;
+
+      for (let page = 0; page < maxPages; page += 1) {
+        const path =
+          cursor === undefined
+            ? `/history?positionId=${chairId}&limit=1`
+            : `/history?positionId=${chairId}&limit=1&cursor=${cursor}`;
+        const res = await call('GET', path);
+        expect(res.statusCode).toBe(200);
+        const body = res.json() as {
+          items: Array<{ id: string; positionId: string | null }>;
+          nextCursor: string | null;
+          scanLimited?: boolean;
+        };
+
+        if (page === 0) {
+          expect(body.items).toHaveLength(0);
+          expect(body.scanLimited).toBe(true);
+          expect(body.nextCursor).toBeTruthy();
+        }
+
+        const hit = body.items.find((item) => item.id === matchingLogId);
+        if (hit) {
+          found = hit;
+          break;
+        }
+
+        expect(body.nextCursor).toBeTruthy();
+        cursor = body.nextCursor!;
+        if (body.scanLimited !== true && body.items.length === 0) {
+          break;
+        }
+      }
+
+      expect(found).toBeDefined();
+      expect(found!.positionId).toBe(chairId);
+    } finally {
+      await prisma.auditLog.deleteMany({
+        where: { localId, metaJson: { contains: noiseMarker } },
+      });
+      if (matchingLogId) {
+        await prisma.auditLog.deleteMany({ where: { id: matchingLogId } });
+      }
+    }
+  });
 });

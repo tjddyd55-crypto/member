@@ -1,0 +1,304 @@
+import type { Prisma } from '@prisma/client';
+import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { AppError } from '../../lib/errors.js';
+import { prisma } from '../../lib/prisma.js';
+import {
+  GRANTABLE_PERMISSION_KEYS,
+  activePermissionGrantWhere,
+  localPermissionGuard,
+  type GrantableLocalPermissionKey,
+} from './access.js';
+
+type LocalParams = { Params: { localId: string } };
+type GrantParams = { Params: { localId: string; grantId: string } };
+
+const grantableKeySchema = z.enum(GRANTABLE_PERMISSION_KEYS);
+
+function parseGrantablePermissionKey(raw: string): GrantableLocalPermissionKey {
+  if (raw === 'admin.grant') {
+    throw new AppError(400, 'PERMISSION_KEY_NOT_GRANTABLE', '이 권한 키는 부여할 수 없습니다.');
+  }
+  const parsed = grantableKeySchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new AppError(400, 'PERMISSION_KEY_INVALID', '지원하지 않는 권한 키입니다.');
+  }
+  return parsed.data;
+}
+
+const createBodySchema = z
+  .object({
+    membershipId: z.string().min(1),
+    permissionKey: z.string().min(1),
+    startsAt: z.coerce.date().optional(),
+    endsAt: z.coerce.date().optional(),
+    note: z.string().trim().max(200).optional(),
+  })
+  .strict()
+  .superRefine((body, ctx) => {
+    const startsAt = body.startsAt ?? new Date();
+    if (body.endsAt !== undefined) {
+      if (body.endsAt <= startsAt) {
+        ctx.addIssue({ code: 'custom', message: 'endsAt must be after startsAt', path: ['endsAt'] });
+      }
+      if (body.endsAt.getTime() <= Date.now()) {
+        ctx.addIssue({ code: 'custom', message: 'endsAt must be in the future', path: ['endsAt'] });
+      }
+    }
+  });
+
+const listQuerySchema = z
+  .object({
+    membershipId: z.string().min(1).optional(),
+    includeInactive: z
+      .union([z.literal('true'), z.literal('false'), z.boolean()])
+      .optional()
+      .transform((v) => v === true || v === 'true'),
+  })
+  .strict();
+
+export type PermissionGrantStatus = 'ACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'REVOKED';
+
+function grantStatus(
+  row: { startsAt: Date; endsAt: Date | null; revokedAt: Date | null },
+  now: Date,
+): PermissionGrantStatus {
+  if (row.revokedAt) return 'REVOKED';
+  if (row.startsAt > now) return 'SCHEDULED';
+  if (row.endsAt && row.endsAt <= now) return 'EXPIRED';
+  return 'ACTIVE';
+}
+
+function grantNotFound() {
+  return new AppError(404, 'PERMISSION_GRANT_NOT_FOUND', '권한 부여 기록을 찾을 수 없습니다.');
+}
+
+function membershipNotFound() {
+  return new AppError(404, 'LOCAL_MEMBERSHIP_NOT_FOUND', '로컬 멤버십이 없습니다.');
+}
+
+type GrantTx = Pick<typeof prisma, 'localPermissionGrant' | 'localMembership' | 'auditLog' | '$executeRaw'>;
+
+async function lockPermissionGrantScope(
+  tx: GrantTx,
+  localId: string,
+  membershipId: string,
+  permissionKey: string,
+) {
+  const scopeKey = `local-perm-grant:${localId}:${membershipId}:${permissionKey}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
+}
+
+async function assertGrantTarget(
+  tx: GrantTx,
+  localId: string,
+  membershipId: string,
+  actorMembershipId: string,
+) {
+  const target = await tx.localMembership.findFirst({
+    where: { id: membershipId, localId },
+    select: { id: true, role: true, status: true },
+  });
+  if (!target) {
+    throw membershipNotFound();
+  }
+  if (target.status !== 'ACTIVE') {
+    throw new AppError(409, 'LOCAL_MEMBER_NOT_ACTIVE', '활성 로컬 회원만 권한을 부여할 수 있습니다.');
+  }
+  if (target.role !== 'MEMBER') {
+    throw new AppError(409, 'PERMISSION_GRANT_TARGET_INELIGIBLE', '일반 회원만 권한 부여 대상이 될 수 있습니다.');
+  }
+  if (target.id === actorMembershipId) {
+    throw new AppError(409, 'PERMISSION_GRANT_SELF', '본인에게 권한을 부여할 수 없습니다.');
+  }
+}
+
+async function createPermissionGrant(
+  localId: string,
+  actorUserId: string,
+  actorMembershipId: string,
+  body: z.infer<typeof createBodySchema>,
+) {
+  const permissionKey = parseGrantablePermissionKey(body.permissionKey);
+  const startsAt = body.startsAt ?? new Date();
+  const now = new Date();
+
+  return prisma.$transaction(async (tx) => {
+    await assertGrantTarget(tx, localId, body.membershipId, actorMembershipId);
+    await lockPermissionGrantScope(tx, localId, body.membershipId, permissionKey);
+
+    const existing = await tx.localPermissionGrant.findFirst({
+      where: activePermissionGrantWhere(localId, body.membershipId, permissionKey, now),
+      select: { id: true },
+    });
+    if (existing) {
+      throw new AppError(409, 'PERMISSION_GRANT_EXISTS', '동일 회원에게 이미 유효한 권한이 있습니다.');
+    }
+
+    const grant = await tx.localPermissionGrant.create({
+      data: {
+        localId,
+        membershipId: body.membershipId,
+        permissionKey,
+        grantedByUserId: actorUserId,
+        startsAt,
+        endsAt: body.endsAt ?? null,
+        note: body.note ?? null,
+      },
+      select: {
+        id: true,
+        membershipId: true,
+        permissionKey: true,
+        startsAt: true,
+        endsAt: true,
+        revokedAt: true,
+        note: true,
+        createdAt: true,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        action: 'LOCAL_PERMISSION_GRANTED',
+        localId,
+        actorUserId,
+        targetType: 'LocalPermissionGrant',
+        targetId: grant.id,
+        metaJson: JSON.stringify({
+          grantId: grant.id,
+          permissionKey: grant.permissionKey,
+          startsAt: grant.startsAt.toISOString(),
+          endsAt: grant.endsAt?.toISOString() ?? null,
+        }),
+      },
+    });
+
+    return {
+      grant: {
+        ...grant,
+        status: grantStatus(grant, now),
+      },
+    };
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+async function revokePermissionGrant(localId: string, grantId: string, actorUserId: string) {
+  return prisma.$transaction(async (tx) => {
+    const grant = await tx.localPermissionGrant.findFirst({
+      where: { id: grantId, localId },
+      select: {
+        id: true,
+        permissionKey: true,
+        startsAt: true,
+        endsAt: true,
+        revokedAt: true,
+      },
+    });
+    if (!grant) {
+      throw grantNotFound();
+    }
+    if (grant.revokedAt) {
+      return { grant: { id: grant.id, revokedAt: grant.revokedAt } };
+    }
+
+    const revokedAt = new Date();
+    const updated = await tx.localPermissionGrant.update({
+      where: { id: grant.id },
+      data: { revokedAt, revokedByUserId: actorUserId },
+      select: { id: true, revokedAt: true },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        action: 'LOCAL_PERMISSION_REVOKED',
+        localId,
+        actorUserId,
+        targetType: 'LocalPermissionGrant',
+        targetId: grant.id,
+        metaJson: JSON.stringify({
+          grantId: grant.id,
+          permissionKey: grant.permissionKey,
+          startsAt: grant.startsAt.toISOString(),
+          endsAt: grant.endsAt?.toISOString() ?? null,
+        }),
+      },
+    });
+
+    return { grant: updated };
+  }, { isolationLevel: 'ReadCommitted' });
+}
+
+async function listPermissionGrants(
+  localId: string,
+  query: z.infer<typeof listQuerySchema>,
+) {
+  const now = new Date();
+  const where: Prisma.LocalPermissionGrantWhereInput = {
+    localId,
+    ...(query.membershipId ? { membershipId: query.membershipId } : {}),
+  };
+
+  const rows = await prisma.localPermissionGrant.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+    select: {
+      id: true,
+      membershipId: true,
+      permissionKey: true,
+      startsAt: true,
+      endsAt: true,
+      revokedAt: true,
+      note: true,
+      membership: {
+        select: {
+          memberProfile: { select: { name: true } },
+        },
+      },
+    },
+  });
+
+  const items = rows
+    .map((row) => {
+      const status = grantStatus(row, now);
+      return {
+        id: row.id,
+        membershipId: row.membershipId,
+        memberName: row.membership.memberProfile?.name ?? null,
+        permissionKey: row.permissionKey,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        revokedAt: row.revokedAt,
+        status,
+        note: row.note,
+      };
+    })
+    .filter((item) => query.includeInactive || item.status === 'ACTIVE' || item.status === 'SCHEDULED');
+
+  return { items };
+}
+
+export const localPermissionGrantRoutes: FastifyPluginAsync = async (app) => {
+  const grantAdmin = { preHandler: [app.authenticateGathering, localPermissionGuard('admin.grant')] };
+  const base = '/api/local/:localId/permission-grants';
+
+  app.post<LocalParams>(base, grantAdmin, async (request) => {
+    const { localId, userId, membershipId } = request.localAccess!;
+    return createPermissionGrant(
+      localId,
+      userId,
+      membershipId,
+      createBodySchema.parse(request.body),
+    );
+  });
+
+  app.delete<GrantParams>(`${base}/:grantId`, grantAdmin, async (request) => {
+    const { localId, userId } = request.localAccess!;
+    return revokePermissionGrant(localId, request.params.grantId, userId);
+  });
+
+  app.get<LocalParams>(base, grantAdmin, async (request) => {
+    const localId = request.localAccess!.localId;
+    return listPermissionGrants(localId, listQuerySchema.parse(request.query));
+  });
+};

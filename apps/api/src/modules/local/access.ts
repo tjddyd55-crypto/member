@@ -1,5 +1,5 @@
 // PHASE 5(P5-01)에서 직책과 분리된 권한 부여 기록 테이블로 교체. 직책을 받았다고 자동 권한 없음.
-import type { MembershipRole, MembershipStatus } from '@prisma/client';
+import type { MembershipRole, MembershipStatus, Prisma } from '@prisma/client';
 import type { FastifyRequest } from 'fastify';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
@@ -12,6 +12,17 @@ export type LocalPermissionKey =
   | 'documents.manage'
   | 'sms.manage'
   | 'admin.grant';
+
+export const GRANTABLE_PERMISSION_KEYS = [
+  'members.approve',
+  'members.manage',
+  'positions.manage',
+  'notices.manage',
+  'documents.manage',
+  'sms.manage',
+] as const satisfies readonly LocalPermissionKey[];
+
+export type GrantableLocalPermissionKey = (typeof GRANTABLE_PERMISSION_KEYS)[number];
 
 type LocalAccess = {
   userId: string;
@@ -30,6 +41,44 @@ const membershipErrors = {
 
 function forbidden(code: string) {
   return new AppError(403, code, '로컬에 접근할 수 없습니다.');
+}
+
+export function activePermissionGrantWhere(
+  localId: string,
+  membershipId: string,
+  permissionKey: string,
+  now: Date,
+): Prisma.LocalPermissionGrantWhereInput {
+  return {
+    localId,
+    membershipId,
+    permissionKey,
+    revokedAt: null,
+    startsAt: { lte: now },
+    OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+  };
+}
+
+export async function hasLocalPermission(
+  access: LocalAccess,
+  key: LocalPermissionKey,
+  now = new Date(),
+): Promise<boolean> {
+  if (access.role === 'LOCAL_OWNER') {
+    return true;
+  }
+  // admin.grant 는 소유자만. LOCAL_ADMIN 전체 권한은 전환기 호환(P5-04에서 정리 예정).
+  if (key === 'admin.grant') {
+    return false;
+  }
+  if (access.role === 'LOCAL_ADMIN') {
+    return true;
+  }
+  const grant = await prisma.localPermissionGrant.findFirst({
+    where: activePermissionGrantWhere(access.localId, access.membershipId, key, now),
+    select: { id: true },
+  });
+  return grant !== null;
 }
 
 export async function requireLocalMember(request: FastifyRequest, localId: string): Promise<LocalAccess> {
@@ -67,11 +116,10 @@ export async function requireLocalMember(request: FastifyRequest, localId: strin
   return { userId, localId, membershipId: membership.id, role: membership.role, memberProfileId: membership.memberProfileId };
 }
 
-export function requireLocalPermission(access: LocalAccess, key: LocalPermissionKey): void {
-  if (access.role === 'LOCAL_OWNER' || (access.role === 'LOCAL_ADMIN' && key !== 'admin.grant')) {
-    return;
+export async function requireLocalPermission(access: LocalAccess, key: LocalPermissionKey, now = new Date()): Promise<void> {
+  if (!(await hasLocalPermission(access, key, now))) {
+    throw forbidden('LOCAL_FORBIDDEN');
   }
-  throw forbidden('LOCAL_FORBIDDEN');
 }
 
 type LocalRequest = FastifyRequest<{ Params: { localId: string } }>;
@@ -83,7 +131,7 @@ export async function localMemberGuard(request: LocalRequest): Promise<void> {
 export function localPermissionGuard(key: LocalPermissionKey) {
   return async (request: LocalRequest): Promise<void> => {
     const access = await requireLocalMember(request, request.params.localId);
-    requireLocalPermission(access, key);
+    await requireLocalPermission(access, key);
     request.localAccess = access;
   };
 }

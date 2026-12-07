@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -81,6 +81,9 @@ export function PositionRosterPane() {
   const [status, setStatus] = useState<LoadStatus>('idle');
   const [message, setMessage] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const rosterRequestSeq = useRef(0);
+  const organizationRef = useRef(organization);
+  organizationRef.current = organization;
 
   const loadLocal = useCallback(async () => {
     setGateStatus('loading');
@@ -111,31 +114,35 @@ export function PositionRosterPane() {
   const fetchRoster = useCallback(
     async (fromRefresh = false, yearOverride?: number | null) => {
       if (!localId) return;
+      rosterRequestSeq.current += 1;
+      const requestId = rosterRequestSeq.current;
+      const requestOrganization = organization;
+      const yearArg = yearOverride === undefined ? selectedYear ?? undefined : yearOverride ?? undefined;
       if (!fromRefresh) {
         setStatus('loading');
         setMessage('');
       }
       try {
-        const yearArg = yearOverride === undefined ? selectedYear ?? undefined : yearOverride ?? undefined;
         const response = await api.localPositionRoster(localId, {
-          organization,
+          organization: requestOrganization,
           ...(yearArg != null ? { year: yearArg } : {}),
         });
+        if (requestId !== rosterRequestSeq.current) return;
+        if (response.organization !== organizationRef.current) return;
         setRoster(response);
-        if (yearOverride === undefined) {
-          setSelectedYear(response.year);
-        } else {
-          setSelectedYear(response.year);
-        }
+        setSelectedYear(response.year);
         setStatus('ready');
       } catch (error) {
+        if (requestId !== rosterRequestSeq.current) return;
         setMessage(offlineMessage(error));
         setStatus('error');
         if (!fromRefresh) {
           setRoster(null);
         }
       } finally {
-        setRefreshing(false);
+        if (requestId === rosterRequestSeq.current) {
+          setRefreshing(false);
+        }
       }
     },
     [localId, organization, selectedYear],

@@ -98,6 +98,35 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
   const [positionHistory, setPositionHistory] = useState<LocalMemberPositionHistoryItem[] | null>(null);
 
   const hasProfile = useRef(false);
+  const profileRequestSeq = useRef(0);
+  const positionHistoryRequestSeq = useRef(0);
+
+  const loadPositionHistory = useCallback(async () => {
+    positionHistoryRequestSeq.current += 1;
+    const requestId = positionHistoryRequestSeq.current;
+    const requestMemberProfileId = memberProfileId;
+    const requestLocalId = localId;
+    try {
+      const items = await loadMemberPositionHistory(requestLocalId, requestMemberProfileId);
+      if (requestId !== positionHistoryRequestSeq.current) return;
+      if (
+        requestMemberProfileId !== memberProfileId ||
+        requestLocalId !== localId
+      ) {
+        return;
+      }
+      setPositionHistory(items);
+    } catch {
+      if (requestId !== positionHistoryRequestSeq.current) return;
+      if (
+        requestMemberProfileId !== memberProfileId ||
+        requestLocalId !== localId
+      ) {
+        return;
+      }
+      setPositionHistory(null);
+    }
+  }, [localId, memberProfileId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,37 +156,45 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
   const load = useCallback(async () => {
     setMessage('');
     if (!hasProfile.current) setStatus('loading');
+    void loadPositionHistory();
+    profileRequestSeq.current += 1;
+    const requestId = profileRequestSeq.current;
+    const requestMemberProfileId = memberProfileId;
+    const requestLocalId = localId;
     try {
-      const next = await api.getLocalMemberProfile(localId, memberProfileId);
+      const next = await api.getLocalMemberProfile(requestLocalId, requestMemberProfileId);
+      if (requestId !== profileRequestSeq.current) return;
+      if (
+        requestMemberProfileId !== memberProfileId ||
+        requestLocalId !== localId
+      ) {
+        return;
+      }
       setProfile(next);
       hasProfile.current = true;
       setStatus('ready');
     } catch (error) {
+      if (requestId !== profileRequestSeq.current) return;
+      if (
+        requestMemberProfileId !== memberProfileId ||
+        requestLocalId !== localId
+      ) {
+        return;
+      }
       setMessage(offlineMessage(error));
       if (!hasProfile.current) setStatus('error');
     } finally {
-      setRefreshing(false);
+      if (requestId === profileRequestSeq.current) {
+        setRefreshing(false);
+      }
     }
-  }, [localId, memberProfileId]);
+  }, [localId, memberProfileId, loadPositionHistory]);
 
   useEffect(() => {
+    hasProfile.current = false;
+    setPositionHistory(null);
     void load();
   }, [load]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const items = await loadMemberPositionHistory(localId, memberProfileId);
-        if (!cancelled) setPositionHistory(items);
-      } catch {
-        if (!cancelled) setPositionHistory(null);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [localId, memberProfileId]);
 
   if (status === 'loading' && !profile) return <LoadingState />;
   if (status === 'error' && !profile) {

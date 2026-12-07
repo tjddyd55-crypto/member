@@ -78,6 +78,8 @@ describe('position-roster · 모바일 라우트·가드', () => {
     expect(pane).toContain('accessibilityLabel="새로 고침"');
     expect(pane).toContain('등록된 직책 명부가 없습니다.');
     expect(pane).toContain('api.localPositionRoster');
+    expect(pane).toContain('rosterRequestSeq');
+    expect(pane).toContain('organizationRef');
     expect(pane).toContain('LOCAL_COLORS');
     expect(pane).not.toMatch(/#[0-9a-fA-F]{6}/);
 
@@ -86,11 +88,15 @@ describe('position-roster · 모바일 라우트·가드', () => {
     expect(list).toContain('/(app)/local/members/roster');
   });
 
-  it('회원 상세 — 직책 이력 분리 로드', () => {
+  it('회원 상세 — 직책 이력 분리 로드·갱신', () => {
     const detail = readFileSync(new URL('src/features/local/MemberBookDetailPane.tsx', mobileRoot), 'utf8');
     expect(detail).toContain('loadMemberPositionHistory');
+    expect(detail).toContain('loadPositionHistory');
+    expect(detail).toContain('profileRequestSeq');
+    expect(detail).toContain('positionHistoryRequestSeq');
     expect(detail).toContain('formatPositionHistoryLine');
     expect(detail).toContain('직책 이력');
+    expect(detail).toMatch(/void loadPositionHistory\(\)/);
   });
 
   it('헤더·하드웨어 뒤로가기', () => {

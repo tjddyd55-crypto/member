@@ -90,6 +90,46 @@ function forbidden() {
   return new AppError(403, 'LOCAL_FORBIDDEN', '로컬에 접근할 수 없습니다.');
 }
 
+type SecretaryReadScope =
+  | { mode: 'any' }
+  | { mode: 'scoped'; year: number; organization: PositionOrganization };
+
+function queryHasParam(raw: Record<string, unknown>, key: string) {
+  const value = raw[key];
+  return value !== undefined && value !== '';
+}
+
+function resolveSecretaryReadScope(request: Parameters<typeof localMemberGuard>[0]): SecretaryReadScope {
+  const path = request.url.split('?')[0] ?? request.url;
+  const raw = request.query as Record<string, unknown>;
+
+  if (path.endsWith('/secretaries')) {
+    const parsed = listSecretariesQuerySchema.safeParse(request.query);
+    if (parsed.success && queryHasParam(raw, 'year') && queryHasParam(raw, 'organization')) {
+      return {
+        mode: 'scoped',
+        year: parsed.data.year!,
+        organization: parsed.data.organization!,
+      };
+    }
+    return { mode: 'any' };
+  }
+
+  if (path.endsWith('/roster-confirmations')) {
+    const parsed = listConfirmationsQuerySchema.safeParse(request.query);
+    if (parsed.success && parsed.data.year !== undefined && queryHasParam(raw, 'organization')) {
+      return {
+        mode: 'scoped',
+        year: parsed.data.year,
+        organization: parsed.data.organization!,
+      };
+    }
+    return { mode: 'any' };
+  }
+
+  return { mode: 'any' };
+}
+
 async function isSecretaryAssignee(
   localId: string,
   organization: PositionOrganization,
@@ -106,15 +146,34 @@ async function isSecretaryAssignee(
   return row !== null;
 }
 
-async function assertCanReadSecretaryRoster(access: LocalAccess): Promise<void> {
+async function isAnySecretaryAssignee(localId: string, memberProfileId: string | null): Promise<boolean> {
+  if (!memberProfileId) return false;
+  for (const organization of ['ACTIVE', 'OB'] as const) {
+    const positionId = await findSecretaryMasterId(localId, organization);
+    if (!positionId) continue;
+    const row = await prisma.memberPositionHistory.findFirst({
+      where: { localId, memberProfileId, positionMasterId: positionId },
+      select: { id: true },
+    });
+    if (row) return true;
+  }
+  return false;
+}
+
+async function assertCanReadSecretaryRoster(access: LocalAccess, scope: SecretaryReadScope): Promise<void> {
   if (access.role === 'LOCAL_OWNER') {
     return;
   }
   if (await hasLocalPermission(access, 'positions.manage')) {
     return;
   }
-  const year = currentCalendarYear();
-  if (await isSecretaryAssignee(access.localId, 'ACTIVE', year, access.memberProfileId)) {
+  if (scope.mode === 'scoped') {
+    if (await isSecretaryAssignee(access.localId, scope.organization, scope.year, access.memberProfileId)) {
+      return;
+    }
+    throw forbidden();
+  }
+  if (await isAnySecretaryAssignee(access.localId, access.memberProfileId)) {
     return;
   }
   throw forbidden();
@@ -124,7 +183,7 @@ async function secretaryRosterReadGuard(
   request: Parameters<typeof localMemberGuard>[0],
 ): Promise<void> {
   const access = await requireLocalMember(request, request.params.localId);
-  await assertCanReadSecretaryRoster(access);
+  await assertCanReadSecretaryRoster(access, resolveSecretaryReadScope(request));
   request.localAccess = access;
 }
 
@@ -176,6 +235,85 @@ async function resolveMemberMembership(tx: SecretaryTx, localId: string, memberP
     throw new AppError(409, 'LOCAL_MEMBER_NOT_ACTIVE', '활성 로컬 회원만 사무국장으로 지정할 수 있습니다.');
   }
   return { profile, membershipId: profile.membership.id, membershipRole: profile.membership.role };
+}
+
+function overlappingSecretaryGrantWhere(
+  localId: string,
+  membershipId: string,
+  permissionKey: string,
+  newStartsAt: Date,
+  newEndsAt: Date | null,
+): Prisma.LocalPermissionGrantWhereInput {
+  return {
+    localId,
+    membershipId,
+    permissionKey,
+    revokedAt: null,
+    ...(newEndsAt !== null ? { startsAt: { lt: newEndsAt } } : {}),
+    OR: [{ endsAt: null }, { endsAt: { gt: newStartsAt } }],
+  };
+}
+
+async function resolveSecretaryPermissionGrantsInTx(
+  tx: SecretaryTx,
+  params: {
+    localId: string;
+    actorUserId: string;
+    actorMembershipId: string;
+    membershipId: string;
+    permissionKeys: GrantableLocalPermissionKey[];
+  },
+): Promise<Array<{ id: string; permissionKey: string }>> {
+  if (params.permissionKeys.length === 0) {
+    return [];
+  }
+
+  const startsAt = new Date();
+  const endsAt: Date | null = null;
+  const resolvedByKey = new Map<string, { id: string; permissionKey: string }>();
+  const keysToCreate: GrantableLocalPermissionKey[] = [];
+
+  for (const permissionKey of params.permissionKeys) {
+    const existing = await tx.localPermissionGrant.findFirst({
+      where: overlappingSecretaryGrantWhere(
+        params.localId,
+        params.membershipId,
+        permissionKey,
+        startsAt,
+        endsAt,
+      ),
+      select: { id: true, permissionKey: true },
+    });
+    if (existing) {
+      resolvedByKey.set(permissionKey, existing);
+    } else {
+      keysToCreate.push(permissionKey);
+    }
+  }
+
+  if (keysToCreate.length > 0) {
+    const created = await createMemberPermissionGrantsInTx(tx, {
+      localId: params.localId,
+      actorUserId: params.actorUserId,
+      actorMembershipId: params.actorMembershipId,
+      membershipId: params.membershipId,
+      permissionKeys: keysToCreate,
+      recordGrantAudit: false,
+      startsAt,
+      endsAt,
+    });
+    for (const grant of created) {
+      resolvedByKey.set(grant.permissionKey, grant);
+    }
+  }
+
+  return params.permissionKeys.map((key) => {
+    const grant = resolvedByKey.get(key);
+    if (!grant) {
+      throw new AppError(500, 'INTERNAL', '권한 부여 결과를 확인할 수 없습니다.');
+    }
+    return grant;
+  });
 }
 
 async function assertSecretaryCapacity(
@@ -284,17 +422,13 @@ async function appointSecretary(
       select: { id: true },
     });
 
-    const grants =
-      permissionKeys.length > 0
-        ? await createMemberPermissionGrantsInTx(tx, {
-            localId,
-            actorUserId,
-            actorMembershipId,
-            membershipId,
-            permissionKeys,
-            recordGrantAudit: false,
-          })
-        : [];
+    const grants = await resolveSecretaryPermissionGrantsInTx(tx, {
+      localId,
+      actorUserId,
+      actorMembershipId,
+      membershipId,
+      permissionKeys,
+    });
 
     await tx.auditLog.create({
       data: {

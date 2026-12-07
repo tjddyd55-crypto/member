@@ -346,4 +346,125 @@ describe('로컬 사무국장 지정·명부 확정(P5-03)', () => {
     expect(appointedMeta).toHaveProperty('organization');
     expect(appointedMeta).toHaveProperty('permissionKeys');
   });
+
+  it('이미 유효한 그랜트가 있어도 사무국장 지정에 성공하고 기존 그랜트 id를 재사용한다', async () => {
+    const outsiderProfileId = (await prisma.memberProfile.findFirstOrThrow({
+      where: { userId: outsider.id, localId },
+      select: { id: true },
+    })).id;
+    const membership = await prisma.localMembership.findFirstOrThrow({
+      where: { userId: outsider.id, localId },
+      select: { id: true },
+    });
+    const grantYear = calendarYear() + 4;
+    await posCall('PUT', `/years/${grantYear}/slots`, {
+      slots: [{ positionId: secretaryPositionId, capacity: 1 }],
+    });
+
+    const grantPayload = (permissionKey: string) => ({
+      membershipId: membership.id,
+      permissionKey,
+    });
+    const membersGrant = await app.inject({
+      method: 'POST',
+      url: `/api/local/${localId}/permission-grants`,
+      payload: grantPayload('members.manage'),
+      headers: owner.headers,
+    });
+    expect(membersGrant.statusCode).toBe(200);
+    const positionsGrant = await app.inject({
+      method: 'POST',
+      url: `/api/local/${localId}/permission-grants`,
+      payload: grantPayload('positions.manage'),
+      headers: owner.headers,
+    });
+    expect(positionsGrant.statusCode).toBe(200);
+    const existingGrantIds = [membersGrant.json().grant.id, positionsGrant.json().grant.id] as string[];
+
+    const appointed = await apiCall('POST', '/secretaries', {
+      year: grantYear,
+      memberProfileId: outsiderProfileId,
+    });
+    expect(appointed.statusCode).toBe(201);
+    const body = appointed.json();
+    expect(body.grantIds.sort()).toEqual(existingGrantIds.sort());
+    expect(body.permissionKeys).toEqual(['members.manage', 'positions.manage']);
+  });
+
+  it('기본 permissionKeys로 다른 연도에 같은 회원을 재지정할 수 있다', async () => {
+    const reassignYear = calendarYear() + 5;
+    await posCall('PUT', `/years/${reassignYear}/slots`, {
+      slots: [{ positionId: secretaryPositionId, capacity: 1 }],
+    });
+    const appointed = await apiCall('POST', '/secretaries', {
+      year: reassignYear,
+      memberProfileId: secretaryProfileId,
+    });
+    expect(appointed.statusCode).toBe(201);
+    expect(appointed.json().grantIds.length).toBe(2);
+  });
+
+  it('permissionKeys가 비어 있어도 지정된 사무국장은 설정·목록을 조회할 수 있다', async () => {
+    const outsiderProfileId = (await prisma.memberProfile.findFirstOrThrow({
+      where: { userId: outsider.id, localId },
+      select: { id: true },
+    })).id;
+    const readYear = calendarYear() + 2;
+    await posCall('PUT', `/years/${readYear}/slots`, {
+      slots: [{ positionId: secretaryPositionId, capacity: 1 }],
+    });
+    const appointed = await apiCall('POST', '/secretaries', {
+      year: readYear,
+      memberProfileId: outsiderProfileId,
+      permissionKeys: [],
+    });
+    expect(appointed.statusCode).toBe(201);
+    expect(appointed.json().grantIds).toEqual([]);
+
+    const settings = await apiCall('GET', '/local-settings', undefined, outsider);
+    expect(settings.statusCode).toBe(200);
+
+    const list = await apiCall('GET', `/secretaries?year=${readYear}`, undefined, outsider);
+    expect(list.statusCode).toBe(200);
+    expect(list.json().items.some((row: { memberProfileId: string }) => row.memberProfileId === outsiderProfileId)).toBe(
+      true,
+    );
+  });
+
+  it('OB 사무국장도 권한 그랜트 없이 설정·목록을 조회할 수 있다', async () => {
+    const obPos = await posCall('POST', '', {
+      name: '사무국장',
+      organization: 'OB',
+      category: 'SECRETARIAT',
+      defaultCapacity: 1,
+      sortOrder: 10,
+    });
+    const obPositionId = obPos.json().position.id as string;
+    positionIds.push(obPositionId);
+    const obYear = calendarYear() + 3;
+    await posCall('PUT', `/years/${obYear}/slots`, {
+      slots: [{ positionId: obPositionId, capacity: 1 }],
+    });
+    const appointed = await apiCall('POST', '/secretaries', {
+      year: obYear,
+      organization: 'OB',
+      memberProfileId: secretaryProfileId,
+      permissionKeys: [],
+    });
+    expect(appointed.statusCode).toBe(201);
+
+    const settings = await apiCall('GET', '/local-settings', undefined, secretary);
+    expect(settings.statusCode).toBe(200);
+
+    const list = await apiCall(
+      'GET',
+      `/secretaries?year=${obYear}&organization=OB`,
+      undefined,
+      secretary,
+    );
+    expect(list.statusCode).toBe(200);
+    expect(
+      list.json().items.some((row: { memberProfileId: string }) => row.memberProfileId === secretaryProfileId),
+    ).toBe(true);
+  });
 });

@@ -324,6 +324,52 @@ describe('로컬 차기 회장 지정(P5-02)', () => {
     expect(declined.json().plan.status).toBe('DECLINED');
   });
 
+  it('후보 본인은 자기 지정만 목록에 보이고 소유자는 전체를 본다', async () => {
+    const nomineeB = await signup(localId, '가상 차기 후보 B');
+    await prisma.localMembership.create({
+      data: { userId: nomineeB.id, localId, status: 'ACTIVE' },
+    });
+    const nomineeBProfile = await ensureProfile(nomineeB, '가상 차기 후보 B');
+
+    const planB = await call('POST', '', {
+      targetYear: calendarYear() + 5,
+      nomineeMemberProfileId: nomineeBProfile.id,
+    });
+    expect(planB.statusCode).toBe(200);
+    const planBId = planB.json().plan.id as string;
+    planIds.push(planBId);
+
+    const nomineeAList = await call('GET', '', undefined, nominee);
+    expect(nomineeAList.statusCode).toBe(200);
+    const nomineeAIds = (nomineeAList.json().items as { id: string }[]).map((i) => i.id);
+    expect(nomineeAIds).not.toContain(planBId);
+    expect(nomineeAIds.length).toBeGreaterThan(0);
+
+    const ownerList = await call('GET', '', undefined, owner);
+    expect(ownerList.statusCode).toBe(200);
+    const ownerIds = (ownerList.json().items as { id: string }[]).map((i) => i.id);
+    expect(ownerIds).toContain(planBId);
+  });
+
+  it('거절된 지정은 취소할 수 없다', async () => {
+    const declineYear = calendarYear() + 2;
+    const created = await call('POST', '', {
+      targetYear: declineYear,
+      nomineeMemberProfileId: nomineeProfileId,
+    });
+    expect(created.statusCode).toBe(200);
+    const planId = created.json().plan.id as string;
+    planIds.push(planId);
+
+    const declined = await call('POST', `/${planId}/decline`, {}, nominee);
+    expect(declined.statusCode).toBe(200);
+
+    expectError(await call('POST', `/${planId}/cancel`, {}), 409, 'SUCCESSOR_PLAN_STATE');
+
+    const row = await prisma.localSuccessorPlan.findUniqueOrThrow({ where: { id: planId } });
+    expect(row.status).toBe('DECLINED');
+  });
+
   it('동시 수락 경합에서 한쪽만 성공한다', async () => {
     const raceYear = calendarYear() + 1;
     await posCall('PUT', `/years/${raceYear}/slots`, {

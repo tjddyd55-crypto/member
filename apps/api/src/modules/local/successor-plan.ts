@@ -338,6 +338,18 @@ async function respondSuccessorPlan(
   }, { isolationLevel: 'ReadCommitted' });
 }
 
+async function listScopeForAccess(access: LocalAccess) {
+  if (access.role === 'LOCAL_OWNER') {
+    return {};
+  }
+  if (await hasLocalPermission(access, 'positions.manage')) {
+    return {};
+  }
+  return { nomineeMembershipId: access.membershipId };
+}
+
+type SuccessorPlanListScope = { nomineeMembershipId?: string };
+
 async function cancelSuccessorPlan(localId: string, planId: string, actorUserId: string) {
   return prisma.$transaction(async (tx) => {
     const plan = await tx.localSuccessorPlan.findFirst({
@@ -352,20 +364,19 @@ async function cancelSuccessorPlan(localId: string, planId: string, actorUserId:
     if (!plan) {
       throw planNotFound();
     }
-    if (!OPEN_SUCCESSOR_STATUSES.includes(plan.status)) {
-      throw invalidState();
-    }
 
     const cancelledAt = new Date();
-    const updated = await tx.localSuccessorPlan.update({
-      where: { id: plan.id },
+    const updated = await tx.localSuccessorPlan.updateMany({
+      where: { id: plan.id, status: { in: OPEN_SUCCESSOR_STATUSES } },
       data: {
         status: 'CANCELLED',
         cancelledAt,
         cancelledByUserId: actorUserId,
       },
-      select: { id: true, status: true, cancelledAt: true },
     });
+    if (updated.count !== 1) {
+      throw invalidState();
+    }
 
     await tx.auditLog.create({
       data: {
@@ -385,7 +396,7 @@ async function cancelSuccessorPlan(localId: string, planId: string, actorUserId:
       },
     });
 
-    return { plan: updated };
+    return { plan: { id: plan.id, status: 'CANCELLED' as const, cancelledAt } };
   }, { isolationLevel: 'ReadCommitted' });
 }
 
@@ -410,9 +421,6 @@ async function patchSuccessorPlan(
     if (!plan) {
       throw planNotFound();
     }
-    if (!OPEN_SUCCESSOR_STATUSES.includes(plan.status)) {
-      throw invalidState();
-    }
 
     const data: Prisma.LocalSuccessorPlanUpdateInput = {};
     if (body.effectiveDate !== undefined) {
@@ -422,12 +430,22 @@ async function patchSuccessorPlan(
       data.note = body.note;
     }
     if (!Object.keys(data).length) {
+      if (!OPEN_SUCCESSOR_STATUSES.includes(plan.status)) {
+        throw invalidState();
+      }
       return { plan: { id: plan.id, effectiveDate: plan.effectiveDate, note: plan.note } };
     }
 
-    const updated = await tx.localSuccessorPlan.update({
-      where: { id: plan.id },
+    const patchResult = await tx.localSuccessorPlan.updateMany({
+      where: { id: plan.id, status: { in: OPEN_SUCCESSOR_STATUSES } },
       data,
+    });
+    if (patchResult.count !== 1) {
+      throw invalidState();
+    }
+
+    const updated = await tx.localSuccessorPlan.findFirstOrThrow({
+      where: { id: plan.id },
       select: {
         id: true,
         status: true,
@@ -456,10 +474,12 @@ async function patchSuccessorPlan(
 async function listSuccessorPlans(
   localId: string,
   query: z.infer<typeof listQuerySchema>,
+  scope: SuccessorPlanListScope = {},
 ) {
   const rows = await prisma.localSuccessorPlan.findMany({
     where: {
       localId,
+      ...(scope.nomineeMembershipId ? { nomineeMembershipId: scope.nomineeMembershipId } : {}),
       ...(query.organization ? { organization: query.organization } : {}),
       ...(query.targetYear !== undefined ? { targetYear: query.targetYear } : {}),
     },
@@ -624,8 +644,9 @@ export const localSuccessorPlanRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get<LocalParams>(base, read, async (request) => {
-    const localId = request.localAccess!.localId;
-    return listSuccessorPlans(localId, listQuerySchema.parse(request.query));
+    const access = request.localAccess!;
+    const scope = await listScopeForAccess(access);
+    return listSuccessorPlans(access.localId, listQuerySchema.parse(request.query), scope);
   });
 
   app.get<PlanParams>(`${base}/:planId/preview`, read, async (request) => {

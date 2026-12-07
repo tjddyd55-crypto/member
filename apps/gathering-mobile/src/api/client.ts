@@ -1171,6 +1171,20 @@ export const api = {
   localMe() {
     return request<LocalMeResponse>('/api/local/me');
   },
+  localPresidents(localId: string, kind: 'active' | 'ob') {
+    return request<{
+      kind: 'active' | 'ob';
+      items: {
+        termStart: number | null;
+        termEnd?: number;
+        name: string;
+        yearStart: number;
+        yearEnd?: number;
+        memberProfileId: string;
+        officers?: { roleLabel: string; names: string[] }[];
+      }[];
+    }>(`/api/local/${localId}/presidents?kind=${kind}`);
+  },
   requestLocalJoin(localId: string) {
     return request<{ membership: LocalMeMembership }>(`/api/local/${localId}/join-request`, {
       method: 'POST',

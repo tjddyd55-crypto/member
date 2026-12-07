@@ -3,6 +3,16 @@
 형식: 날짜(KST) · 대상 · 명령/방법 · 결과(PASS/FAIL/NOT_RUN) · 증빙.
 실기기 QA는 실제 기기에서 확인한 경우만 PASS. 에뮬레이터·정적 검사는 별도 표기.
 
+## STEP11 / PHASE 4 (2026-12-07 KST)
+| 날짜(KST) | PR | 방법 | 결과 | 비고 |
+|---|---|---|---|---|
+| 2026-12-07 | #149 P4-02 | worktree `jci-wt-p402` verify-wt(lint·typecheck·test, api 98 files/831 tests) + Actions `verify` | PASS (head `d9ac823`, run 47814778370) | 이전 SHA CI 실패 원인은 P4-01 테스트의 `/010/` 정규식이 cuid와 우연히 일치하던 flaky. 병합 `14f0d2a` |
+| 2026-12-07 | #150 P4-03 | verify-wt(api 99 files/842 tests) + Actions | PASS (head `5e03956`, run 47817092506) | Codex P2 2건(lock 후 재조회, 개명 직전회장) 수정·회귀 테스트 추가. 병합 `6d0ab10` |
+| 2026-12-07 | #151 P4-04 | verify-wt(api 100 files/854 tests) + Actions | PASS (head `b69c3c8`, run 47820982785) | Codex P2 2건(이력 필터 교체 전 회원 매칭, 스캔 상한 cursor) 수정·회귀 테스트 추가. 병합 `7d053c8` |
+| 2026-12-07 | P4-05 PR | verify-wt(api 101 files/865 tests, 신규 `local-presidents.test.ts`) | PASS(로컬), Actions 결과는 PR 체크 참조 | dev 마이그레이션 적용·/health 는 병합 후 확인 |
+
+Bugbot: #149~#151 `SKIPPED(수동 정책, 최종 커밋 1회 실행 대상 아님 — API 추가 전용, 스키마 변경 없음)`, P4-05 `NOT_RUN`(스키마 추가 컬럼 1개, 사용자 승인 시 최종 커밋에서 1회). dev 인증 호출·S25 실기기·Figma 픽셀 대조는 모두 NOT_RUN.
+
 ## Bugbot 기록 규칙 (D-21)
 
 모든 PR은 아래 표에 Bugbot 결과를 한 줄로 남긴다. 값은 다음 중 하나다.

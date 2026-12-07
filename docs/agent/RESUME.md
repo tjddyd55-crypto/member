@@ -1,5 +1,12 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
+## STEP11 진행 (2026-12-07 KST)
+- develop 병합: #149(P4-02 `14f0d2a`), #150(P4-03 `6d0ab10`), #151(P4-04 `7d053c8`) — 모두 CI verify PASS, 마이그레이션 없음. P4-05 PR(역대회장 API·`termNumber` 마이그레이션 `20261209000000_position_assignment_term_number`·모바일 `loadPresidents` 연결)은 REVIEW. 병합되면 Railway dev `api` 배포 성공과 `/health` 200 을 확인하고 기록할 것(운영 미적용).
+- **다음 작업**: P4-06(회원 상세 직책 이력, 연도별 명부 조회) → P4-07(관리자 화면 Figma 06, 대수 입력 UI 포함) → STEP12.
+- 기본 직책·배정·복사·이력·역대회장 API 는 모두 dev 인증 호출·모바일 UI·S25 NOT_RUN. 연도 lock 키는 `local-position-year:<localId>:<year>`(슬롯·배정·복사 공통, 두 연도는 오름차순). 이력은 AuditLog 기반(`LOCAL_POSITION_*`), 필터는 metaJson 스캔(상한·cursor).
+- 역대회장 대수는 관리자가 입력한 값만 사용, 없으면 null(추정 금지). 전국 JC 조직·역대회장 실데이터 임의 생성 금지.
+- 병합 완료 worktree `jci-wt-p402`·`p403`·`p404` 재사용 금지(`p405`는 병합 후 재사용 금지).
+
 ## STEP10 완료 / STEP11 시작 (2026-12-02 21:55 KST)
 - develop 병합: #145(P3-05 내 정보 편집 Figma 정렬, `f30e1fb`) + P3-06 PR(웹 스크린샷 대조·레이아웃 2건 수정·캡처 스크립트). STEP10 코드 DONE, 검증: 웹 360/390/430 PASS, Figma 픽셀 대조·S25 NOT_RUN.
 - **웹 캡처 방법**: worktree 에서 `npx expo export -c --platform web --output-dir <dir>` 후 `CHROME_PATH=/usr/bin/google-chrome node apps/gathering-mobile/scripts/local-web-capture.mjs <dir> <out>`(가상 데이터·목 API). `-c` 필수, 앱 전용 패키지(`expo-image-picker` 등)는 worktree 루트 `node_modules` 에 복사 필요.

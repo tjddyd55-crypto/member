@@ -1,5 +1,7 @@
+import { api } from '../../api/client';
+
 export type PresidentEntry = {
-  termStart: number;
+  termStart: number | null;
   termEnd?: number;
   name: string;
   yearStart: number;
@@ -16,6 +18,7 @@ export function presidentsScreenTitle(kind: PresidentsKind): string {
 
 export function formatTermLabel(entry: Pick<PresidentEntry, 'termStart' | 'termEnd'>): string {
   const { termStart, termEnd } = entry;
+  if (termStart == null) return '';
   if (termEnd != null && termEnd > termStart) {
     return `${termStart}·${termEnd}대`;
   }
@@ -37,11 +40,14 @@ export function formatYearLabel(entry: Pick<PresidentEntry, 'yearStart' | 'yearE
 }
 
 export function gridCaption(entry: PresidentEntry): string {
-  return `${formatTermLabel(entry)} ${entry.name}`;
+  const term = formatTermLabel(entry).trim();
+  return term ? `${term} ${entry.name}` : entry.name;
 }
 
 export function presidentAccessibilityLabel(entry: PresidentEntry): string {
-  return `${formatTermLabel(entry)} ${entry.name} ${formatYearLabel(entry)}`;
+  const term = formatTermLabel(entry).trim();
+  const year = formatYearLabel(entry);
+  return term ? `${term} ${entry.name} ${year}` : `${entry.name} ${year}`;
 }
 
 export function chunkRows<T>(entries: T[], columns: number): T[][] {
@@ -55,11 +61,14 @@ export function chunkRows<T>(entries: T[], columns: number): T[][] {
 
 export function sortByTerm(entries: PresidentEntry[]): PresidentEntry[] {
   return [...entries].sort((a, b) => {
-    const byStart = a.termStart - b.termStart;
-    if (byStart !== 0) return byStart;
-    const aEnd = a.termEnd ?? a.termStart;
-    const bEnd = b.termEnd ?? b.termStart;
-    return aEnd - bEnd;
+    if (a.yearStart !== b.yearStart) return a.yearStart - b.yearStart;
+    const aYearEnd = a.yearEnd ?? a.yearStart;
+    const bYearEnd = b.yearEnd ?? b.yearStart;
+    if (aYearEnd !== bYearEnd) return aYearEnd - bYearEnd;
+    if (a.termStart != null && b.termStart != null && a.termStart !== b.termStart) {
+      return a.termStart - b.termStart;
+    }
+    return 0;
   });
 }
 
@@ -82,10 +91,7 @@ export function obGridCellWidth(screenWidth: number, horizontalGutter: number, c
   return Math.max(0, inner / columns);
 }
 
-/**
- * 역대회장 목록 로더.
- * P4-05에서 로컬 presidents API와 연결한다. 현재는 데이터 모델·엔드포인트가 없으므로 빈 배열만 반환한다.
- */
-export async function loadPresidents(_localId: string, _kind: PresidentsKind): Promise<PresidentEntry[]> {
-  return [];
+export async function loadPresidents(localId: string, kind: PresidentsKind): Promise<PresidentEntry[]> {
+  const { items } = await api.localPresidents(localId, kind);
+  return items;
 }

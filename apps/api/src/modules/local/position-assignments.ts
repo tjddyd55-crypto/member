@@ -4,15 +4,19 @@ import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { localMemberGuard, localPermissionGuard } from './access.js';
+import { findPresidentMasterId, isPresidentPosition } from './president-master.js';
 
 type YearParams = { Params: { localId: string; year: string } };
 type AssignmentParams = YearParams & { Params: { assignmentId: string } };
+
+const termNumberSchema = z.number().int().min(1).max(999);
 
 const createBodySchema = z
   .object({
     positionId: z.string().min(1),
     memberProfileId: z.string().min(1),
     note: z.string().trim().max(200).optional(),
+    termNumber: termNumberSchema.optional(),
   })
   .strict();
 
@@ -20,6 +24,7 @@ const patchBodySchema = z
   .object({
     memberProfileId: z.string().min(1).optional(),
     note: z.string().trim().max(200).nullable().optional(),
+    termNumber: termNumberSchema.nullable().optional(),
   })
   .strict();
 
@@ -38,6 +43,7 @@ const assignmentSelect = {
   positionMasterId: true,
   year: true,
   note: true,
+  termNumber: true,
   sortOrder: true,
   createdAt: true,
   updatedAt: true,
@@ -55,6 +61,7 @@ function toAssignmentDto(
   positionId: string;
   year: number;
   note: string | null;
+  termNumber: number | null;
   sortOrder: number;
 } {
   return {
@@ -64,6 +71,7 @@ function toAssignmentDto(
     positionId: row.positionMasterId!,
     year: row.year!,
     note: row.note,
+    termNumber: row.termNumber,
     sortOrder: row.sortOrder,
   };
 }
@@ -99,6 +107,22 @@ async function assertActiveSlot(tx: AssignTx, localId: string, year: number, pos
     throw new AppError(409, 'POSITION_SLOT_MISSING', '해당 연도에 활성 직책 슬롯이 없습니다.');
   }
   return slot;
+}
+
+async function assertTermNumberAllowed(
+  tx: AssignTx,
+  localId: string,
+  positionId: string,
+  termNumber: number | null | undefined,
+) {
+  if (termNumber === undefined) return;
+  const position = await tx.positionMaster.findFirst({
+    where: { id: positionId, localId },
+    select: { name: true, category: true, sortOrder: true },
+  });
+  if (!position || !isPresidentPosition(position)) {
+    throw new AppError(400, 'POSITION_TERM_NUMBER_NOT_ALLOWED', '대수는 회장 직책 배정에만 설정할 수 있습니다.');
+  }
 }
 
 async function assertMemberInLocal(tx: AssignTx, localId: string, memberProfileId: string) {
@@ -235,6 +259,7 @@ async function listYearAssignments(localId: string, year: number) {
       id: true,
       memberProfileId: true,
       positionMasterId: true,
+      termNumber: true,
       member: {
         select: { id: true, name: true, status: true, deletedAt: true },
       },
@@ -257,6 +282,7 @@ async function listYearAssignments(localId: string, year: number) {
         assignmentId: r.id,
         memberProfileId: r.memberProfileId,
         name: r.member.name,
+        termNumber: r.termNumber ?? null,
       }));
     const vacant = Math.max(0, slot.capacity - rows.length);
     return {
@@ -289,6 +315,9 @@ async function createAssignment(
     const member = await assertMemberInLocal(tx, localId, body.memberProfileId);
     await assertNoDuplicate(tx, localId, year, body.positionId, body.memberProfileId);
     await assertCapacity(tx, localId, year, body.positionId, slot.capacity);
+    if (body.termNumber !== undefined) {
+      await assertTermNumberAllowed(tx, localId, body.positionId, body.termNumber);
+    }
 
     const row = await tx.memberPositionHistory.create({
       data: {
@@ -297,6 +326,7 @@ async function createAssignment(
         positionMasterId: body.positionId,
         year,
         note: body.note ?? null,
+        ...(body.termNumber !== undefined ? { termNumber: body.termNumber } : {}),
       },
       select: assignmentSelect,
     });
@@ -313,6 +343,7 @@ async function createAssignment(
           positionId: body.positionId,
           memberProfileId: body.memberProfileId,
           year,
+          ...(body.termNumber !== undefined ? { termNumber: body.termNumber } : {}),
         }),
       },
     });
@@ -334,10 +365,30 @@ async function patchAssignment(
     const current = await loadAssignmentOrThrow(localId, year, assignmentId, tx);
     const nextMemberId = body.memberProfileId ?? current.memberProfileId;
     const positionId = current.positionMasterId!;
+    const memberChanging =
+      body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId;
+
+    if (body.termNumber !== undefined) {
+      await assertTermNumberAllowed(tx, localId, positionId, body.termNumber);
+    }
+
+    let termNumberUpdate: number | null | undefined;
+    if (body.termNumber !== undefined) {
+      termNumberUpdate = body.termNumber;
+    } else if (memberChanging) {
+      const position = await tx.positionMaster.findFirst({
+        where: { id: positionId, localId },
+        select: { name: true, category: true, sortOrder: true },
+      });
+      if (position && isPresidentPosition(position)) {
+        termNumberUpdate = null;
+      }
+    }
 
     const changed =
-      (body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId) ||
-      (body.note !== undefined && body.note !== current.note);
+      memberChanging ||
+      (body.note !== undefined && body.note !== current.note) ||
+      (termNumberUpdate !== undefined && termNumberUpdate !== current.termNumber);
     if (!changed) {
       const nameRow = await tx.memberProfile.findUnique({
         where: { id: current.memberProfileId },
@@ -349,10 +400,10 @@ async function patchAssignment(
     await assertActiveSlot(tx, localId, year, positionId);
 
     let memberName: string | null = null;
-    if (body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId) {
-      const member = await assertMemberInLocal(tx, localId, body.memberProfileId);
+    if (memberChanging) {
+      const member = await assertMemberInLocal(tx, localId, body.memberProfileId!);
       memberName = member.name;
-      await assertNoDuplicate(tx, localId, year, positionId, body.memberProfileId, assignmentId);
+      await assertNoDuplicate(tx, localId, year, positionId, body.memberProfileId!, assignmentId);
     } else {
       const member = await assertMemberInLocal(tx, localId, nextMemberId);
       memberName = member.name;
@@ -363,6 +414,7 @@ async function patchAssignment(
       data: {
         ...(body.memberProfileId !== undefined ? { memberProfileId: body.memberProfileId } : {}),
         ...(body.note !== undefined ? { note: body.note } : {}),
+        ...(termNumberUpdate !== undefined ? { termNumber: termNumberUpdate } : {}),
       },
       select: assignmentSelect,
     });
@@ -379,8 +431,9 @@ async function patchAssignment(
           positionId,
           memberProfileId: row.memberProfileId,
           year,
-          ...(body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId
-            ? { previousMemberProfileId: current.memberProfileId }
+          ...(memberChanging ? { previousMemberProfileId: current.memberProfileId } : {}),
+          ...(termNumberUpdate !== undefined && termNumberUpdate !== current.termNumber
+            ? { termNumber: termNumberUpdate }
             : {}),
         }),
       },
@@ -419,27 +472,6 @@ async function removeAssignment(
   });
 }
 
-async function findPresidentMasterId(localId: string): Promise<string | null> {
-  const byName = await prisma.positionMaster.findFirst({
-    where: { localId, organization: 'ACTIVE', name: '회장', isActive: true },
-    select: { id: true },
-  });
-  if (byName) return byName.id;
-
-  const byDefaultShape = await prisma.positionMaster.findFirst({
-    where: {
-      localId,
-      organization: 'ACTIVE',
-      category: 'PRESIDIUM',
-      sortOrder: 10,
-      isActive: true,
-    },
-    select: { id: true },
-    orderBy: { createdAt: 'asc' },
-  });
-  return byDefaultShape?.id ?? null;
-}
-
 async function findPreviousPresidentMasterId(localId: string): Promise<string | null> {
   const byName = await prisma.positionMaster.findFirst({
     where: { localId, organization: 'ACTIVE', name: '직전회장', isActive: true },
@@ -464,7 +496,7 @@ async function findPreviousPresidentMasterId(localId: string): Promise<string | 
 
 async function previousPresidentSuggestion(localId: string, year: number) {
   const previousYear = year - 1;
-  const presidentId = await findPresidentMasterId(localId);
+  const presidentId = await findPresidentMasterId(localId, 'ACTIVE');
   const previousPresidentId = await findPreviousPresidentMasterId(localId);
 
   let candidates: Array<{ memberProfileId: string; name: string }> = [];

@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../gathering-mobile/src/api/client', () => ({
+  api: {
+    localPresidents: vi.fn().mockResolvedValue({ kind: 'active', items: [] }),
+  },
+  ApiError: class ApiError extends Error {},
+}));
 import {
   chunkRows,
   formatTermLabel,
@@ -85,11 +92,19 @@ describe('presidents · 순수 표시/목록 로직', () => {
 
   it('sortByTerm — 대수 오름차순', () => {
     const sorted = sortByTerm([
-      { termStart: 10, name: 'b', yearStart: 2010 },
-      fictional.consecutiveTerm,
-      fictional.singleTerm,
+      { termStart: 10, name: 'b', yearStart: 1990 },
+      { termStart: 3, name: 'c', yearStart: 1990 },
+      { termStart: 1, name: 'a', yearStart: 1990 },
     ]);
     expect(sorted.map((e) => e.termStart)).toEqual([1, 3, 10]);
+  });
+
+  it('sortByTerm — 대수 일부만 있을 때 연도 우선', () => {
+    const sorted = sortByTerm([
+      { termStart: 42, name: '가상최근', yearStart: 2026 },
+      { termStart: null, name: '가상과거', yearStart: 1990 },
+    ]);
+    expect(sorted.map((e) => e.yearStart)).toEqual([1990, 2026]);
   });
 
   it('chunkRows — 4열 분할·나머지', () => {
@@ -109,11 +124,22 @@ describe('presidents · 순수 표시/목록 로직', () => {
     expect(obGridCellWidth(430, 12, 8)).toBeCloseTo(95.5, 5);
   });
 
-  it('loadPresidents — 빈 배열, API 경로 미참조', () => {
+  it('loadPresidents — API 위임·빈 배열', () => {
     const source = readFileSync(new URL('src/features/local/presidents.ts', mobileRoot), 'utf8');
-    expect(source).toMatch(/P4-05/);
-    expect(source).not.toMatch(/\/api\/local/);
+    expect(source).toContain('api.localPresidents');
     return expect(loadPresidents('local-fictional', 'active')).resolves.toEqual([]);
+  });
+
+  it('대수 null — 라벨 생략·정렬은 연도 기준', () => {
+    expect(formatTermLabel({ termStart: null, name: 'x', yearStart: 2000 } as PresidentEntry)).toBe('');
+    expect(gridCaption({ termStart: null, name: '가상', yearStart: 2000 })).toBe('가상');
+    expect(presidentAccessibilityLabel({ termStart: null, name: '가상', yearStart: 2000 })).toBe('가상 2000');
+    const sorted = sortByTerm([
+      { termStart: null, name: 'b', yearStart: 2010 },
+      { termStart: 1, name: 'a', yearStart: 1990 },
+    ]);
+    expect(sorted[0]?.yearStart).toBe(1990);
+    expect(sorted[1]?.yearStart).toBe(2010);
   });
 });
 

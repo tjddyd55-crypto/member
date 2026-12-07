@@ -3,28 +3,20 @@ import type { FastifyPluginAsync } from 'fastify';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import {
-  GRANTABLE_PERMISSION_KEYS,
   hasLocalPermission,
   localMemberGuard,
-  type GrantableLocalPermissionKey,
   type LocalAccess,
 } from './access.js';
-import { createMemberPermissionGrantsInTx } from './permission-grants.js';
+import {
+  type HandoverOwnershipTx,
+  lockHandoverLocal,
+  transferLocalOwnershipToNomineeInTx,
+} from './handover-ownership.js';
 
 type LocalParams = { Params: { localId: string } };
 type PlanParams = LocalParams & { Params: { localId: string; planId: string } };
 
-type HandoverTx = Pick<
-  typeof prisma,
-  | '$executeRaw'
-  | 'localSuccessorPlan'
-  | 'localMembership'
-  | 'local'
-  | 'memberProfile'
-  | 'localOwnerAssignment'
-  | 'localPermissionGrant'
-  | 'auditLog'
->;
+type HandoverTx = HandoverOwnershipTx;
 
 function planNotFound() {
   return new AppError(404, 'SUCCESSOR_PLAN_NOT_FOUND', '차기 회장 지정 기록을 찾을 수 없습니다.');
@@ -32,42 +24,6 @@ function planNotFound() {
 
 function invalidPlanState() {
   return new AppError(409, 'SUCCESSOR_PLAN_STATE', '현재 상태에서는 이 작업을 할 수 없습니다.');
-}
-
-async function lockHandoverLocal(tx: HandoverTx, localId: string) {
-  const scopeKey = `local-handover:${localId}`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
-}
-
-async function recordOwnerAssignment(
-  tx: HandoverTx,
-  localId: string,
-  membershipId: string,
-  action: 'APPOINTED' | 'REVOKED',
-  actorUserId: string,
-) {
-  await tx.localOwnerAssignment.create({
-    data: {
-      localId,
-      membershipId,
-      action,
-      actorAdminId: actorUserId,
-      actorLabel: 'local-handover',
-      note: 'P5-04 handover',
-    },
-  });
-}
-
-async function assertActiveOwners(tx: HandoverTx, localId: string) {
-  const owners = await tx.localMembership.findMany({
-    where: { localId, role: 'LOCAL_OWNER', status: 'ACTIVE' },
-    select: { id: true },
-    orderBy: { id: 'asc' },
-  });
-  if (owners.length !== 1) {
-    throw new AppError(409, 'HANDOVER_OWNER_AMBIGUOUS', '현재 로컬 소유자를 하나로 특정할 수 없습니다.');
-  }
-  return owners[0]!.id;
 }
 
 async function assertNomineeStillValid(
@@ -106,116 +62,6 @@ function assertEffectiveDateDue(effectiveDate: Date | null, now: Date) {
   }
 }
 
-async function findActivePermissionGrant(
-  tx: HandoverTx,
-  localId: string,
-  membershipId: string,
-  permissionKey: string,
-  now: Date,
-) {
-  return tx.localPermissionGrant.findFirst({
-    where: {
-      localId,
-      membershipId,
-      permissionKey,
-      revokedAt: null,
-      startsAt: { lte: now },
-      OR: [{ endsAt: null }, { endsAt: { gt: now } }],
-    },
-    select: { id: true },
-  });
-}
-
-async function findEarliestScheduledPermissionGrant(
-  tx: HandoverTx,
-  localId: string,
-  membershipId: string,
-  permissionKey: string,
-  now: Date,
-) {
-  return tx.localPermissionGrant.findFirst({
-    where: {
-      localId,
-      membershipId,
-      permissionKey,
-      revokedAt: null,
-      startsAt: { gt: now },
-      OR: [{ endsAt: null }, { endsAt: { gt: now } }],
-    },
-    orderBy: { startsAt: 'asc' },
-    select: { id: true, startsAt: true },
-  });
-}
-
-async function backfillLocalAdminGrants(
-  tx: HandoverTx,
-  localId: string,
-  actorUserId: string,
-  actorMembershipId: string,
-  excludeMembershipId: string,
-  now: Date,
-) {
-  const admins = await tx.localMembership.findMany({
-    where: {
-      localId,
-      status: 'ACTIVE',
-      role: 'LOCAL_ADMIN',
-      id: { not: excludeMembershipId },
-    },
-    select: { id: true },
-  });
-
-  for (const admin of admins) {
-    const missingKeys: GrantableLocalPermissionKey[] = [];
-    for (const permissionKey of GRANTABLE_PERMISSION_KEYS) {
-      const active = await findActivePermissionGrant(tx, localId, admin.id, permissionKey, now);
-      if (active) {
-        continue;
-      }
-
-      const scheduled = await findEarliestScheduledPermissionGrant(
-        tx,
-        localId,
-        admin.id,
-        permissionKey,
-        now,
-      );
-      if (scheduled) {
-        await tx.localPermissionGrant.create({
-          data: {
-            localId,
-            membershipId: admin.id,
-            permissionKey,
-            grantedByUserId: actorUserId,
-            startsAt: now,
-            endsAt: scheduled.startsAt,
-            note: 'P5-04 handover admin grant bridge until scheduled',
-          },
-        });
-        continue;
-      }
-
-      missingKeys.push(permissionKey);
-    }
-    if (missingKeys.length === 0) {
-      continue;
-    }
-    await createMemberPermissionGrantsInTx(tx, {
-      localId,
-      actorUserId,
-      actorMembershipId,
-      membershipId: admin.id,
-      permissionKeys: missingKeys,
-      recordGrantAudit: false,
-      startsAt: now,
-      endsAt: null,
-      note: 'P5-04 handover admin grant backfill',
-      reuseOverlapping: true,
-      allowedTargetRoles: ['LOCAL_ADMIN'],
-    });
-  }
-}
-
 /** 인계 적용 시 ACCEPTED→APPLIED 전환 updateMany 조건 (테스트 고정용) */
 export function acceptedDueSuccessorPlanApplyWhere(planId: string, now: Date) {
   return {
@@ -242,7 +88,7 @@ export async function applyHandoverPlanInTransaction(
   localId: string,
   planId: string,
   actorUserId: string,
-  actorMembershipId: string,
+  _actorMembershipId: string,
   now = new Date(),
 ): Promise<ApplyHandoverResult> {
   return prisma.$transaction(async (tx) => {
@@ -298,38 +144,17 @@ export async function applyHandoverPlanInTransaction(
       );
     }
 
-    const currentOwnerId = await assertActiveOwners(tx, localId);
-    const nomineeIsOwner = currentOwnerId === plan.nomineeMembershipId;
-    let previousOwnerMembershipId: string | null = null;
-    let ownerChanged = false;
-
-    if (!nomineeIsOwner) {
-      previousOwnerMembershipId = currentOwnerId;
-      const revoked = await tx.localMembership.updateMany({
-        where: { id: currentOwnerId, localId, role: 'LOCAL_OWNER', status: 'ACTIVE' },
-        data: { role: 'MEMBER' },
-      });
-      if (revoked.count !== 1) {
-        throw new AppError(409, 'HANDOVER_OWNER_AMBIGUOUS', '현재 로컬 소유자를 하나로 특정할 수 없습니다.');
-      }
-      await recordOwnerAssignment(tx, localId, currentOwnerId, 'REVOKED', actorUserId);
-
-      const appointed = await tx.localMembership.updateMany({
-        where: { id: plan.nomineeMembershipId, localId, status: 'ACTIVE' },
-        data: { role: 'LOCAL_OWNER' },
-      });
-      if (appointed.count !== 1) {
-        throw new AppError(409, 'SUCCESSOR_NOT_ACTIVE', '후보는 활성 로컬 멤버십이 있어야 합니다.');
-      }
-      await recordOwnerAssignment(tx, localId, plan.nomineeMembershipId, 'APPOINTED', actorUserId);
-      ownerChanged = true;
-    }
-
-    const localBeforeEnforce = await tx.local.findUniqueOrThrow({
-      where: { id: localId },
-      select: { permissionGrantsEnforced: true },
-    });
-    const firstEnforcement = !localBeforeEnforce.permissionGrantsEnforced;
+    const transfer = await transferLocalOwnershipToNomineeInTx(
+      tx,
+      localId,
+      plan.nomineeMembershipId,
+      {
+        actorAdminId: actorUserId,
+        actorLabel: 'local-handover',
+        note: 'P5-04 handover',
+      },
+      now,
+    );
 
     const appliedAt = now;
     const applied = await tx.localSuccessorPlan.updateMany({
@@ -338,20 +163,11 @@ export async function applyHandoverPlanInTransaction(
         status: 'APPLIED',
         appliedAt,
         appliedByUserId: actorUserId,
-        previousOwnerMembershipId: nomineeIsOwner ? null : previousOwnerMembershipId,
+        previousOwnerMembershipId: transfer.ownerChanged ? transfer.previousOwnerMembershipId : null,
       },
     });
     if (applied.count !== 1) {
       throw invalidPlanState();
-    }
-
-    const newOwnerMembershipId = nomineeIsOwner ? currentOwnerId : plan.nomineeMembershipId;
-    if (firstEnforcement) {
-      await tx.local.update({
-        where: { id: localId },
-        data: { permissionGrantsEnforced: true },
-      });
-      await backfillLocalAdminGrants(tx, localId, actorUserId, actorMembershipId, newOwnerMembershipId, now);
     }
 
     await tx.auditLog.create({
@@ -363,11 +179,11 @@ export async function applyHandoverPlanInTransaction(
         targetId: plan.id,
         metaJson: JSON.stringify({
           planId: plan.id,
-          previousOwnerMembershipId,
-          newOwnerMembershipId,
+          previousOwnerMembershipId: transfer.previousOwnerMembershipId,
+          newOwnerMembershipId: transfer.newOwnerMembershipId,
           targetYear: plan.targetYear,
           organization: plan.organization,
-          grantsEnforced: true,
+          grantsEnforced: transfer.grantsEnforcedActivated,
         }),
       },
     });
@@ -380,9 +196,9 @@ export async function applyHandoverPlanInTransaction(
         organization: plan.organization,
         targetYear: plan.targetYear,
       },
-      ownerChanged,
-      previousOwnerMembershipId,
-      newOwnerMembershipId,
+      ownerChanged: transfer.ownerChanged,
+      previousOwnerMembershipId: transfer.previousOwnerMembershipId,
+      newOwnerMembershipId: transfer.newOwnerMembershipId,
     };
   }, { isolationLevel: 'ReadCommitted' });
 }

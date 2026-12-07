@@ -119,6 +119,7 @@ async function assertGrantTarget(
   localId: string,
   membershipId: string,
   actorMembershipId: string,
+  allowedRoles: Array<'MEMBER' | 'LOCAL_ADMIN'> = ['MEMBER'],
 ) {
   const target = await tx.localMembership.findFirst({
     where: { id: membershipId, localId },
@@ -130,7 +131,7 @@ async function assertGrantTarget(
   if (target.status !== 'ACTIVE') {
     throw new AppError(409, 'LOCAL_MEMBER_NOT_ACTIVE', '활성 로컬 회원만 권한을 부여할 수 있습니다.');
   }
-  if (target.role !== 'MEMBER') {
+  if (!allowedRoles.includes(target.role as 'MEMBER' | 'LOCAL_ADMIN')) {
     throw new AppError(409, 'PERMISSION_GRANT_TARGET_INELIGIBLE', '일반 회원만 권한 부여 대상이 될 수 있습니다.');
   }
   if (target.id === actorMembershipId) {
@@ -153,13 +154,22 @@ export async function createMemberPermissionGrantsInTx(
     startsAt?: Date;
     endsAt?: Date | null;
     note?: string | null;
+    /** 인계 적용 등: 겹치는 유효 그랜트가 있으면 생성하지 않음 */
+    reuseOverlapping?: boolean;
+    allowedTargetRoles?: Array<'MEMBER' | 'LOCAL_ADMIN'>;
   },
 ): Promise<Array<{ id: string; permissionKey: string }>> {
   const startsAt = params.startsAt ?? new Date();
   const endsAt = params.endsAt ?? null;
   const created: Array<{ id: string; permissionKey: string }> = [];
 
-  await assertGrantTarget(tx, params.localId, params.membershipId, params.actorMembershipId);
+  await assertGrantTarget(
+    tx,
+    params.localId,
+    params.membershipId,
+    params.actorMembershipId,
+    params.allowedTargetRoles ?? ['MEMBER'],
+  );
 
   for (const permissionKey of params.permissionKeys) {
     await lockPermissionGrantScope(tx, params.localId, params.membershipId, permissionKey);
@@ -175,6 +185,10 @@ export async function createMemberPermissionGrantsInTx(
       select: { id: true },
     });
     if (existing) {
+      if (params.reuseOverlapping) {
+        created.push({ id: existing.id, permissionKey });
+        continue;
+      }
       throw new AppError(409, 'PERMISSION_GRANT_EXISTS', '동일 회원에게 이미 유효한 권한이 있습니다.');
     }
 

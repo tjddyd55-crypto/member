@@ -18,6 +18,7 @@ import { localPresidentsRoutes } from './presidents.js';
 import { localPositionRosterRoutes } from './position-roster.js';
 import { localPermissionGrantRoutes } from './permission-grants.js';
 import { localSuccessorPlanRoutes } from './successor-plan.js';
+import { localHandoverApplyRoutes } from './handover-apply.js';
 import { localSecretaryRosterRoutes } from './secretary-roster.js';
 import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
@@ -52,6 +53,7 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
   await app.register(localPositionRosterRoutes);
   await app.register(localPermissionGrantRoutes);
   await app.register(localSuccessorPlanRoutes);
+  await app.register(localHandoverApplyRoutes);
   await app.register(localSecretaryRosterRoutes);
 
   const auth = { preHandler: [app.authenticateGathering] };

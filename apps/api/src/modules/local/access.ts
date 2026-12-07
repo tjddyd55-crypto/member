@@ -30,6 +30,8 @@ export type LocalAccess = {
   membershipId: string;
   role: MembershipRole;
   memberProfileId: string | null;
+  /** 로컬 조회 시 채워짐. 미설정 시 전환기 호환으로 false 와 동일 */
+  permissionGrantsEnforced?: boolean;
 };
 
 const membershipErrors = {
@@ -67,11 +69,12 @@ export async function hasLocalPermission(
   if (access.role === 'LOCAL_OWNER') {
     return true;
   }
-  // admin.grant 는 소유자만. LOCAL_ADMIN 전체 권한은 전환기 호환(P5-04에서 정리 예정).
+  // admin.grant 는 소유자만.
   if (key === 'admin.grant') {
     return false;
   }
-  if (access.role === 'LOCAL_ADMIN') {
+  const grantsEnforced = access.permissionGrantsEnforced === true;
+  if (access.role === 'LOCAL_ADMIN' && !grantsEnforced) {
     return true;
   }
   const grant = await prisma.localPermissionGrant.findFirst({
@@ -94,7 +97,7 @@ export async function requireLocalMember(request: FastifyRequest, localId: strin
       role: true,
       status: true,
       memberProfileId: true,
-      local: { select: { isActive: true, serviceEnabled: true } },
+      local: { select: { isActive: true, serviceEnabled: true, permissionGrantsEnforced: true } },
       user: { select: { status: true } },
     },
   });
@@ -113,7 +116,14 @@ export async function requireLocalMember(request: FastifyRequest, localId: strin
     throw forbidden('LOCAL_SERVICE_DISABLED');
   }
 
-  return { userId, localId, membershipId: membership.id, role: membership.role, memberProfileId: membership.memberProfileId };
+  return {
+    userId,
+    localId,
+    membershipId: membership.id,
+    role: membership.role,
+    memberProfileId: membership.memberProfileId,
+    permissionGrantsEnforced: membership.local.permissionGrantsEnforced,
+  };
 }
 
 export async function requireLocalPermission(access: LocalAccess, key: LocalPermissionKey, now = new Date()): Promise<void> {

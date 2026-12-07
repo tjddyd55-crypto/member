@@ -61,12 +61,14 @@ export function chunkRows<T>(entries: T[], columns: number): T[][] {
 
 export function sortByTerm(entries: PresidentEntry[]): PresidentEntry[] {
   return [...entries].sort((a, b) => {
-    const aKey = a.termStart ?? a.yearStart;
-    const bKey = b.termStart ?? b.yearStart;
-    if (aKey !== bKey) return aKey - bKey;
-    const aEnd = a.termEnd ?? a.termStart ?? a.yearEnd ?? a.yearStart;
-    const bEnd = b.termEnd ?? b.termStart ?? b.yearEnd ?? b.yearStart;
-    return aEnd - bEnd;
+    if (a.yearStart !== b.yearStart) return a.yearStart - b.yearStart;
+    const aYearEnd = a.yearEnd ?? a.yearStart;
+    const bYearEnd = b.yearEnd ?? b.yearStart;
+    if (aYearEnd !== bYearEnd) return aYearEnd - bYearEnd;
+    if (a.termStart != null && b.termStart != null && a.termStart !== b.termStart) {
+      return a.termStart - b.termStart;
+    }
+    return 0;
   });
 }
 

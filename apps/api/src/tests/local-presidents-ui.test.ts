@@ -92,11 +92,19 @@ describe('presidents · 순수 표시/목록 로직', () => {
 
   it('sortByTerm — 대수 오름차순', () => {
     const sorted = sortByTerm([
-      { termStart: 10, name: 'b', yearStart: 2010 },
-      fictional.consecutiveTerm,
-      fictional.singleTerm,
+      { termStart: 10, name: 'b', yearStart: 1990 },
+      { termStart: 3, name: 'c', yearStart: 1990 },
+      { termStart: 1, name: 'a', yearStart: 1990 },
     ]);
     expect(sorted.map((e) => e.termStart)).toEqual([1, 3, 10]);
+  });
+
+  it('sortByTerm — 대수 일부만 있을 때 연도 우선', () => {
+    const sorted = sortByTerm([
+      { termStart: 42, name: '가상최근', yearStart: 2026 },
+      { termStart: null, name: '가상과거', yearStart: 1990 },
+    ]);
+    expect(sorted.map((e) => e.yearStart)).toEqual([1990, 2026]);
   });
 
   it('chunkRows — 4열 분할·나머지', () => {

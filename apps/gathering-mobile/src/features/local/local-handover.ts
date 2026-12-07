@@ -1,4 +1,53 @@
-import type { LocalSuccessorStatus } from '../../api/client';
+import type { LocalPermissionGrantStatus, LocalSuccessorStatus } from '../../api/client';
+
+export const GRANTABLE_LOCAL_PERMISSION_KEYS = [
+  'members.approve',
+  'members.manage',
+  'positions.manage',
+  'notices.manage',
+  'documents.manage',
+  'sms.manage',
+] as const;
+
+export type GrantableLocalPermissionKey = (typeof GRANTABLE_LOCAL_PERMISSION_KEYS)[number];
+
+export function permissionKeyLabel(key: string): string {
+  switch (key) {
+    case 'members.approve':
+      return '가입 승인';
+    case 'members.manage':
+      return '회원 관리';
+    case 'positions.manage':
+      return '직책 관리';
+    case 'notices.manage':
+      return '공지 관리';
+    case 'documents.manage':
+      return '자료 관리';
+    case 'sms.manage':
+      return '문자 관리';
+    default:
+      return key;
+  }
+}
+
+export function permissionGrantStatusLabel(status: LocalPermissionGrantStatus | string): string {
+  switch (status) {
+    case 'ACTIVE':
+      return '유효';
+    case 'SCHEDULED':
+      return '예약';
+    case 'EXPIRED':
+      return '만료';
+    case 'REVOKED':
+      return '철회';
+    default:
+      return status;
+  }
+}
+
+export function isPermissionGrantRevocable(status: LocalPermissionGrantStatus): boolean {
+  return status === 'ACTIVE' || status === 'SCHEDULED';
+}
 
 export function successorStatusLabel(status: LocalSuccessorStatus | string): string {
   switch (status) {

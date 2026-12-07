@@ -93,6 +93,7 @@ export type AddressSearchResponse = {
 
 export type LocalMemberSearchItem = {
   id: string;
+  membershipId: string | null;
   name: string;
   position: string | null;
   memberClass: 'YB' | 'OB' | null;

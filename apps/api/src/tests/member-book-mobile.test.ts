@@ -59,6 +59,7 @@ describe('member-book helpers', () => {
   it('buildMemberBookRowLines는 있는 필드만 조합한다', () => {
     const full: LocalMemberSearchItem = {
       id: 'p-1',
+      membershipId: null,
       name: '가상 이름',
       position: '의장',
       memberClass: 'YB',
@@ -80,6 +81,7 @@ describe('member-book helpers', () => {
 
     const sparse: LocalMemberSearchItem = {
       id: 'p-2',
+      membershipId: null,
       name: '가상 둘',
       position: null,
       memberClass: null,
@@ -113,6 +115,7 @@ describe('member-book helpers', () => {
   it('목록 접근성 라벨은 이름·구분·회사만 조합한다', () => {
     const item: LocalMemberSearchItem = {
       id: 'p-3',
+      membershipId: null,
       name: '가상 셋',
       position: '회장',
       memberClass: 'OB',

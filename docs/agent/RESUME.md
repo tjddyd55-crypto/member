@@ -1,11 +1,11 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP11 진행 (2026-12-07 KST)
-- develop 병합: #149(P4-02 `14f0d2a`), #150(P4-03 `6d0ab10`), #151(P4-04 `7d053c8`) — 모두 CI verify PASS, 마이그레이션 없음. P4-05 PR(역대회장 API·`termNumber` 마이그레이션 `20261209000000_position_assignment_term_number`·모바일 `loadPresidents` 연결)은 REVIEW. 병합되면 Railway dev `api` 배포 성공과 `/health` 200 을 확인하고 기록할 것(운영 미적용).
-- **다음 작업**: P4-06(회원 상세 직책 이력, 연도별 명부 조회) → P4-07(관리자 화면 Figma 06, 대수 입력 UI 포함) → STEP12.
+- develop 병합: #149(P4-02 `14f0d2a`), #150(P4-03 `6d0ab10`), #151(P4-04 `7d053c8`), #152(P4-05 `1363de6`) — 모두 CI verify PASS. #149~#151 마이그레이션 없음, #152 는 추가형 `20261209000000_position_assignment_term_number`(nullable `termNumber`)가 Railway dev `api` 배포 `cf1f51ee` 에서 적용됨, `/health` 200(2026-12-07 22:00 KST 확인). 운영 미적용.
+- **다음 작업**: **P4-06**(회원 상세 직책 이력, 연도별 명부 조회) → P4-07(관리자 화면 Figma 06, 대수 입력 UI 포함) → STEP12. 역대회장 03/04 화면은 API 에 연결됨(데이터 없으면 빈 상태 유지).
 - 기본 직책·배정·복사·이력·역대회장 API 는 모두 dev 인증 호출·모바일 UI·S25 NOT_RUN. 연도 lock 키는 `local-position-year:<localId>:<year>`(슬롯·배정·복사 공통, 두 연도는 오름차순). 이력은 AuditLog 기반(`LOCAL_POSITION_*`), 필터는 metaJson 스캔(상한·cursor).
 - 역대회장 대수는 관리자가 입력한 값만 사용, 없으면 null(추정 금지). 전국 JC 조직·역대회장 실데이터 임의 생성 금지.
-- 병합 완료 worktree `jci-wt-p402`·`p403`·`p404` 재사용 금지(`p405`는 병합 후 재사용 금지).
+- 병합 완료 worktree `jci-wt-p402`·`p403`·`p404`·`p405` 재사용 금지(`docs6` 는 이 문서 PR 병합 후 재사용 금지).
 
 ## STEP10 완료 / STEP11 시작 (2026-12-02 21:55 KST)
 - develop 병합: #145(P3-05 내 정보 편집 Figma 정렬, `f30e1fb`) + P3-06 PR(웹 스크린샷 대조·레이아웃 2건 수정·캡처 스크립트). STEP10 코드 DONE, 검증: 웹 360/390/430 PASS, Figma 픽셀 대조·S25 NOT_RUN.

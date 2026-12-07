@@ -9,9 +9,9 @@
 | 2026-12-07 | #149 P4-02 | worktree `jci-wt-p402` verify-wt(lint·typecheck·test, api 98 files/831 tests) + Actions `verify` | PASS (head `d9ac823`, run 47814778370) | 이전 SHA CI 실패 원인은 P4-01 테스트의 `/010/` 정규식이 cuid와 우연히 일치하던 flaky. 병합 `14f0d2a` |
 | 2026-12-07 | #150 P4-03 | verify-wt(api 99 files/842 tests) + Actions | PASS (head `5e03956`, run 47817092506) | Codex P2 2건(lock 후 재조회, 개명 직전회장) 수정·회귀 테스트 추가. 병합 `6d0ab10` |
 | 2026-12-07 | #151 P4-04 | verify-wt(api 100 files/854 tests) + Actions | PASS (head `b69c3c8`, run 47820982785) | Codex P2 2건(이력 필터 교체 전 회원 매칭, 스캔 상한 cursor) 수정·회귀 테스트 추가. 병합 `7d053c8` |
-| 2026-12-07 | P4-05 PR | verify-wt(api 101 files/865 tests, 신규 `local-presidents.test.ts`) | PASS(로컬), Actions 결과는 PR 체크 참조 | dev 마이그레이션 적용·/health 는 병합 후 확인 |
+| 2026-12-07 | #152 P4-05 | verify-wt(api 101 files/867 tests, `local-presidents.test.ts`·`local-presidents-ui.test.ts`·`local-position-assignments.test.ts` 포함) + Actions | PASS (head `17513f9`, run 47824753839) | Codex P2(모바일 `sortByTerm` 대수·연도 혼합 비교) 수정·회귀 테스트 추가, 회장 교체 시 대수 초기화 수정. 병합 `1363de6`. Dev `api` 배포 `cf1f51ee` SUCCESS, 마이그레이션 `20261209000000_position_assignment_term_number` 적용 로그 확인, `/health` 200 |
 
-Bugbot: #149~#151 `SKIPPED(수동 정책, 최종 커밋 1회 실행 대상 아님 — API 추가 전용, 스키마 변경 없음)`, P4-05 `NOT_RUN`(스키마 추가 컬럼 1개, 사용자 승인 시 최종 커밋에서 1회). dev 인증 호출·S25 실기기·Figma 픽셀 대조는 모두 NOT_RUN.
+Bugbot: #149~#152 `SKIPPED(수동 정책, 사용자 승인 없이 실행하지 않음 — P4-05 는 nullable 컬럼 1개 추가형, 해당 승인 없음)`. dev 인증 호출·S25 실기기·Figma 픽셀 대조는 모두 NOT_RUN.
 
 ## Bugbot 기록 규칙 (D-21)
 

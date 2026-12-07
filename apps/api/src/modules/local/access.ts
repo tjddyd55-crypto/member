@@ -24,7 +24,7 @@ export const GRANTABLE_PERMISSION_KEYS = [
 
 export type GrantableLocalPermissionKey = (typeof GRANTABLE_PERMISSION_KEYS)[number];
 
-type LocalAccess = {
+export type LocalAccess = {
   userId: string;
   localId: string;
   membershipId: string;

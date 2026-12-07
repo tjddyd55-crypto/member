@@ -127,6 +127,7 @@ model Local {
   printJobs            PrintExportJob[]
   auditLogs            AuditLog[]
   permissionGrants     LocalPermissionGrant[]
+  successorPlans       LocalSuccessorPlan[]
 
   displayName            String?
   registryKey            String?                     @unique
@@ -255,6 +256,9 @@ model User {
   gatheringSponsorshipAttachmentsUploaded GatheringSponsorshipAttachment[] @relation("GatheringSponsorshipAttachmentUploader")
   permissionGrantsGranted                 LocalPermissionGrant[]           @relation("PermissionGrantGrantedBy")
   permissionGrantsRevoked                 LocalPermissionGrant[]           @relation("PermissionGrantRevokedBy")
+  successorPlansNominated                 LocalSuccessorPlan[]             @relation("SuccessorNominatedBy")
+  successorPlansResponded                 LocalSuccessorPlan[]             @relation("SuccessorRespondedBy")
+  successorPlansCancelled                 LocalSuccessorPlan[]             @relation("SuccessorCancelledBy")
 }
 
 model LocalMembership {
@@ -280,9 +284,45 @@ model LocalMembership {
   profileLinks    LocalMemberProfileLink[]
   ownerAssignments LocalOwnerAssignment[]
   permissionGrants LocalPermissionGrant[]
+  successorPlansAsNominee LocalSuccessorPlan[] @relation("SuccessorNomineeMembership")
 
   @@unique([userId, localId])
   @@index([localId, status])
+}
+
+enum LocalSuccessorStatus {
+  NOMINATED
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+model LocalSuccessorPlan {
+  id                     String               @id @default(cuid())
+  localId                String
+  organization           PositionOrganization @default(ACTIVE)
+  targetYear             Int
+  nomineeMemberProfileId String
+  nomineeMembershipId    String
+  status                 LocalSuccessorStatus
+  nominatedByUserId      String
+  nominatedAt            DateTime             @default(now())
+  respondedAt            DateTime?
+  respondedByUserId      String?
+  cancelledAt            DateTime?
+  cancelledByUserId      String?
+  effectiveDate          DateTime?
+  note                   String?
+
+  local                  Local           @relation(fields: [localId], references: [id], onDelete: Restrict)
+  nomineeMemberProfile   MemberProfile   @relation("SuccessorNomineeProfile", fields: [nomineeMemberProfileId], references: [id], onDelete: Restrict)
+  nomineeMembership      LocalMembership @relation("SuccessorNomineeMembership", fields: [nomineeMembershipId], references: [id], onDelete: Restrict)
+  nominatedByUser        User            @relation("SuccessorNominatedBy", fields: [nominatedByUserId], references: [id], onDelete: Restrict)
+  respondedByUser        User?           @relation("SuccessorRespondedBy", fields: [respondedByUserId], references: [id], onDelete: Restrict)
+  cancelledByUser        User?           @relation("SuccessorCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: Restrict)
+
+  @@index([localId, organization, targetYear, status])
+  @@map("local_successor_plans")
 }
 
 model LocalPermissionGrant {
@@ -464,6 +504,7 @@ model MemberProfile {
   businessCard       MemberBusinessCard?
   positionHistories  MemberPositionHistory[]
   profileLinks       LocalMemberProfileLink[]
+  successorPlanNominations LocalSuccessorPlan[] @relation("SuccessorNomineeProfile")
   privacySettings    PrivacySetting[]
 
   @@index([localId, deletedAt])

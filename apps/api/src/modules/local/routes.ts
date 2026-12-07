@@ -13,6 +13,7 @@ import { localMemberProfileRoutes } from './member-profile.js';
 import { localMemberSearchRoutes } from './member-search.js';
 import { localPositionRoutes } from './positions.js';
 import { localPositionAssignmentRoutes } from './position-assignments.js';
+import { localPositionYearCopyRoutes } from './position-year-copy.js';
 import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
 type LocalRoute = { Params: { localId: string } };
@@ -41,6 +42,7 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
   await app.register(localMemberPhotoRoutes);
   await app.register(localPositionRoutes);
   await app.register(localPositionAssignmentRoutes);
+  await app.register(localPositionYearCopyRoutes);
 
   const auth = { preHandler: [app.authenticateGathering] };
   const joinLimiter = new SlidingWindowLimiter(30, 60_000);

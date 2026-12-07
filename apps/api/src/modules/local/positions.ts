@@ -107,7 +107,7 @@ async function lockPositionNameScope(
 }
 
 // Serialize all slot writers for a local/year, including defaults and manual updates.
-async function lockPositionYearScope(
+export async function lockPositionYearScope(
   tx: Pick<typeof prisma, '$executeRaw'>,
   localId: string,
   year: number,

@@ -79,7 +79,8 @@ type AssignTx = Pick<
 >;
 
 async function lockYearAssignments(tx: AssignTx, localId: string, year: number) {
-  const scopeKey = `${localId}:${year}:assign`;
+  // Same key as slot writers in positions.ts so capacity edits and assignments serialize.
+  const scopeKey = `local-position-year:${localId}:${year}`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scopeKey}, 0))`;
 }
 

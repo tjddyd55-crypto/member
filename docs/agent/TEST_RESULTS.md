@@ -13,9 +13,10 @@
 | 2026-12-08 | #161 P5-05 | 관련 테스트 + Actions | PASS (head `7d50090`, run 47861205867) | 본사 관리자 fixture 정리 누수 수정. 병합 `4f534ce`. Dev `api` 배포 `cfa96728` SUCCESS, 마이그레이션 `20261214000000_local_emergency_handover` 적용 로그 확인, `/health` 200(2026-12-08 01:06 KST) |
 | 2026-12-08 | #162 P5-06 허브·지정 | verify-wt + Actions | PASS (head `d29ae66`, run 47865559278) | 코덱스 P2(프로필 미연결·검색 선택) 수정 후 병합 `1915573`. Dev `api` `d22e5d28`·admin `2c9d43f3` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:30 KST) |
 | 2026-12-08 | #163 P5-06 권한 부여 | verify-wt + Actions | PASS (head `81ac395`, run 47869099778) | 코덱스 P2(동명이인·페이지 세대) 수정 후 병합 `a918c29`. Dev `api` `450dd1bc`·admin `5bb721db` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:47 KST) |
-| 2026-12-08 | P5-06 사무국장·명부 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 모바일 UI, 마이그레이션 없음 |
+| 2026-12-08 | #164 P5-06 사무국장·명부 | verify-wt + Actions | PASS (head `58b7bf0`, run 47874179743) | 코덱스 P2(복수 사무국장·필터 새로고침) 및 secretaryRow 스타일 수정 후 병합 `3aeba78`. Dev `api` `9bd86a71`·admin `699c3211` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 02:11 KST) |
+| 2026-12-08 | P5-06 인계 적용 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 모바일 UI, 마이그레이션 없음. STEP12 코드 완료 예정 |
 
-Bugbot: #157·#158 NOT_RUN(사용자 지시로 STEP12 에서 사용하지 않음). dev 인증 호출·모바일 UI·S25 NOT_RUN.
+Bugbot: STEP12 전체 NOT_RUN(사용자 지시). NOT_RUN: dev 인증 API 호출, 모바일 시각 QA, Figma 픽셀 대조, S25 실기기, 운영/production·OTA.
 
 ## STEP11 / PHASE 4 (2026-12-07 KST)
 | 날짜(KST) | PR | 방법 | 결과 | 비고 |

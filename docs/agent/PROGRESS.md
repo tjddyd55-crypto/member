@@ -24,7 +24,8 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-08 | P5-05 일반 인계 실패·취소 시 역할·권한 불변을 테스트로 고정. 비상 인계는 소유자 또는 본사 SUPER_ADMIN 요청 후 **기존 SUPER_ADMIN+CSRF 승인**으로만 소유권 이전(새 본사 역할 없음). 거절·취소는 권한 불변. 승인 시 OPEN ACTIVE successor plan 은 CANCELLED. 감사로그(요청/승인/거절, 이름·연락처 없음) | PR #161 → develop `4f534ce`, CI verify PASS(head `7d50090`, run 47861205867). 마이그레이션 `20261214000000_local_emergency_handover`(DDL만) Dev `api` 배포 `cfa96728`·gathering-admin `6aa04763` SUCCESS·적용 로그 확인, `/health` 200(2026-12-08 01:06 KST). 운영 미적용 |
 | 2026-12-08 | P5-06 인계 모바일(1): 로컬 전용 허브 `/(app)/local/handover`(모임 `groups/.../handover`·차기 협의회장 화면과 분리), 차기 회장 지정·수락·거절·취소·효력일·미리보기. 홈·관리 허브에서 진입 | PR #162 → develop `1915573`, CI verify PASS(head `d29ae66`, run 47865559278). Dev `api` 배포 `d22e5d28`·gathering-admin `2c9d43f3` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:30 KST). 운영 미적용 |
 | 2026-12-08 | P5-06 인계 모바일(2): 권한 부여 관리 화면 `/(app)/local/handover/permissions`. 검색 응답에 ACTIVE `membershipId` 추가. 소유자만 부여·철회 | PR #163 → develop `a918c29`, CI verify PASS(head `81ac395`, run 47869099778). Dev `api` 배포 `450dd1bc`·gathering-admin `5bb721db` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:47 KST). 운영 미적용 |
-| 2026-12-08 | P5-06 인계 모바일(3): 사무국장 지정·명부 확정 화면 `/(app)/local/handover/secretary`. 인계 적용 화면은 다음 PR | 이 PR(P5-06 사무국장·명부) |
+| 2026-12-08 | P5-06 인계 모바일(3): 사무국장 지정·명부 확정 화면 `/(app)/local/handover/secretary` | PR #164 → develop `3aeba78`, CI verify PASS(head `58b7bf0`, run 47874179743). Dev `api` 배포 `9bd86a71`·gathering-admin `699c3211` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 02:11 KST). 운영 미적용 |
+| 2026-12-08 | P5-06 인계 모바일(4)·STEP12 코드 완료: 인계 적용·비상 인계 요청 화면 `/(app)/local/handover/apply`. 본사 승인은 gathering-admin만 | 이 PR(P5-06 인계 적용). STEP12 P5-01~P5-06 코드 DONE. NOT_RUN: dev 인증 호출, 모바일 시각 QA, Figma 픽셀 대조, S25, Bugbot, 운영/OTA |
 
 
 

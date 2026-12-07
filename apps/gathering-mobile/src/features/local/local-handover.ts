@@ -272,3 +272,78 @@ export function formatPreviewAssignmentLine(params: {
   const label = names.length > 0 ? names.join(', ') : '미배정';
   return `${params.positionName}: ${label}`;
 }
+
+export function emergencyHandoverStatusLabel(status: string): string {
+  switch (status) {
+    case 'REQUESTED':
+      return '요청됨';
+    case 'APPROVED':
+      return '승인됨';
+    case 'REJECTED':
+      return '거절됨';
+    case 'CANCELLED':
+      return '취소됨';
+    default:
+      return status;
+  }
+}
+
+export function permissionGrantsEnforcedLabel(enforced: boolean): string {
+  return enforced ? '권한 부여 강제 사용 중' : '전환 전';
+}
+
+export function isHandoverEffectiveDateDue(
+  effectiveDate: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!effectiveDate) return false;
+  const d = new Date(effectiveDate);
+  if (Number.isNaN(d.getTime())) return false;
+  return d.getTime() <= now.getTime();
+}
+
+export function canShowSuccessorHandoverApply(params: {
+  plan: {
+    status: LocalSuccessorStatus | string;
+    organization: 'ACTIVE' | 'OB' | string;
+    effectiveDate: string | null;
+    nominee: { memberProfileId: string };
+  };
+  isOwner: boolean;
+  myProfileId: string | null;
+  now?: Date;
+}): boolean {
+  if (params.plan.status !== 'ACCEPTED') return false;
+  if (params.plan.organization !== 'ACTIVE') return false;
+  if (!isHandoverEffectiveDateDue(params.plan.effectiveDate, params.now)) return false;
+  if (params.isOwner) return true;
+  if (!params.myProfileId) return false;
+  return params.plan.nominee.memberProfileId === params.myProfileId;
+}
+
+export function firstDueActiveHandoverPlan<T extends { id: string; organization: string; effectiveDate?: string | null }>(
+  duePlans: T[],
+): T | null {
+  const active = duePlans.filter((plan) => plan.organization === 'ACTIVE');
+  if (active.length === 0) return null;
+  return [...active].sort((a, b) => {
+    const aTime = a.effectiveDate ? new Date(a.effectiveDate).getTime() : Number.POSITIVE_INFINITY;
+    const bTime = b.effectiveDate ? new Date(b.effectiveDate).getTime() : Number.POSITIVE_INFINITY;
+    if (aTime !== bTime) return aTime - bTime;
+    return a.id.localeCompare(b.id);
+  })[0] ?? null;
+}
+
+export function canShowEvaluateHandovers(params: {
+  isOwner: boolean;
+  myProfileId: string | null;
+  duePlans: Array<{ organization: 'ACTIVE' | 'OB' | string; id: string; effectiveDate?: string | null }>;
+  planItems: Array<{ id: string; nominee: { memberProfileId: string } }>;
+}): boolean {
+  const firstDue = firstDueActiveHandoverPlan(params.duePlans);
+  if (!firstDue) return false;
+  if (params.isOwner) return true;
+  if (!params.myProfileId) return false;
+  const plan = params.planItems.find((item) => item.id === firstDue.id);
+  return plan?.nominee.memberProfileId === params.myProfileId;
+}

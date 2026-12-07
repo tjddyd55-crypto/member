@@ -1,11 +1,13 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP12 진행 (2026-12-08 KST)
-- develop 병합: #157~#162. #163(P5-06 권한 부여 `a918c29`, CI verify PASS head `81ac395` run 47869099778). #163 병합 후 Dev `api` 배포 `450dd1bc`·gathering-admin `5bb721db` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:47 KST). 운영 미적용.
-- 이 PR: P5-06 인계 모바일 3차 — 사무국장 지정·명부 확정 화면 `/(app)/local/handover/secretary`. 스키마/마이그레이션 없음.
-- **다음 작업: P5-06 남은 화면** — 인계 적용(비상 인계 요청 포함 가능). Bugbot 미사용.
-- NOT_RUN: 인계 적용 화면, dev 인증 호출, S25, Figma 픽셀 대조.
-- 병합 완료 worktree `jci-wt-p501`~`p505` 재사용 금지(`p506a` 는 이 PR 병합 후 재사용 금지).
+- **STEP12(PHASE 5 인계) 코드 DONE**: P5-01~P5-06(#157~#164, 이 PR=인계 적용·비상 인계 요청 화면). 운영 미적용.
+- #163(P5-06 권한 부여 `a918c29`, CI verify PASS head `81ac395` run 47869099778) 병합 후 Dev `api` 배포 `450dd1bc`·gathering-admin `5bb721db` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:47 KST).
+- #164(P5-06 사무국장·명부 `3aeba78`, CI verify PASS head `58b7bf0` run 47874179743) 병합 후 Dev `api` 배포 `9bd86a71`·gathering-admin `699c3211` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 02:11 KST).
+- 이 PR: P5-06 마지막 — 인계 적용·비상 인계 요청 화면 `/(app)/local/handover/apply`. 본사 승인은 gathering-admin만. 스키마/마이그레이션 없음.
+- **다음 작업: STEP13 / 로컬 PHASE 6 정관·소통 (P6-01~P6-07)**. Bugbot 미사용.
+- **NOT_RUN**: dev 인증 API 호출(인계·권한·사무국장·명부·비상 인계), 모바일 시각 QA, Figma 픽셀 대조, S25 실기기(→ P8-03), Bugbot, 운영/production·OTA·유료 EAS.
+- 병합 완료 worktree `jci-wt-p501`~`p506d` 재사용 금지.
 
 ## STEP11 완료 → STEP12 시작 (2026-12-07 KST)
 - develop 병합: #154(P4-06 `3a3a2a2`), #155(P4-07 `6a59d50`) — 모두 CI verify PASS, 마이그레이션 없음(서버·스키마 변경 없음). Dev 두 서비스(api·gathering-admin) 배포 SUCCESS(`9b41f067`·`af593777`), `/health` 200(2026-12-07 23:10 KST), 운영 미적용. 운영 미적용.

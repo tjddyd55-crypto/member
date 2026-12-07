@@ -657,7 +657,7 @@ async function patchArticle(
           if (cursor === articleId) {
             throw hierarchyError();
           }
-          const ancestor = await tx.documentArticle.findFirst({
+          const ancestor: { parentId: string | null } | null = await tx.documentArticle.findFirst({
             where: { id: cursor, localId, documentId, versionId },
             select: { parentId: true },
           });

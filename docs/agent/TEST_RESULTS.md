@@ -11,7 +11,8 @@
 | 2026-12-08 | #159 P5-03 | verify-wt(api 107 files/919 tests) + Actions | PASS (head `0d67338`, run 47852640966) | Codex P2 2건(그랜트 재사용, 읽기 가드 연도·조직) 반영. 병합 `6eea7e5`. Dev `api` 배포 `e6da055c` SUCCESS, 마이그레이션 `20261212000000_local_secretary_roster` 적용 로그 확인, `/health` 200(2026-12-08 00:25 KST) |
 | 2026-12-08 | #160 P5-04 | verify-wt(api 108 files/936 tests) + Actions | PASS (head `601cb93`, run 146762342099) | Codex P1(2차 인계 backfill 금지)·P2 2건 반영. 병합 `189f0e1`. Dev `api` 배포 `682b0142` SUCCESS, 마이그레이션 `20261213000000_local_handover_apply` 적용 로그 확인, `/health` 200(2026-12-08 00:47 KST) |
 | 2026-12-08 | #161 P5-05 | 관련 테스트 + Actions | PASS (head `7d50090`, run 47861205867) | 본사 관리자 fixture 정리 누수 수정. 병합 `4f534ce`. Dev `api` 배포 `cfa96728` SUCCESS, 마이그레이션 `20261214000000_local_emergency_handover` 적용 로그 확인, `/health` 200(2026-12-08 01:06 KST) |
-| 2026-12-08 | P5-06 허브·지정 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 모바일 UI, 마이그레이션 없음 |
+| 2026-12-08 | #162 P5-06 허브·지정 | verify-wt + Actions | PASS (head `d29ae66`, run 47865559278) | 코덱스 P2(프로필 미연결·검색 선택) 수정 후 병합 `1915573`. Dev `api` `d22e5d28`·admin `2c9d43f3` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:30 KST) |
+| 2026-12-08 | P5-06 권한 부여 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 모바일 UI, 검색 membershipId 추가, 마이그레이션 없음 |
 
 Bugbot: #157·#158 NOT_RUN(사용자 지시로 STEP12 에서 사용하지 않음). dev 인증 호출·모바일 UI·S25 NOT_RUN.
 

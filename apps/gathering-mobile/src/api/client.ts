@@ -177,6 +177,41 @@ export type LocalProfileHistoryItem = {
   fields: string[];
 };
 
+export type LocalMemberPositionHistoryItem = {
+  assignmentId: string;
+  year: number;
+  organization: 'ACTIVE' | 'OB';
+  category: 'PRESIDIUM' | 'SECRETARIAT' | 'OFFICER';
+  positionId: string;
+  positionName: string;
+  termNumber: number | null;
+};
+
+export type LocalMemberPositionHistoryResponse = {
+  items: LocalMemberPositionHistoryItem[];
+};
+
+export type LocalPositionRosterMember = { memberProfileId: string; name: string };
+
+export type LocalPositionRosterPosition = {
+  positionId: string;
+  name: string;
+  termNumber: number | null;
+  members: LocalPositionRosterMember[];
+};
+
+export type LocalPositionRosterGroup = {
+  category: 'PRESIDIUM' | 'SECRETARIAT' | 'OFFICER';
+  positions: LocalPositionRosterPosition[];
+};
+
+export type LocalPositionRosterResponse = {
+  organization: 'ACTIVE' | 'OB';
+  year: number | null;
+  availableYears: number[];
+  groups: LocalPositionRosterGroup[];
+};
+
 export type LocalMemberProfileDetail = {
   id: string;
   localId: string;
@@ -1184,6 +1219,16 @@ export const api = {
         officers?: { roleLabel: string; names: string[] }[];
       }[];
     }>(`/api/local/${localId}/presidents?kind=${kind}`);
+  },
+  localMemberPositionHistory(localId: string, memberProfileId: string) {
+    return request<LocalMemberPositionHistoryResponse>(
+      `/api/local/${localId}/members/${memberProfileId}/position-history`,
+    );
+  },
+  localPositionRoster(localId: string, options: { organization: 'ACTIVE' | 'OB'; year?: number }) {
+    const params = new URLSearchParams({ organization: options.organization });
+    if (options.year != null) params.set('year', String(options.year));
+    return request<LocalPositionRosterResponse>(`/api/local/${localId}/position-roster?${params.toString()}`);
   },
   requestLocalJoin(localId: string) {
     return request<{ membership: LocalMeMembership }>(`/api/local/${localId}/join-request`, {

@@ -7,7 +7,12 @@ import {
   localHandoverErrorMessage,
   permissionGrantStatusLabel,
   permissionKeyLabel,
+  rosterConfirmRequiresLabel,
+  rosterConfirmationStatusLabel,
   successorStatusLabel,
+  clampSecretaryYear,
+  defaultSecretaryYear,
+  stepSecretaryYear,
 } from '../../../gathering-mobile/src/features/local/local-handover';
 
 const mobile = new URL('../../../gathering-mobile/', import.meta.url);
@@ -70,6 +75,19 @@ describe('local-handover · 순수 로직', () => {
     expect(permissionGrantStatusLabel('EXPIRED')).toBe('만료');
     expect(permissionGrantStatusLabel('REVOKED')).toBe('철회');
   });
+
+  it('명부 확정·확정 주체 라벨 및 사무국장 연도 clamp', () => {
+    expect(rosterConfirmationStatusLabel('CONFIRMED')).toBe('확정');
+    expect(rosterConfirmationStatusLabel('REVOKED')).toBe('해지');
+    expect(rosterConfirmRequiresLabel('PRESIDENT')).toBe('회장만 확정');
+    expect(rosterConfirmRequiresLabel('SECRETARY_GENERAL')).toBe('사무국장도 확정');
+    const now = new Date('2026-06-01T00:00:00+09:00');
+    expect(defaultSecretaryYear(now)).toBe(2026);
+    expect(clampSecretaryYear(2020, now)).toBe(2025);
+    expect(clampSecretaryYear(2035, now)).toBe(2031);
+    expect(stepSecretaryYear(2025, -1, now)).toBe(2025);
+    expect(stepSecretaryYear(2031, 1, now)).toBe(2031);
+  });
 });
 
 describe('local-handover · 라우트·링크', () => {
@@ -113,6 +131,43 @@ describe('local-handover · 라우트·링크', () => {
     expect(pane).toMatch(/const run = loadGeneration\.current;/);
     expect(pane).not.toMatch(/membershipId:\s*m\.id/);
     expect(pane).not.toMatch(/membershipId:\s*selectedMemberId/);
+
+    for (const src of [route, pane, stripHubDisclaimer(readFileSync(new URL('src/features/local/LocalHandoverHubPane.tsx', mobile), 'utf8'))]) {
+      expect(src).not.toContain('차기 협의회장');
+      expect(src).not.toContain('협의회장 인계');
+      expect(src).not.toMatch(/groups\/[^'"]*handover/);
+    }
+  });
+
+  it('허브에 secretary 링크', () => {
+    const hubPane = readFileSync(new URL('src/features/local/LocalHandoverHubPane.tsx', mobile), 'utf8');
+    expect(hubPane).toContain('/(app)/local/handover/secretary');
+    expect(hubPane).toContain('사무국장 지정·명부 확정');
+  });
+
+  it('secretary 라우트가 SecretaryRosterPane 사용', () => {
+    const route = readFileSync(new URL('app/(app)/local/handover/secretary.tsx', mobile), 'utf8');
+    expect(route).toContain('SecretaryRosterPane');
+    expect(route).toContain('사무국장 지정·명부 확정');
+    expect(route).toContain('로컬 인계');
+
+    const pane = readFileSync(new URL('src/features/local/SecretaryRosterPane.tsx', mobile), 'utf8');
+    expect(pane).toContain('localGetLocalSettings');
+    expect(pane).toContain('localPatchLocalSettings');
+    expect(pane).toContain('localListSecretaries');
+    expect(pane).toContain('localAppointSecretary');
+    expect(pane).toContain('localListRosterConfirmations');
+    expect(pane).toContain('localConfirmRoster');
+    expect(pane).toContain('localRevokeRosterConfirmation');
+    expect(pane).toContain('memberProfileId');
+    expect(pane).toContain('지정된 사무국장이 없습니다');
+    expect(pane).toContain('확정된 명부가 없습니다');
+    expect(pane).toMatch(/const q = memberQuery\.trim\(\);\s*setSelectedMemberProfileId\(null\);/);
+    expect(pane).toContain('formatMemberSearchIdentity');
+    expect(pane).toContain('selectedMemberProfileId === m.id');
+    expect(pane).not.toMatch(/memberProfileId:\s*m\.membershipId/);
+    expect(pane).toMatch(/profileGeneration\.current/);
+    expect(pane).toContain('getLocalMyProfile');
 
     for (const src of [route, pane, stripHubDisclaimer(readFileSync(new URL('src/features/local/LocalHandoverHubPane.tsx', mobile), 'utf8'))]) {
       expect(src).not.toContain('차기 협의회장');

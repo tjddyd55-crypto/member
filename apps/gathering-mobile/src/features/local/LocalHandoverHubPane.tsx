@@ -6,7 +6,10 @@ type HubMenuItem = {
   id: string;
   title: string;
   subtitle: string;
-  href?: '/(app)/local/handover/successors' | '/(app)/local/handover/permissions';
+  href?:
+    | '/(app)/local/handover/successors'
+    | '/(app)/local/handover/permissions'
+    | '/(app)/local/handover/secretary';
   disabled?: boolean;
 };
 
@@ -38,8 +41,8 @@ const MENU: HubMenuItem[] = [
   {
     id: 'secretary',
     title: '사무국장 지정·명부 확정',
-    subtitle: '다음 화면에서 이어집니다',
-    disabled: true,
+    subtitle: '연도·조직별 사무국장 지정·명부 확정',
+    href: '/(app)/local/handover/secretary',
   },
   {
     id: 'apply',

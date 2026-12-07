@@ -349,6 +349,8 @@ describe('로컬 차기 회장 지정(P5-02)', () => {
     expect(ownerList.statusCode).toBe(200);
     const ownerIds = (ownerList.json().items as { id: string }[]).map((i) => i.id);
     expect(ownerIds).toContain(planBId);
+
+    expectError(await call('GET', `/${planBId}/preview`, undefined, nominee), 403, 'LOCAL_FORBIDDEN');
   });
 
   it('거절된 지정은 취소할 수 없다', async () => {
@@ -428,7 +430,14 @@ describe('로컬 차기 회장 지정(P5-02)', () => {
     const body = preview.json();
     expect(body.nomineeIsPresident).toBe(true);
     expect(body.assignments.some((a: { category: string }) => a.category === 'SECRETARIAT')).toBe(true);
-    expect(body.assignments.every((a: { memberName: string | null }) => a.memberName === null || typeof a.memberName === 'string')).toBe(true);
+    expect(
+      body.assignments.every(
+        (a: { memberName: string | null; memberNames: string[] }) =>
+          (a.memberName === null || typeof a.memberName === 'string') &&
+          Array.isArray(a.memberNames) &&
+          a.memberNames.every((n) => typeof n === 'string'),
+      ),
+    ).toBe(true);
     const serialized = JSON.stringify(body);
     for (const key of PRIVATE_KEYS) {
       expect(serialized).not.toContain(key);
@@ -484,5 +493,56 @@ describe('로컬 차기 회장 지정(P5-02)', () => {
     const patched = await call('PATCH', `/${planId}`, { effectiveDate: null, note: '수정됨' });
     expect(patched.statusCode).toBe(200);
     expect(patched.json().plan.note).toBe('수정됨');
+  });
+
+  it('preview는 정원이 2 이상인 직책의 활성 배정 회원을 모두 표시한다', async () => {
+    const multiYear = calendarYear();
+    const dualSec = await posCall('POST', '', {
+      name: '복수총무',
+      organization: 'ACTIVE',
+      category: 'SECRETARIAT',
+      defaultCapacity: 2,
+    });
+    const dualSecId = dualSec.json().position.id as string;
+    positionIds.push(dualSecId);
+
+    await posCall('PUT', `/years/${multiYear}/slots`, {
+      slots: [
+        { positionId: presidentPositionId, capacity: 1 },
+        { positionId: dualSecId, capacity: 2 },
+      ],
+    });
+
+    const memberOne = await signup(localId, '복수총무 일번');
+    await prisma.localMembership.create({ data: { userId: memberOne.id, localId, status: 'ACTIVE' } });
+    const profileOne = await ensureProfile(memberOne, '복수총무 일번');
+
+    const memberTwo = await signup(localId, '복수총무 이번');
+    await prisma.localMembership.create({ data: { userId: memberTwo.id, localId, status: 'ACTIVE' } });
+    const profileTwo = await ensureProfile(memberTwo, '복수총무 이번');
+
+    await posCall('POST', `/years/${multiYear}/assignments`, {
+      positionId: dualSecId,
+      memberProfileId: profileOne.id,
+    });
+    await posCall('POST', `/years/${multiYear}/assignments`, {
+      positionId: dualSecId,
+      memberProfileId: profileTwo.id,
+    });
+
+    const nominate = await call('POST', '', {
+      targetYear: multiYear,
+      nomineeMemberProfileId: nomineeProfileId,
+    });
+    expect(nominate.statusCode).toBe(200);
+    const planId = nominate.json().plan.id as string;
+    planIds.push(planId);
+
+    const preview = await call('GET', `/${planId}/preview`, undefined, owner);
+    expect(preview.statusCode).toBe(200);
+    const dualAssignment = preview.json().assignments.find(
+      (a: { positionName: string }) => a.positionName === '복수총무',
+    );
+    expect(dualAssignment.memberNames.sort()).toEqual(['복수총무 이번', '복수총무 일번'].sort());
   });
 });

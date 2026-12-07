@@ -145,8 +145,11 @@ async function assertCanReadSuccessorPlans(access: LocalAccess, plan?: { nominee
   if (await hasLocalPermission(access, 'positions.manage')) {
     return;
   }
-  if (plan && plan.nomineeMembershipId === access.membershipId) {
-    return;
+  if (plan) {
+    if (plan.nomineeMembershipId === access.membershipId) {
+      return;
+    }
+    throw new AppError(403, 'LOCAL_FORBIDDEN', '로컬에 접근할 수 없습니다.');
   }
   const nomineePlan = await prisma.localSuccessorPlan.findFirst({
     where: { localId: access.localId, nomineeMembershipId: access.membershipId },
@@ -541,19 +544,25 @@ async function previewSuccessorPlan(localId: string, planId: string) {
           },
         });
 
-  const activeByPosition = new Map<string, string>();
+  const activeByPosition = new Map<string, string[]>();
   for (const h of histories) {
     const pid = h.positionMasterId!;
-    if (h.member.status === 'ACTIVE' && h.member.deletedAt === null && !activeByPosition.has(pid)) {
-      activeByPosition.set(pid, h.member.name);
+    if (h.member.status === 'ACTIVE' && h.member.deletedAt === null) {
+      const names = activeByPosition.get(pid) ?? [];
+      names.push(h.member.name);
+      activeByPosition.set(pid, names);
     }
   }
 
-  const assignments = slots.map((slot) => ({
-    positionName: slot.position.name,
-    category: slot.position.category,
-    memberName: activeByPosition.get(slot.position.id) ?? null,
-  }));
+  const assignments = slots.map((slot) => {
+    const memberNames = activeByPosition.get(slot.position.id) ?? [];
+    return {
+      positionName: slot.position.name,
+      category: slot.position.category,
+      memberName: memberNames[0] ?? null,
+      memberNames,
+    };
+  });
 
   const presidentMasterId = await findPresidentMasterId(localId, plan.organization);
   const presidentRow =

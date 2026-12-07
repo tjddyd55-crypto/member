@@ -87,7 +87,22 @@ export function HandoverApplyPane({ localId, membershipRole }: Props) {
   const scopeRef = useRef({ organization, targetYear });
   const loadScreenDataRef = useRef<(options?: { silent?: boolean }) => Promise<void>>(async () => {});
 
-  const isOwner = isLocalOwnerRole(membershipRole);
+  const [role, setRole] = useState(membershipRole);
+  const isOwner = isLocalOwnerRole(role);
+
+  useEffect(() => {
+    setRole(membershipRole);
+  }, [membershipRole]);
+
+  const refreshMembershipRole = useCallback(async () => {
+    try {
+      const me = await api.localMe();
+      setRole(me.membership?.role ?? null);
+    } catch {
+      // keep previous role if refresh fails
+    }
+  }, []);
+
 
   const loadMyProfile = useCallback(async () => {
     const run = ++profileGeneration.current;
@@ -259,6 +274,7 @@ export function HandoverApplyPane({ localId, membershipRole }: Props) {
               setBusy(true);
               try {
                 await api.localApplySuccessorHandover(localId, planId);
+                await refreshMembershipRole();
                 await refreshIfSameScope(scope);
               } catch (error) {
                 Alert.alert('적용 실패', resolveLocalHandoverError(error, '인계를 적용하지 못했습니다.'));
@@ -270,7 +286,7 @@ export function HandoverApplyPane({ localId, membershipRole }: Props) {
         },
       ]);
     },
-    [busy, localId, organization, refreshIfSameScope, targetYear],
+    [busy, localId, organization, refreshIfSameScope, refreshMembershipRole, targetYear],
   );
 
   const evaluateAll = useCallback(() => {
@@ -285,6 +301,7 @@ export function HandoverApplyPane({ localId, membershipRole }: Props) {
             setBusy(true);
             try {
               await api.localEvaluateHandovers(localId);
+              await refreshMembershipRole();
               await refreshIfSameScope(scope);
             } catch (error) {
               Alert.alert('일괄 적용 실패', resolveLocalHandoverError(error, '일괄 적용하지 못했습니다.'));
@@ -295,7 +312,7 @@ export function HandoverApplyPane({ localId, membershipRole }: Props) {
         },
       },
     ]);
-  }, [busy, localId, organization, refreshIfSameScope, targetYear]);
+  }, [busy, localId, organization, refreshIfSameScope, refreshMembershipRole, targetYear]);
 
   const submitEmergency = useCallback(async () => {
     if (busy || !isOwner) return;

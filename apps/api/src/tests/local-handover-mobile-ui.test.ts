@@ -6,6 +6,7 @@ import {
   handoverOrganizationLabel,
   isHandoverEffectiveDateDue,
   localHandoverErrorMessage,
+  canShowEvaluateHandovers,
   emergencyHandoverStatusLabel,
   permissionGrantsEnforcedLabel,
   permissionGrantStatusLabel,
@@ -100,6 +101,34 @@ describe('local-handover · 순수 로직', () => {
     expect(emergencyHandoverStatusLabel('CANCELLED')).toBe('취소됨');
     expect(permissionGrantsEnforcedLabel(true)).toBe('권한 부여 강제 사용 중');
     expect(permissionGrantsEnforcedLabel(false)).toBe('전환 전');
+    const later = {
+      id: 'later',
+      organization: 'ACTIVE' as const,
+      effectiveDate: '2026-02-02T00:00:00+09:00',
+      nominee: { memberProfileId: 'me' },
+    };
+    const earlier = {
+      id: 'earlier',
+      organization: 'ACTIVE' as const,
+      effectiveDate: '2026-01-01T00:00:00+09:00',
+      nominee: { memberProfileId: 'other' },
+    };
+    expect(
+      canShowEvaluateHandovers({
+        isOwner: false,
+        myProfileId: 'me',
+        duePlans: [later, earlier],
+        planItems: [later, earlier],
+      }),
+    ).toBe(false);
+    expect(
+      canShowEvaluateHandovers({
+        isOwner: false,
+        myProfileId: 'other',
+        duePlans: [later, earlier],
+        planItems: [later, earlier],
+      }),
+    ).toBe(true);
     const now = new Date('2026-06-01T12:00:00+09:00');
     expect(isHandoverEffectiveDateDue(null, now)).toBe(false);
     expect(isHandoverEffectiveDateDue('2026-06-01T00:00:00+09:00', now)).toBe(true);
@@ -240,6 +269,7 @@ describe('local-handover · 라우트·링크', () => {
     expect(pane).toContain('localHandoverStatus');
     expect(pane).toContain('localListSuccessorPlans');
     expect(pane).toContain('localApplySuccessorHandover');
+    expect(pane).toContain('refreshMembershipRole');
     expect(pane).toContain('localEvaluateHandovers');
     expect(pane).toContain('localListEmergencyHandovers');
     expect(pane).toContain('localCreateEmergencyHandover');

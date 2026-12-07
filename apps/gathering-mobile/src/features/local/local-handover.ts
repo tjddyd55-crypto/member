@@ -321,19 +321,29 @@ export function canShowSuccessorHandoverApply(params: {
   return params.plan.nominee.memberProfileId === params.myProfileId;
 }
 
+export function firstDueActiveHandoverPlan<T extends { id: string; organization: string; effectiveDate?: string | null }>(
+  duePlans: T[],
+): T | null {
+  const active = duePlans.filter((plan) => plan.organization === 'ACTIVE');
+  if (active.length === 0) return null;
+  return [...active].sort((a, b) => {
+    const aTime = a.effectiveDate ? new Date(a.effectiveDate).getTime() : Number.POSITIVE_INFINITY;
+    const bTime = b.effectiveDate ? new Date(b.effectiveDate).getTime() : Number.POSITIVE_INFINITY;
+    if (aTime !== bTime) return aTime - bTime;
+    return a.id.localeCompare(b.id);
+  })[0] ?? null;
+}
+
 export function canShowEvaluateHandovers(params: {
   isOwner: boolean;
   myProfileId: string | null;
-  duePlans: Array<{ organization: 'ACTIVE' | 'OB' | string; id: string }>;
+  duePlans: Array<{ organization: 'ACTIVE' | 'OB' | string; id: string; effectiveDate?: string | null }>;
   planItems: Array<{ id: string; nominee: { memberProfileId: string } }>;
 }): boolean {
+  const firstDue = firstDueActiveHandoverPlan(params.duePlans);
+  if (!firstDue) return false;
   if (params.isOwner) return true;
   if (!params.myProfileId) return false;
-  const activeDueIds = new Set(
-    params.duePlans.filter((p) => p.organization === 'ACTIVE').map((p) => p.id),
-  );
-  if (activeDueIds.size === 0) return false;
-  return params.planItems.some(
-    (plan) => activeDueIds.has(plan.id) && plan.nominee.memberProfileId === params.myProfileId,
-  );
+  const plan = params.planItems.find((item) => item.id === firstDue.id);
+  return plan?.nominee.memberProfileId === params.myProfileId;
 }

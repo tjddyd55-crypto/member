@@ -379,6 +379,9 @@ async function patchAssignment(
           positionId,
           memberProfileId: row.memberProfileId,
           year,
+          ...(body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId
+            ? { previousMemberProfileId: current.memberProfileId }
+            : {}),
         }),
       },
     });

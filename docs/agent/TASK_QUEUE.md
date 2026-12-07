@@ -91,8 +91,8 @@
 | P4-02 | 기본 직책 자동 생성(회장·직전회장·상임/내무/외무부회장·감사1·2, 사무국장) | DONE(develop #149 `14f0d2a`, CI PASS, 마이그레이션 없음, dev 인증 호출·모바일 UI NOT_RUN) |
 | P4-03 | 직책 배정/변경/공석, 복수 직책, 직전회장 후보 제안 | DONE(develop #150 `6d0ab10`, CI PASS, 마이그레이션 없음, 모바일 UI는 P4-07·dev 인증 호출 NOT_RUN) |
 | P4-04 | 연도 복사, 직책 변경 이력 | DONE(develop #151 `7d053c8`, CI PASS, 마이그레이션 없음, 이력은 AuditLog 기반, 모바일 UI는 P4-07 NOT_RUN) |
-| P4-05 | 역대회장 대수(연임 범위) + 03/04 화면 데이터 연결 | REVIEW(PR 이 줄이 포함된 PR; 마이그레이션 `20261209000000_position_assignment_term_number` 추가형, 병합 후 dev 배포 확인 필요, 대수 입력 UI는 P4-07, 실데이터 없음) |
-| P4-06 | 회원 상세 직책 이력, 연도별 명부 조회 | TODO |
+| P4-05 | 역대회장 대수(연임 범위) + 03/04 화면 데이터 연결 | DONE(develop #152 `1363de6`, CI PASS, 추가형 마이그레이션 `20261209000000_position_assignment_term_number` dev 적용·/health 200 확인, 대수 입력 UI는 P4-07, dev 인증 호출·모바일 시각·S25 NOT_RUN, 실데이터 없음) |
+| P4-06 | 회원 상세 직책 이력, 연도별 명부 조회 | TODO(다음 작업) |
 | P4-07 | 관리자 화면(Figma 06 메뉴) | TODO |
 
 ## PHASE 5 — 인계

@@ -10,7 +10,7 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-07 | P4-02 기본 직책 멱등 생성 API(`POST /api/local/:localId/positions/defaults`). 연도 lock(`local-position-year:<localId>:<year>`)으로 기본값 생성·수동 슬롯 쓰기 직렬화. 불안정하던 P4-01 테스트(cuid 안의 `010` 오탐)를 전화번호 패턴으로 한정 | PR #149 → develop `14f0d2a`, CI verify PASS |
 | 2026-12-07 | P4-03 연도별 직책 배정·변경·공석(`.../years/:year/assignments`)·직전회장 후보 제안(자동 배정 없음). 복수 직책 허용, 정원·중복 검증, 변경·삭제는 lock 후 재조회, 개명된 직전회장 인식 | PR #150 → develop `6d0ab10`, CI verify PASS |
 | 2026-12-07 | P4-04 연도 복사(`POST .../years/:toYear/copy-from/:fromYear`, 기본은 슬롯만, 배정은 `includeAssignments`)·변경 이력(`GET .../positions/history`, AuditLog 기반, 필터·cursor, 스캔 상한 시 cursor 반환) | PR #151 → develop `7d053c8`, CI verify PASS |
-| 2026-12-07 | P4-05 역대회장 조회 API(`GET /api/local/:localId/presidents?kind=active|ob`, 연임 병합, 대수는 관리자가 입력한 `termNumber`만 사용·없으면 null)와 모바일 `loadPresidents` 연결. 마이그레이션 `20261209000000_position_assignment_term_number`(nullable 컬럼 추가). 실데이터·샘플 없음 | 이 PR(P4-05), `TEST_RESULTS.md` |
+| 2026-12-07 | P4-05 역대회장 조회 API(`GET /api/local/:localId/presidents?kind=active|ob`, 연임 병합, 대수는 관리자가 입력한 `termNumber`만 사용·없으면 null)와 모바일 `loadPresidents` 연결. 마이그레이션 `20261209000000_position_assignment_term_number`(nullable 컬럼 추가, 추가형). 리뷰 반영 2건: 회장 배정 회원 교체 시 대수 미지정이면 `termNumber` 초기화, 모바일 `sortByTerm` 을 연도 우선 정렬로 수정(Codex P2). 실데이터·샘플 없음 | PR #152 → develop `1363de6`, CI verify PASS(head `17513f9`, run 47824753839). Dev `api` 배포 `cf1f51ee` SUCCESS·마이그레이션 적용 로그 확인, `/health` 200(운영 미적용) |
 
 ## P1-09 내 로컬 모바일 (STEP08, 2026-12-02 KST)
 | 날짜(KST) | 항목 | 증빙 |

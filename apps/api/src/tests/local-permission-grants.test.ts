@@ -242,6 +242,74 @@ describe('로컬 권한 부여 기록(P5-01)', () => {
     );
   });
 
+  it('기간이 겹치는 미래 그랜트는 409이고, 연속 기간·만료 후 신규 부여는 허용한다', async () => {
+    const overlapMember = await signup(localId, '가상 기간겹침');
+    await prisma.localMembership.create({
+      data: { userId: overlapMember.id, localId, status: 'ACTIVE' },
+    });
+    const overlapMembershipId = await memberMembershipId(overlapMember);
+    const t0 = Date.now();
+    const start1 = new Date(t0 + 10 * 86_400_000);
+    const end1 = new Date(t0 + 20 * 86_400_000);
+    const start2 = new Date(t0 + 15 * 86_400_000);
+    const end2 = new Date(t0 + 25 * 86_400_000);
+
+    const first = await call('POST', '', {
+      membershipId: overlapMembershipId,
+      permissionKey: 'notices.manage',
+      startsAt: start1.toISOString(),
+      endsAt: end1.toISOString(),
+    });
+    expect(first.statusCode).toBe(200);
+    grantIds.push(first.json().grant.id as string);
+
+    expectError(
+      await call('POST', '', {
+        membershipId: overlapMembershipId,
+        permissionKey: 'notices.manage',
+        startsAt: start2.toISOString(),
+        endsAt: end2.toISOString(),
+      }),
+      409,
+      'PERMISSION_GRANT_EXISTS',
+    );
+
+    const start3 = new Date(t0 + 20 * 86_400_000);
+    const end3 = new Date(t0 + 30 * 86_400_000);
+    const consecutive = await call('POST', '', {
+      membershipId: overlapMembershipId,
+      permissionKey: 'notices.manage',
+      startsAt: start3.toISOString(),
+      endsAt: end3.toISOString(),
+    });
+    expect(consecutive.statusCode).toBe(200);
+    grantIds.push(consecutive.json().grant.id as string);
+
+    const afterExpiredMember = await signup(localId, '가상 만료후재부여');
+    await prisma.localMembership.create({
+      data: { userId: afterExpiredMember.id, localId, status: 'ACTIVE' },
+    });
+    const afterExpiredMembershipId = await memberMembershipId(afterExpiredMember);
+    const pastGrant = await prisma.localPermissionGrant.create({
+      data: {
+        localId,
+        membershipId: afterExpiredMembershipId,
+        permissionKey: 'documents.manage',
+        grantedByUserId: owner.id,
+        startsAt: new Date(t0 - 172_800_000),
+        endsAt: new Date(t0 - 86_400_000),
+      },
+    });
+    grantIds.push(pastGrant.id);
+
+    const renewed = await call('POST', '', {
+      membershipId: afterExpiredMembershipId,
+      permissionKey: 'documents.manage',
+    });
+    expect(renewed.statusCode).toBe(200);
+    grantIds.push(renewed.json().grant.id as string);
+  });
+
   it('시작 전·만료·해지 후에는 positions.manage 가 403', async () => {
     const scheduledMember = await signup(localId, '가상 예약권한');
     await prisma.localMembership.create({
@@ -340,6 +408,7 @@ describe('로컬 권한 부여 기록(P5-01)', () => {
     const list = await call('GET', '?includeInactive=true');
     expect(list.statusCode).toBe(200);
     const body = list.json();
+    expect(body).toHaveProperty('nextCursor');
     expect(body.items.length).toBeGreaterThan(0);
     for (const item of body.items) {
       for (const key of PRIVATE_KEYS) {
@@ -348,5 +417,91 @@ describe('로컬 권한 부여 기록(P5-01)', () => {
       expect(['ACTIVE', 'SCHEDULED', 'EXPIRED', 'REVOKED']).toContain(item.status);
     }
     expect(JSON.stringify(body)).not.toContain(member.phone);
+  });
+
+  it('기본 목록은 DB에서 활성·예약만 조회하고 cursor 페이지네이션을 지원한다', async () => {
+    const pageMember = await signup(localId, '가상 목록페이지');
+    await prisma.localMembership.create({
+      data: { userId: pageMember.id, localId, status: 'ACTIVE' },
+    });
+    const pageMembershipId = await memberMembershipId(pageMember);
+    const now = Date.now();
+    const farFuture = new Date(now + 365 * 86_400_000);
+
+    const oldActive = await prisma.localPermissionGrant.create({
+      data: {
+        localId,
+        membershipId: pageMembershipId,
+        permissionKey: 'sms.manage',
+        grantedByUserId: owner.id,
+        startsAt: new Date(now - 86_400_000),
+        endsAt: farFuture,
+        createdAt: new Date(now - 30 * 86_400_000),
+      },
+    });
+    grantIds.push(oldActive.id);
+
+    for (let i = 0; i < 8; i++) {
+      const inactive = await prisma.localPermissionGrant.create({
+        data: {
+          localId,
+          membershipId: pageMembershipId,
+          permissionKey: 'members.approve',
+          grantedByUserId: owner.id,
+          startsAt: new Date(now - (40 + i) * 86_400_000),
+          endsAt: new Date(now - (20 + i) * 86_400_000),
+        },
+      });
+      grantIds.push(inactive.id);
+    }
+
+    const midActive = await prisma.localPermissionGrant.create({
+      data: {
+        localId,
+        membershipId: pageMembershipId,
+        permissionKey: 'documents.manage',
+        grantedByUserId: owner.id,
+        startsAt: new Date(now - 86_400_000),
+        endsAt: farFuture,
+        createdAt: new Date(now - 2 * 86_400_000),
+      },
+    });
+    grantIds.push(midActive.id);
+
+    const newestActive = await prisma.localPermissionGrant.create({
+      data: {
+        localId,
+        membershipId: pageMembershipId,
+        permissionKey: 'notices.manage',
+        grantedByUserId: owner.id,
+        startsAt: new Date(now - 86_400_000),
+        endsAt: farFuture,
+        createdAt: new Date(now - 1 * 86_400_000),
+      },
+    });
+    grantIds.push(newestActive.id);
+
+    const scoped = `?membershipId=${pageMembershipId}`;
+    const defaultList = await call('GET', scoped);
+    expect(defaultList.statusCode).toBe(200);
+    const defaultBody = defaultList.json();
+    expect(defaultBody.items).toHaveLength(3);
+    expect(defaultBody.items.map((item: { id: string }) => item.id)).toContain(oldActive.id);
+    for (const item of defaultBody.items) {
+      expect(['ACTIVE', 'SCHEDULED']).toContain(item.status);
+    }
+
+    const page1 = await call('GET', `${scoped}&limit=2`);
+    expect(page1.statusCode).toBe(200);
+    const page1Body = page1.json();
+    expect(page1Body.items).toHaveLength(2);
+    expect(page1Body.nextCursor).toBe(page1Body.items[1]!.id);
+
+    const page2 = await call('GET', `${scoped}&limit=2&cursor=${page1Body.nextCursor}`);
+    expect(page2.statusCode).toBe(200);
+    const page2Body = page2.json();
+    expect(page2Body.items).toHaveLength(1);
+    expect(page2Body.items[0]!.id).toBe(oldActive.id);
+    expect(page2Body.nextCursor).toBeNull();
   });
 });

@@ -5,7 +5,6 @@ import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import {
   GRANTABLE_PERMISSION_KEYS,
-  activePermissionGrantWhere,
   localPermissionGuard,
   type GrantableLocalPermissionKey,
 } from './access.js';
@@ -54,8 +53,34 @@ const listQuerySchema = z
       .union([z.literal('true'), z.literal('false'), z.boolean()])
       .optional()
       .transform((v) => v === true || v === 'true'),
+    cursor: z.string().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .strict();
+
+function overlappingGrantWhere(
+  localId: string,
+  membershipId: string,
+  permissionKey: string,
+  newStartsAt: Date,
+  newEndsAt: Date | null,
+): Prisma.LocalPermissionGrantWhereInput {
+  return {
+    localId,
+    membershipId,
+    permissionKey,
+    revokedAt: null,
+    ...(newEndsAt !== null ? { startsAt: { lt: newEndsAt } } : {}),
+    OR: [{ endsAt: null }, { endsAt: { gt: newStartsAt } }],
+  };
+}
+
+function activeOrScheduledGrantWhere(now: Date): Prisma.LocalPermissionGrantWhereInput {
+  return {
+    revokedAt: null,
+    OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+  };
+}
 
 export type PermissionGrantStatus = 'ACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'REVOKED';
 
@@ -128,7 +153,13 @@ async function createPermissionGrant(
     await lockPermissionGrantScope(tx, localId, body.membershipId, permissionKey);
 
     const existing = await tx.localPermissionGrant.findFirst({
-      where: activePermissionGrantWhere(localId, body.membershipId, permissionKey, now),
+      where: overlappingGrantWhere(
+        localId,
+        body.membershipId,
+        permissionKey,
+        startsAt,
+        body.endsAt ?? null,
+      ),
       select: { id: true },
     });
     if (existing) {
@@ -233,15 +264,23 @@ async function listPermissionGrants(
   query: z.infer<typeof listQuerySchema>,
 ) {
   const now = new Date();
+  const limit = query.limit;
   const where: Prisma.LocalPermissionGrantWhereInput = {
     localId,
     ...(query.membershipId ? { membershipId: query.membershipId } : {}),
+    ...(query.includeInactive ? {} : activeOrScheduledGrantWhere(now)),
   };
 
   const rows = await prisma.localPermissionGrant.findMany({
     where,
-    orderBy: { createdAt: 'desc' },
-    take: 200,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: limit + 1,
+    ...(query.cursor
+      ? {
+          skip: 1,
+          cursor: { id: query.cursor },
+        }
+      : {}),
     select: {
       id: true,
       membershipId: true,
@@ -258,24 +297,28 @@ async function listPermissionGrants(
     },
   });
 
-  const items = rows
-    .map((row) => {
-      const status = grantStatus(row, now);
-      return {
-        id: row.id,
-        membershipId: row.membershipId,
-        memberName: row.membership.memberProfile?.name ?? null,
-        permissionKey: row.permissionKey,
-        startsAt: row.startsAt,
-        endsAt: row.endsAt,
-        revokedAt: row.revokedAt,
-        status,
-        note: row.note,
-      };
-    })
-    .filter((item) => query.includeInactive || item.status === 'ACTIVE' || item.status === 'SCHEDULED');
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
 
-  return { items };
+  const items = page.map((row) => {
+    const status = grantStatus(row, now);
+    return {
+      id: row.id,
+      membershipId: row.membershipId,
+      memberName: row.membership.memberProfile?.name ?? null,
+      permissionKey: row.permissionKey,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      revokedAt: row.revokedAt,
+      status,
+      note: row.note,
+    };
+  });
+
+  return {
+    items,
+    nextCursor: hasMore ? page[page.length - 1]?.id ?? null : null,
+  };
 }
 
 export const localPermissionGrantRoutes: FastifyPluginAsync = async (app) => {

@@ -33,7 +33,8 @@ import {
   parseTermNumberInput,
   positionAdminErrorMessage,
   removeAssignmentConfirmMessage,
-  shouldShowTermNumberField,
+  resolveEditAssignmentTermNumber,
+  shouldShowTermNumberFieldForPositionId,
   stepPositionYear,
 } from './admin-positions';
 import { MEMBER_BOOK_COLORS } from './member-book';
@@ -162,7 +163,7 @@ export function AdminPositionsPane({ localId }: Props) {
       if (silent) {
         setRefreshing(true);
       } else {
-        setLoadStatus((s) => (s === 'ready' ? s : 'loading'));
+        setLoadStatus('loading');
         setLoadMessage('');
       }
       try {
@@ -221,6 +222,16 @@ export function AdminPositionsPane({ localId }: Props) {
     }
   }, [localId, year]);
 
+  const resetSlotForm = useCallback(() => {
+    setSlotForm(null);
+    setMemberQuery('');
+    setMemberResults([]);
+    setSelectedMemberId(null);
+    setTermInput('');
+    setFormError('');
+    setMemberSearchStatus('idle');
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       const silent =
@@ -233,24 +244,15 @@ export function AdminPositionsPane({ localId }: Props) {
   );
 
   useEffect(() => {
+    resetSlotForm();
     void loadCore();
-  }, [loadCore]);
+  }, [loadCore, resetSlotForm]);
 
   useEffect(() => {
     setHistory([]);
     setHistoryCursor(null);
     void loadHistory('reset');
   }, [year, localId, loadHistory]);
-
-  const resetSlotForm = useCallback(() => {
-    setSlotForm(null);
-    setMemberQuery('');
-    setMemberResults([]);
-    setSelectedMemberId(null);
-    setTermInput('');
-    setFormError('');
-    setMemberSearchStatus('idle');
-  }, []);
 
   const runMemberSearch = useCallback(async () => {
     const q = memberQuery.trim();
@@ -308,14 +310,14 @@ export function AdminPositionsPane({ localId }: Props) {
       setFormError('배정할 회원을 선택하세요.');
       return;
     }
-    let termPayload: number | null | undefined;
-    if (shouldShowTermNumberField(slotForm.slot)) {
-      const parsed = parseTermNumberInput(termInput);
-      if (!parsed.ok) {
-        setFormError(parsed.message);
+    const showTermField = shouldShowTermNumberFieldForPositionId(slotForm.positionId, masters);
+    let parsedTerm: ReturnType<typeof parseTermNumberInput> = { ok: true, value: null };
+    if (showTermField) {
+      parsedTerm = parseTermNumberInput(termInput);
+      if (!parsedTerm.ok) {
+        setFormError(parsedTerm.message);
         return;
       }
-      termPayload = parsed.value;
     }
     setBusy(true);
     setFormError('');
@@ -324,15 +326,23 @@ export function AdminPositionsPane({ localId }: Props) {
         await api.localCreatePositionAssignment(localId, year, {
           positionId: slotForm.positionId,
           memberProfileId: memberId,
-          ...(termPayload !== undefined && termPayload !== null ? { termNumber: termPayload } : {}),
+          ...(showTermField && parsedTerm.ok && parsedTerm.value != null
+            ? { termNumber: parsedTerm.value }
+            : {}),
         });
       } else {
         const body: { memberProfileId?: string; termNumber?: number | null } = {};
-        if (memberId !== slotForm.assignee.memberProfileId) {
+        const memberChanged = memberId !== slotForm.assignee.memberProfileId;
+        if (memberChanged) {
           body.memberProfileId = memberId;
         }
-        if (shouldShowTermNumberField(slotForm.slot)) {
-          body.termNumber = termPayload ?? null;
+        const termDecision = resolveEditAssignmentTermNumber({
+          showTermField,
+          memberChanged,
+          parsed: parsedTerm,
+        });
+        if (termDecision.action === 'set') {
+          body.termNumber = termDecision.value;
         }
         await api.localPatchPositionAssignment(localId, year, slotForm.assignee.assignmentId, body);
       }
@@ -349,6 +359,7 @@ export function AdminPositionsPane({ localId }: Props) {
     busy,
     selectedMemberId,
     termInput,
+    masters,
     localId,
     year,
     resetSlotForm,
@@ -440,7 +451,9 @@ export function AdminPositionsPane({ localId }: Props) {
   const showDefaultsCta = needsEnsureDefaults(mastersForOrg, slotsForOrgCount);
 
   const slotFormActive = slotForm != null;
-  const showTermField = slotForm != null && shouldShowTermNumberField(slotForm.slot);
+  const showTermField =
+    slotForm != null && shouldShowTermNumberFieldForPositionId(slotForm.positionId, masters);
+  const assignmentRowsLocked = busy || loadStatus === 'loading';
 
   return (
     <View style={styles.root}>
@@ -576,7 +589,7 @@ export function AdminPositionsPane({ localId }: Props) {
                                 accessibilityRole="button"
                                 accessibilityLabel={`${assignee.name} 배정 변경`}
                                 style={styles.smallBtn}
-                                disabled={busy}
+                                disabled={assignmentRowsLocked}
                                 onPress={() => openEditForm(item, assignee)}
                               >
                                 <Text style={styles.smallBtnText}>변경</Text>
@@ -585,7 +598,7 @@ export function AdminPositionsPane({ localId }: Props) {
                                 accessibilityRole="button"
                                 accessibilityLabel={`${assignee.name} 해임`}
                                 style={styles.smallBtnDanger}
-                                disabled={busy}
+                                disabled={assignmentRowsLocked}
                                 onPress={() => confirmRemove(item, assignee)}
                               >
                                 <Text style={styles.smallBtnDangerText}>해임</Text>
@@ -600,7 +613,7 @@ export function AdminPositionsPane({ localId }: Props) {
                             accessibilityRole="button"
                             accessibilityLabel={`${item.slot.name} 배정 추가`}
                             style={styles.addLink}
-                            disabled={busy}
+                            disabled={assignmentRowsLocked}
                             onPress={() => openAddForm(item)}
                           >
                             <Text style={styles.addLinkText}>배정 추가</Text>
@@ -651,6 +664,12 @@ export function AdminPositionsPane({ localId }: Props) {
                       onPress={() => {
                         setSelectedMemberId(m.id);
                         registerMemberNames([{ id: m.id, name: m.name }]);
+                        if (
+                          slotForm?.kind === 'edit' &&
+                          m.id !== slotForm.assignee.memberProfileId
+                        ) {
+                          setTermInput('');
+                        }
                       }}
                     >
                       <Text style={styles.resultName} numberOfLines={1}>

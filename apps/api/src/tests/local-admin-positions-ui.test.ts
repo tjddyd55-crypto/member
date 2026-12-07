@@ -5,7 +5,9 @@ import {
   isPresidentPosition,
   parseTermNumberInput,
   positionAdminErrorMessage,
+  resolveEditAssignmentTermNumber,
   shouldShowTermNumberField,
+  shouldShowTermNumberFieldForPositionId,
 } from '../../../gathering-mobile/src/features/local/admin-positions';
 import { isLocalAdminRole } from '../../../gathering-mobile/src/features/local/admin-member-form';
 
@@ -35,6 +37,48 @@ describe('admin-positions · 순수 로직', () => {
     expect(shouldShowTermNumberField({ name: '사무국장', category: 'SECRETARIAT', sortOrder: 30 })).toBe(
       false,
     );
+  });
+
+  it('대수 필드 — positionId·마스터 기준(연도 슬롯 sortOrder 무시)', () => {
+    const masters = [
+      { id: 'pres-master', name: '회장', category: 'PRESIDIUM' as const, sortOrder: 10 },
+      { id: 'sec-master', name: '사무국장', category: 'SECRETARIAT' as const, sortOrder: 30 },
+    ];
+    expect(shouldShowTermNumberFieldForPositionId('pres-master', masters)).toBe(true);
+    expect(shouldShowTermNumberFieldForPositionId('sec-master', masters)).toBe(false);
+    expect(shouldShowTermNumberFieldForPositionId('unknown', masters)).toBe(false);
+  });
+
+  it('배정 수정 대수 — 회원 교체 시 빈 입력이면 termNumber 생략', () => {
+    const omit = resolveEditAssignmentTermNumber({
+      showTermField: true,
+      memberChanged: true,
+      parsed: { ok: true, value: null },
+    });
+    expect(omit).toEqual({ action: 'omit' });
+    const set = resolveEditAssignmentTermNumber({
+      showTermField: true,
+      memberChanged: true,
+      parsed: { ok: true, value: 42 },
+    });
+    expect(set).toEqual({ action: 'set', value: 42 });
+  });
+
+  it('배정 수정 대수 — 동일 회원이면 빈 입력도 null 전송', () => {
+    expect(
+      resolveEditAssignmentTermNumber({
+        showTermField: true,
+        memberChanged: false,
+        parsed: { ok: true, value: null },
+      }),
+    ).toEqual({ action: 'set', value: null });
+    expect(
+      resolveEditAssignmentTermNumber({
+        showTermField: true,
+        memberChanged: false,
+        parsed: { ok: true, value: 7 },
+      }),
+    ).toEqual({ action: 'set', value: 7 });
   });
 
   it('오류 코드 — 한국어 메시지', () => {
@@ -79,13 +123,16 @@ describe('admin-positions · 관리자 가드·라우트·소스', () => {
     expect(route).toContain('로컬 관리자만 직책');
   });
 
-  it('대수 필드는 shouldShowTermNumberField 로만 노출', () => {
+  it('대수 필드는 마스터 기준 shouldShowTermNumberFieldForPositionId 로 노출', () => {
     const pane = readFileSync(new URL('src/features/local/AdminPositionsPane.tsx', mobile), 'utf8');
-    expect(pane).toContain('shouldShowTermNumberField');
+    expect(pane).toContain('shouldShowTermNumberFieldForPositionId');
     expect(pane).toContain('showTermField');
     expect(pane).toContain('회장 대수');
+    expect(pane).toContain('resolveEditAssignmentTermNumber');
+    expect(pane).toContain('assignmentRowsLocked');
     const helpers = readFileSync(new URL('src/features/local/admin-positions.ts', mobile), 'utf8');
     expect(helpers).toContain('isPresidentPosition');
+    expect(helpers).toContain('findPositionMasterById');
     expect(pane).not.toMatch(/termNumber[\s\S]{0,80}사무국장/);
   });
 

@@ -20,6 +20,46 @@ export function shouldShowTermNumberField(position: PositionShape): boolean {
   return isPresidentPosition(position);
 }
 
+export type PositionMasterShape = Pick<LocalPositionMaster, 'id' | 'name' | 'category' | 'sortOrder'>;
+
+export function findPositionMasterById(
+  positionId: string,
+  masters: PositionMasterShape[],
+): PositionShape | null {
+  const master = masters.find((m) => m.id === positionId);
+  if (!master) return null;
+  return { name: master.name, category: master.category, sortOrder: master.sortOrder };
+}
+
+/** 연도 슬롯이 아닌 직책 마스터 기준으로 대수 필드 노출 여부 */
+export function shouldShowTermNumberFieldForPositionId(
+  positionId: string,
+  masters: PositionMasterShape[],
+): boolean {
+  const shape = findPositionMasterById(positionId, masters);
+  if (!shape) return false;
+  return isPresidentPosition(shape);
+}
+
+export type EditAssignmentTermDecision =
+  | { action: 'omit' }
+  | { action: 'set'; value: number | null };
+
+/** 배정 수정 시 대수 전송 규칙: 회원 교체 시 명시 입력 전까지 termNumber 생략 */
+export function resolveEditAssignmentTermNumber(params: {
+  showTermField: boolean;
+  memberChanged: boolean;
+  parsed: TermNumberParseResult;
+}): EditAssignmentTermDecision {
+  if (!params.showTermField) return { action: 'omit' };
+  if (!params.parsed.ok) return { action: 'omit' };
+  if (params.memberChanged) {
+    if (params.parsed.value === null) return { action: 'omit' };
+    return { action: 'set', value: params.parsed.value };
+  }
+  return { action: 'set', value: params.parsed.value };
+}
+
 export type TermNumberParseResult =
   | { ok: true; value: number | null }
   | { ok: false; message: string };

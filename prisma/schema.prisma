@@ -126,6 +126,7 @@ model Local {
   documentJobs         DocumentProcessingJob[]
   printJobs            PrintExportJob[]
   auditLogs            AuditLog[]
+  permissionGrants     LocalPermissionGrant[]
 
   displayName            String?
   registryKey            String?                     @unique
@@ -252,6 +253,8 @@ model User {
   gatheringSponsorshipsDeleted   GatheringSponsorship[]          @relation("GatheringSponsorshipDeleter")
   gatheringSponsorshipsProvided  GatheringSponsorship[]          @relation("GatheringSponsorshipProviderUser")
   gatheringSponsorshipAttachmentsUploaded GatheringSponsorshipAttachment[] @relation("GatheringSponsorshipAttachmentUploader")
+  permissionGrantsGranted                 LocalPermissionGrant[]           @relation("PermissionGrantGrantedBy")
+  permissionGrantsRevoked                 LocalPermissionGrant[]           @relation("PermissionGrantRevokedBy")
 }
 
 model LocalMembership {
@@ -276,9 +279,33 @@ model LocalMembership {
   classChanges    LocalMemberClassChange[]
   profileLinks    LocalMemberProfileLink[]
   ownerAssignments LocalOwnerAssignment[]
+  permissionGrants LocalPermissionGrant[]
 
   @@unique([userId, localId])
   @@index([localId, status])
+}
+
+model LocalPermissionGrant {
+  id              String    @id @default(cuid())
+  localId         String
+  membershipId    String
+  permissionKey   String
+  grantedByUserId String
+  startsAt        DateTime  @default(now())
+  endsAt          DateTime?
+  revokedAt       DateTime?
+  revokedByUserId String?
+  note            String?
+  createdAt       DateTime  @default(now())
+
+  local           Local           @relation(fields: [localId], references: [id], onDelete: Restrict)
+  membership      LocalMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  grantedByUser   User            @relation("PermissionGrantGrantedBy", fields: [grantedByUserId], references: [id], onDelete: Restrict)
+  revokedByUser   User?           @relation("PermissionGrantRevokedBy", fields: [revokedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([localId, membershipId, permissionKey])
+  @@index([localId, createdAt])
+  @@map("local_permission_grants")
 }
 
 enum LocalOwnerAssignmentAction {

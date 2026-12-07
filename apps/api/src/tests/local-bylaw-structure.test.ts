@@ -273,4 +273,108 @@ describe('P6-01 로컬 정관 구조·시행일·버전', () => {
     expect(obOnly.json().items).toHaveLength(1);
     expect(obOnly.json().items[0].organization).toBe('OB');
   });
+
+  it('삭제된 문서의 버전 조항·시행일 조회는 404로 차단된다', async () => {
+    const created = await call('POST', '', {
+      organization: 'ACTIVE',
+      kind: 'ELECTION',
+      title: '가상 선거 규정',
+    });
+    expect(created.statusCode).toBe(200);
+    const delDocId = created.json().document.id as string;
+    documentIds.push(delDocId);
+
+    const ver = await call('POST', `/${delDocId}/versions`, { version: '가상-del-1' });
+    const delVersionId = ver.json().version.id as string;
+    await call('POST', `/${delDocId}/versions/${delVersionId}/current`, {});
+    await call('POST', `/${delDocId}/versions/${delVersionId}/publish`, {});
+
+    await call('POST', `/${delDocId}/versions/${delVersionId}/effective-dates`, {
+      effectiveOn: '2031-01-01',
+      note: '가상 삭제 전 시행',
+    });
+
+    const memberArticles = await call(
+      'GET',
+      `/${delDocId}/versions/${delVersionId}/articles`,
+      undefined,
+      member,
+    );
+    expect(memberArticles.statusCode).toBe(200);
+
+    const memberDates = await call(
+      'GET',
+      `/${delDocId}/versions/${delVersionId}/effective-dates`,
+      undefined,
+      member,
+    );
+    expect(memberDates.statusCode).toBe(200);
+
+    const deleted = await call('DELETE', `/${delDocId}`);
+    expect(deleted.statusCode).toBe(200);
+
+    const articlesPath = `/${delDocId}/versions/${delVersionId}/articles`;
+    const datesPath = `/${delDocId}/versions/${delVersionId}/effective-dates`;
+    expectError(await call('GET', articlesPath, undefined, member), 404, 'DOCUMENT_VERSION_NOT_FOUND');
+    expectError(await call('GET', articlesPath, undefined, admin), 404, 'DOCUMENT_VERSION_NOT_FOUND');
+    expectError(await call('GET', datesPath, undefined, member), 404, 'DOCUMENT_VERSION_NOT_FOUND');
+    expectError(await call('GET', datesPath, undefined, admin), 404, 'DOCUMENT_VERSION_NOT_FOUND');
+  });
+
+  it('조항 PATCH 시 순환·자식 계층 위반을 거부한다', async () => {
+    const created = await call('POST', '', {
+      organization: 'OB',
+      kind: 'ELECTION',
+      title: '가상 특우 선거 규정',
+    });
+    expect(created.statusCode).toBe(200);
+    const patchDocId = created.json().document.id as string;
+    documentIds.push(patchDocId);
+
+    const ver = await call('POST', `/${patchDocId}/versions`, { version: '가상-patch-1' });
+    const patchVersionId = ver.json().version.id as string;
+
+    const chapterA = await call('POST', `/${patchDocId}/versions/${patchVersionId}/articles`, {
+      nodeKind: 'CHAPTER',
+      title: '가상 장 A',
+      sortOrder: 1,
+    });
+    expect(chapterA.statusCode).toBe(200);
+    const chapterAId = chapterA.json().article.id as string;
+
+    const articleB = await call('POST', `/${patchDocId}/versions/${patchVersionId}/articles`, {
+      parentId: chapterAId,
+      nodeKind: 'ARTICLE',
+      articleNo: '1',
+      title: '가상 조 B',
+    });
+    expect(articleB.statusCode).toBe(200);
+    const articleBId = articleB.json().article.id as string;
+
+    const cycle = await call(
+      'PATCH',
+      `/${patchDocId}/versions/${patchVersionId}/articles/${chapterAId}`,
+      { parentId: articleBId, nodeKind: 'PARAGRAPH' },
+    );
+    expectError(cycle, 400, 'DOCUMENT_ARTICLE_HIERARCHY');
+
+    const supplement = await call(
+      'PATCH',
+      `/${patchDocId}/versions/${patchVersionId}/articles/${chapterAId}`,
+      { nodeKind: 'SUPPLEMENT' },
+    );
+    expectError(supplement, 400, 'DOCUMENT_ARTICLE_HIERARCHY');
+
+    const tree = await call('GET', `/${patchDocId}/versions/${patchVersionId}/articles`);
+    expect(tree.statusCode).toBe(200);
+    const roots = tree.json().tree as {
+      id: string;
+      nodeKind: string;
+      children?: { id: string; nodeKind: string; parentId?: string }[];
+    }[];
+    const rootA = roots.find((n) => n.id === chapterAId);
+    expect(rootA?.nodeKind).toBe('CHAPTER');
+    const childB = rootA?.children?.find((n) => n.id === articleBId);
+    expect(childB?.nodeKind).toBe('ARTICLE');
+  });
 });

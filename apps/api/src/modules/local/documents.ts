@@ -130,7 +130,7 @@ async function loadActiveDocument(localId: string, documentId: string) {
 
 async function loadVersionInDocument(localId: string, documentId: string, versionId: string) {
   const row = await prisma.documentVersion.findFirst({
-    where: { id: versionId, localId, documentId },
+    where: { id: versionId, localId, documentId, document: { deletedAt: null } },
     select: {
       id: true,
       localId: true,
@@ -650,6 +650,29 @@ async function patchArticle(
       assertHierarchy(parentKind, nextKind);
       if (articleId === nextParentId) {
         throw hierarchyError();
+      }
+      if (nextParentId) {
+        let cursor: string | null = nextParentId;
+        while (cursor) {
+          if (cursor === articleId) {
+            throw hierarchyError();
+          }
+          const ancestor = await tx.documentArticle.findFirst({
+            where: { id: cursor, localId, documentId, versionId },
+            select: { parentId: true },
+          });
+          if (!ancestor) {
+            break;
+          }
+          cursor = ancestor.parentId;
+        }
+      }
+      const children = await tx.documentArticle.findMany({
+        where: { parentId: articleId, localId, documentId, versionId },
+        select: { nodeKind: true },
+      });
+      for (const child of children) {
+        assertHierarchy(nextKind, child.nodeKind);
       }
     }
     const article = await tx.documentArticle.update({

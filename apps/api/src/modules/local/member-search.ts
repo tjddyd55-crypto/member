@@ -1,4 +1,4 @@
-import type { LocalMemberClass, MembershipRole, PrivacyVisibility } from '@prisma/client';
+import type { LocalMemberClass, MembershipRole, MembershipStatus, PrivacyVisibility } from '@prisma/client';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
@@ -25,6 +25,7 @@ const querySchema = z.object({
 
 export type LocalMemberSearchItem = {
   id: string;
+  membershipId: string | null;
   name: string;
   position: string | null;
   memberClass: LocalMemberClass | null;
@@ -52,7 +53,12 @@ type SearchRow = {
   helpWanted: string | null;
   profileImageFileId: string | null;
   memberClass: LocalMemberClass | null;
-  membership: { memberClass: LocalMemberClass | null; userId: string | null } | null;
+  membership: {
+    id: string;
+    status: MembershipStatus;
+    memberClass: LocalMemberClass | null;
+    userId: string | null;
+  } | null;
   companies: Array<{
     companyName: string;
     position: string | null;
@@ -216,8 +222,12 @@ function toSearchItem(
   const canPhone = canViewPrivacyKey('phone', privacyMap, viewerRole, isSelf);
   const canBirth = canViewPrivacyKey('birthDate', privacyMap, viewerRole, isSelf);
 
+  const membershipId =
+    row.membership?.status === 'ACTIVE' ? row.membership.id : null;
+
   return {
     id: row.id,
+    membershipId,
     name: row.name,
     position: row.currentPositionText,
     memberClass: row.membership?.memberClass ?? row.memberClass ?? null,
@@ -283,7 +293,7 @@ export async function searchLocalMembers(
       helpWanted: true,
       profileImageFileId: true,
       memberClass: true,
-      membership: { select: { memberClass: true, userId: true } },
+      membership: { select: { id: true, status: true, memberClass: true, userId: true } },
       companies: {
         orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
         select: {

@@ -634,6 +634,9 @@ describe('로컬 회원 검색 API', () => {
     expect(selfItem.id).toBe(subject.profile.id);
     expect(selfItem.phone).toBe(targetPhone);
     expect(selfItem.birthDate).toBe('1990-03-15');
+    expect(peerItem.membershipId).toBe(subject.membershipId);
+    expect(adminItem.membershipId).toBe(subject.membershipId);
+    expect(selfItem.membershipId).toBe(subject.membershipId);
   });
 
   it('명부만 등록된 회원은 프로필 memberClass로 분류·필터된다', async () => {
@@ -654,6 +657,7 @@ describe('로컬 회원 검색 API', () => {
     expect(byName.statusCode).toBe(200);
     expect(byName.json().items).toHaveLength(1);
     expect(byName.json().items[0].memberClass).toBe('OB');
+    expect(byName.json().items[0].membershipId).toBeNull();
 
     const obOnly = await app.inject({
       method: 'GET',

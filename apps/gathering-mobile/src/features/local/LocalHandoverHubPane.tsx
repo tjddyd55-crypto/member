@@ -6,7 +6,7 @@ type HubMenuItem = {
   id: string;
   title: string;
   subtitle: string;
-  href?: '/(app)/local/handover/successors';
+  href?: '/(app)/local/handover/successors' | '/(app)/local/handover/permissions';
   disabled?: boolean;
 };
 
@@ -32,8 +32,8 @@ const MENU: HubMenuItem[] = [
   {
     id: 'permissions',
     title: '권한 부여 관리',
-    subtitle: '다음 화면에서 이어집니다',
-    disabled: true,
+    subtitle: '회원별 권한 부여·철회',
+    href: '/(app)/local/handover/permissions',
   },
   {
     id: 'secretary',

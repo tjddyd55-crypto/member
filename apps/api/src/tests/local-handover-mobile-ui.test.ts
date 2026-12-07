@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   formatHandoverDateKst,
+  formatMemberSearchIdentity,
   handoverOrganizationLabel,
   localHandoverErrorMessage,
+  permissionGrantStatusLabel,
+  permissionKeyLabel,
   successorStatusLabel,
 } from '../../../gathering-mobile/src/features/local/local-handover';
 
@@ -39,6 +42,34 @@ describe('local-handover · 순수 로직', () => {
     const label = formatHandoverDateKst('2026-06-15T00:00:00.000Z');
     expect(label).toMatch(/2026/);
   });
+
+  it('동명이인 식별 보조 문구', () => {
+    expect(
+      formatMemberSearchIdentity({
+        memberNumber: '2026001',
+        position: '이사',
+        memberClass: 'YB',
+        primaryCompany: { name: '예시주식회사' },
+      }),
+    ).toBe('2026001 · 현역 · 이사 · 예시주식회사');
+    expect(
+      formatMemberSearchIdentity({
+        memberNumber: null,
+        position: null,
+        memberClass: null,
+        primaryCompany: null,
+      }),
+    ).toBe('');
+  });
+
+  it('권한·부여 상태 라벨', () => {
+    expect(permissionKeyLabel('members.approve')).toBe('가입 승인');
+    expect(permissionKeyLabel('sms.manage')).toBe('문자 관리');
+    expect(permissionGrantStatusLabel('ACTIVE')).toBe('유효');
+    expect(permissionGrantStatusLabel('SCHEDULED')).toBe('예약');
+    expect(permissionGrantStatusLabel('EXPIRED')).toBe('만료');
+    expect(permissionGrantStatusLabel('REVOKED')).toBe('철회');
+  });
 });
 
 describe('local-handover · 라우트·링크', () => {
@@ -57,6 +88,37 @@ describe('local-handover · 라우트·링크', () => {
       expect(src).not.toMatch(/groups\/[^'"]*handover/);
     }
     expect(hubPane).toContain(HUB_DISCLAIMER);
+  });
+
+  it('허브에 permissions 링크', () => {
+    const hubPane = readFileSync(new URL('src/features/local/LocalHandoverHubPane.tsx', mobile), 'utf8');
+    expect(hubPane).toContain('/(app)/local/handover/permissions');
+    expect(hubPane).toContain('권한 부여 관리');
+  });
+
+  it('permissions 라우트가 PermissionGrantsPane 사용', () => {
+    const route = readFileSync(new URL('app/(app)/local/handover/permissions.tsx', mobile), 'utf8');
+    expect(route).toContain('PermissionGrantsPane');
+    expect(route).toContain('권한 부여 관리');
+    expect(route).toContain('로컬 인계');
+
+    const pane = readFileSync(new URL('src/features/local/PermissionGrantsPane.tsx', mobile), 'utf8');
+    expect(pane).toContain('localCreatePermissionGrant');
+    expect(pane).toContain('localRevokePermissionGrant');
+    expect(pane).toContain('localListPermissionGrants');
+    expect(pane).toContain('membershipId');
+    expect(pane).toContain('부여된 권한이 없습니다');
+    expect(pane).toMatch(/const q = memberQuery\.trim\(\);\s*setSelectedMembershipId\(null\);/);
+    expect(pane).toContain('formatMemberSearchIdentity');
+    expect(pane).toMatch(/const run = loadGeneration\.current;/);
+    expect(pane).not.toMatch(/membershipId:\s*m\.id/);
+    expect(pane).not.toMatch(/membershipId:\s*selectedMemberId/);
+
+    for (const src of [route, pane, stripHubDisclaimer(readFileSync(new URL('src/features/local/LocalHandoverHubPane.tsx', mobile), 'utf8'))]) {
+      expect(src).not.toContain('차기 협의회장');
+      expect(src).not.toContain('협의회장 인계');
+      expect(src).not.toMatch(/groups\/[^'"]*handover/);
+    }
   });
 
   it('successors 라우트가 SuccessorPlansPane 사용', () => {

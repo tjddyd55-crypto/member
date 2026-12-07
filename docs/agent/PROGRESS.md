@@ -14,6 +14,12 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-07 | P4-06 회원별 직책 이력·조직/연도별 명부 읽기 전용 API(`position-roster.ts`, localMemberGuard)와 모바일(회원수첩 상세 이력 섹션, `PositionRosterPane`, `/local/members/roster`). 조직/연도·회원 전환 시 요청 시퀀스로 stale 응답 무시(리뷰 반영). 마이그레이션 없음 | PR #154 → develop `3a3a2a2`, CI verify PASS(head `66bf676`, run 47830803607). Dev 배포 SUCCESS(api·gathering-admin), `/health` 200 |
 | 2026-12-07 | P4-07 관리자 직책·역대회장 관리 화면(`/local/admin/positions`, 허브 메뉴 추가): 현역/특우·연도 슬롯·배정 추가/변경/해임, 기본 직책 생성, 연도 복사, 직전회장 후보 표시(자동 배정 없음), 변경 이력, 회장 직책에서만 대수(1~999, 선택) 입력·해제(입력 없으면 추정 안 함). 서버·스키마 변경 없음, 테스트는 가상 이름만. Codex P2 3건 반영: 연도·조직 변경 시 폼 초기화·로딩 중 행 조작 잠금, 회원 교체 시 이전 대수 미승계(termNumber 생략), 회장 판별을 연도 슬롯이 아닌 마스터(positionId) 기준으로 | PR #155 → develop `6a59d50`, CI verify PASS(head `aeb762d`, run 47837306365). 마이그레이션 없음. Dev 두 서비스(api·gathering-admin) 배포 SUCCESS(`9b41f067`·`af593777`), `/health` 200(2026-12-07 23:10 KST), 운영 미적용 |
 
+## STEP12 / PHASE 5 인계 (2026-12-07 KST)
+| 날짜(KST) | 항목 | 증빙 |
+|---|---|---|
+| 2026-12-07 | P5-01 직책과 분리된 권한 부여 기록 `LocalPermissionGrant`(권한 키·부여자·기간·해지). 권한 판정: LOCAL_OWNER 전체, `admin.grant` 는 소유자만(그랜트로 부여 불가), LOCAL_ADMIN 은 전환기 호환으로 기존 폭 유지(P5-04 에서 정리), MEMBER 는 유효 그랜트(미해지·기간 내)만. 소유자 전용 부여/해지(soft)/조회 API, advisory lock, 감사로그(`LOCAL_PERMISSION_*`). Codex P2 2건 반영: 기간 겹침 중복 방지, 목록 DB 필터+cursor 페이지네이션 | PR #157 → develop `99f1027`, CI verify PASS(head `3ad87d3`, run 47845038111). 마이그레이션 `20261210000000_local_permission_grant`(DDL만) Dev 배포 `ebfa510d`·`4efedc1f` SUCCESS·적용 로그 확인, `/health` 200. 운영 미적용 |
+| 2026-12-07 | P5-02 차기 회장 지정(소유자)→후보 본인 수락/거절→소유자 취소·수정, 차기 회장단 사전 구성 읽기 전용 preview(배정은 기존 직책 배정 API 로 targetYear 에 생성, 자동 배정 없음). 권한·역할은 바꾸지 않음(전환은 P5-04). 후보는 자기 지정만 조회, 전이는 조건부 updateMany, 감사로그(`LOCAL_SUCCESSOR_*`, 이름·연락처 없음) | PR #158(병합 후 SHA·CI·dev 배포는 TEST_RESULTS 참고). 마이그레이션 `20261211000000_local_successor_plan`(DDL만) |
+
 ## P1-09 내 로컬 모바일 (STEP08, 2026-12-02 KST)
 | 날짜(KST) | 항목 | 증빙 |
 |---|---|---|

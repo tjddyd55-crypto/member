@@ -17,6 +17,7 @@ import { localPositionYearCopyRoutes } from './position-year-copy.js';
 import { localPresidentsRoutes } from './presidents.js';
 import { localPositionRosterRoutes } from './position-roster.js';
 import { localPermissionGrantRoutes } from './permission-grants.js';
+import { localSuccessorPlanRoutes } from './successor-plan.js';
 import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
 type LocalRoute = { Params: { localId: string } };
@@ -49,6 +50,7 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
   await app.register(localPresidentsRoutes);
   await app.register(localPositionRosterRoutes);
   await app.register(localPermissionGrantRoutes);
+  await app.register(localSuccessorPlanRoutes);
 
   const auth = { preHandler: [app.authenticateGathering] };
   const joinLimiter = new SlidingWindowLimiter(30, 60_000);

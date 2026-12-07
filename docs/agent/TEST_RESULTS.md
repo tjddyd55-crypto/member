@@ -3,6 +3,14 @@
 형식: 날짜(KST) · 대상 · 명령/방법 · 결과(PASS/FAIL/NOT_RUN) · 증빙.
 실기기 QA는 실제 기기에서 확인한 경우만 PASS. 에뮬레이터·정적 검사는 별도 표기.
 
+## STEP12 / PHASE 5 (2026-12-07 KST)
+| 날짜(KST) | PR | 방법 | 결과 | 비고 |
+|---|---|---|---|---|
+| 2026-12-07 | #157 P5-01 | verify-wt(lint·typecheck·test: api 105 files/901 tests) + Actions | PASS (head `3ad87d3`, run 47845038111) | Codex P2 2건 수정 후 해당 테스트만 재실행. 병합 `99f1027`. Dev 배포 SUCCESS, 마이그레이션 `20261210000000_local_permission_grant` 적용 로그 확인, `/health` 200 |
+| 2026-12-07 | #158 P5-02 | verify-wt(api 106 files/910 tests) + Actions | PASS(로컬) · CI 결과·병합 SHA·dev 배포는 이 PR 병합 후 RESUME.md 확인 | 보강 2건(후보 목록 범위, 취소·수정 조건부 전이) 포함 |
+
+Bugbot: #157·#158 NOT_RUN(사용자 지시로 STEP12 에서 사용하지 않음). dev 인증 호출·모바일 UI·S25 NOT_RUN.
+
 ## STEP11 / PHASE 4 (2026-12-07 KST)
 | 날짜(KST) | PR | 방법 | 결과 | 비고 |
 |---|---|---|---|---|

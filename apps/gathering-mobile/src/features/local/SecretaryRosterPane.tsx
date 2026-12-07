@@ -672,6 +672,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: MEMBER_BOOK_COLORS.ink },
   sectionHeading: { fontSize: 15, fontWeight: '700', color: MEMBER_BOOK_COLORS.ink, marginTop: 4 },
+  secretaryRow: { gap: 4, paddingVertical: 4 },
   primaryLine: { fontSize: 16, fontWeight: '700', color: MEMBER_BOOK_COLORS.ink },
   metaLine: { fontSize: 14, color: MEMBER_BOOK_COLORS.subtle },
   noteLine: { fontSize: 13, color: MEMBER_BOOK_COLORS.ink },

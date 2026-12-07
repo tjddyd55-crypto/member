@@ -1,5 +1,12 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
+## STEP12 진행 (2026-12-08 KST)
+- develop 병합: #157(P5-01 `99f1027`, 마이그레이션 `20261210000000_local_permission_grant` dev 적용·/health 200). PR #158(P5-02 차기 회장 지정·수락·preview API, 마이그레이션 `20261211000000_local_successor_plan`): 이 문서가 포함된 PR 이며, 병합 후 develop 에서 확인할 것(병합 후 dev 배포·/health 는 NOT_RUN→재확인).
+- 설계 요점: 권한은 직책과 분리된 `LocalPermissionGrant`(P5-01). LOCAL_ADMIN 은 전환기 호환으로 아직 전체 권한(admin.grant 제외) — **P5-04 에서 정리**. P5-02 는 권한·역할을 바꾸지 않는다(plan 상태 NOMINATED/ACCEPTED/DECLINED/CANCELLED, 효력일 `effectiveDate` 는 관리자 입력만, D-OPEN-3).
+- **다음 작업: P5-03 사무국장 지정·명부 확정**(확정 권한 `rosterConfirmRequires` 설정, D-OPEN-1; 사무국장 권한은 P5-01 그랜트로 부여) → P5-04 효력일 권한 전환(차기 ACCEPTED plan·LOCAL_OWNER 이전·LOCAL_ADMIN 정리) → P5-05 실패·취소 시 권한 보존·비상 인계(본사 승인·감사로그). 마지막 고위험 PR(P5-04/05)의 최종 커밋에서만 Bugbot 1회 허용(사용자 지시: 이번 STEP12 에서는 크레딧 절약으로 사용하지 않기로 함).
+- NOT_RUN: P5-01·02 모바일 UI, dev 인증 호출, S25.
+- 병합 완료 worktree `jci-wt-p501`·`docs7` 재사용 금지(`p502` 는 #158 병합 후 재사용 금지).
+
 ## STEP11 완료 → STEP12 시작 (2026-12-07 KST)
 - develop 병합: #154(P4-06 `3a3a2a2`), #155(P4-07 `6a59d50`) — 모두 CI verify PASS, 마이그레이션 없음(서버·스키마 변경 없음). Dev 두 서비스(api·gathering-admin) 배포 SUCCESS(`9b41f067`·`af593777`), `/health` 200(2026-12-07 23:10 KST), 운영 미적용. 운영 미적용.
 - **STEP11(PHASE 4) 코드 DONE**: P4-01~P4-07(#147·#149~#152·#154·#155). NOT_RUN: dev 인증 호출(직책·배정·역대회장·명부), 모바일 시각 확인, Figma 픽셀 대조, S25 실기기(→ P8-03). 역대회장·직책 실데이터는 만들지 않았다(대수는 관리자 입력값만, 없으면 null).

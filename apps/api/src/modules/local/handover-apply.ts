@@ -106,6 +106,47 @@ function assertEffectiveDateDue(effectiveDate: Date | null, now: Date) {
   }
 }
 
+async function findActivePermissionGrant(
+  tx: HandoverTx,
+  localId: string,
+  membershipId: string,
+  permissionKey: string,
+  now: Date,
+) {
+  return tx.localPermissionGrant.findFirst({
+    where: {
+      localId,
+      membershipId,
+      permissionKey,
+      revokedAt: null,
+      startsAt: { lte: now },
+      OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+    },
+    select: { id: true },
+  });
+}
+
+async function findEarliestScheduledPermissionGrant(
+  tx: HandoverTx,
+  localId: string,
+  membershipId: string,
+  permissionKey: string,
+  now: Date,
+) {
+  return tx.localPermissionGrant.findFirst({
+    where: {
+      localId,
+      membershipId,
+      permissionKey,
+      revokedAt: null,
+      startsAt: { gt: now },
+      OR: [{ endsAt: null }, { endsAt: { gt: now } }],
+    },
+    orderBy: { startsAt: 'asc' },
+    select: { id: true, startsAt: true },
+  });
+}
+
 async function backfillLocalAdminGrants(
   tx: HandoverTx,
   localId: string,
@@ -127,20 +168,34 @@ async function backfillLocalAdminGrants(
   for (const admin of admins) {
     const missingKeys: GrantableLocalPermissionKey[] = [];
     for (const permissionKey of GRANTABLE_PERMISSION_KEYS) {
-      const existing = await tx.localPermissionGrant.findFirst({
-        where: {
-          localId,
-          membershipId: admin.id,
-          permissionKey,
-          revokedAt: null,
-          startsAt: { lte: now },
-          OR: [{ endsAt: null }, { endsAt: { gt: now } }],
-        },
-        select: { id: true },
-      });
-      if (!existing) {
-        missingKeys.push(permissionKey);
+      const active = await findActivePermissionGrant(tx, localId, admin.id, permissionKey, now);
+      if (active) {
+        continue;
       }
+
+      const scheduled = await findEarliestScheduledPermissionGrant(
+        tx,
+        localId,
+        admin.id,
+        permissionKey,
+        now,
+      );
+      if (scheduled) {
+        await tx.localPermissionGrant.create({
+          data: {
+            localId,
+            membershipId: admin.id,
+            permissionKey,
+            grantedByUserId: actorUserId,
+            startsAt: now,
+            endsAt: scheduled.startsAt,
+            note: 'P5-04 handover admin grant bridge until scheduled',
+          },
+        });
+        continue;
+      }
+
+      missingKeys.push(permissionKey);
     }
     if (missingKeys.length === 0) {
       continue;
@@ -159,6 +214,15 @@ async function backfillLocalAdminGrants(
       allowedTargetRoles: ['LOCAL_ADMIN'],
     });
   }
+}
+
+/** 인계 적용 시 ACCEPTED→APPLIED 전환 updateMany 조건 (테스트 고정용) */
+export function acceptedDueSuccessorPlanApplyWhere(planId: string, now: Date) {
+  return {
+    id: planId,
+    status: 'ACCEPTED' as const,
+    effectiveDate: { lte: now },
+  };
 }
 
 export type ApplyHandoverResult = {
@@ -261,9 +325,15 @@ export async function applyHandoverPlanInTransaction(
       ownerChanged = true;
     }
 
+    const localBeforeEnforce = await tx.local.findUniqueOrThrow({
+      where: { id: localId },
+      select: { permissionGrantsEnforced: true },
+    });
+    const firstEnforcement = !localBeforeEnforce.permissionGrantsEnforced;
+
     const appliedAt = now;
     const applied = await tx.localSuccessorPlan.updateMany({
-      where: { id: plan.id, status: 'ACCEPTED' },
+      where: acceptedDueSuccessorPlanApplyWhere(plan.id, now),
       data: {
         status: 'APPLIED',
         appliedAt,
@@ -275,13 +345,14 @@ export async function applyHandoverPlanInTransaction(
       throw invalidPlanState();
     }
 
-    await tx.local.update({
-      where: { id: localId },
-      data: { permissionGrantsEnforced: true },
-    });
-
     const newOwnerMembershipId = nomineeIsOwner ? currentOwnerId : plan.nomineeMembershipId;
-    await backfillLocalAdminGrants(tx, localId, actorUserId, actorMembershipId, newOwnerMembershipId, now);
+    if (firstEnforcement) {
+      await tx.local.update({
+        where: { id: localId },
+        data: { permissionGrantsEnforced: true },
+      });
+      await backfillLocalAdminGrants(tx, localId, actorUserId, actorMembershipId, newOwnerMembershipId, now);
+    }
 
     await tx.auditLog.create({
       data: {

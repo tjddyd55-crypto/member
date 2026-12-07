@@ -1,8 +1,10 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import { prisma } from '../lib/prisma.js';
+import { gatheringAuthLimiter } from '../modules/gathering/rate-limit.js';
+import { acceptedDueSuccessorPlanApplyWhere } from '../modules/local/handover-apply.js';
 
 const fixture = randomUUID();
 const localIds: string[] = [];
@@ -232,6 +234,10 @@ afterAll(async () => {
 
 describe('로컬 효력일 권한 전환(P5-04)', () => {
   let nomineeProfileId: string;
+
+  beforeEach(() => {
+    gatheringAuthLimiter.reset();
+  });
 
   beforeAll(async () => {
     nomineeProfileId = (await prisma.memberProfile.findFirstOrThrow({
@@ -623,5 +629,173 @@ describe('로컬 효력일 권한 전환(P5-04)', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().applied.length).toBe(1);
+  });
+
+  it('2차 인계는 해지된 그랜트를 되살리지 않고, 그랜트 없는 신규 LOCAL_ADMIN 은 403', async () => {
+    const isolated = await scaffoldLocal('second-handover-grants');
+    const isoOwner = await signup(isolated, '가상 2차 소유자');
+    const legacyAdmin = await signup(isolated, '가상 2차 기존관리자');
+    const isoNominee = await signup(isolated, '가상 2차 후보');
+    await prisma.localMembership.createMany({
+      data: [
+        { userId: isoOwner.id, localId: isolated, role: 'LOCAL_OWNER', status: 'ACTIVE' },
+        { userId: legacyAdmin.id, localId: isolated, role: 'LOCAL_ADMIN', status: 'ACTIVE' },
+        { userId: isoNominee.id, localId: isolated, status: 'ACTIVE' },
+      ],
+    });
+    const isoProfile = await ensureProfile(isoNominee, '가상 2차 후보', isolated);
+    const manageProbe = {
+      name: '가상 2차 직책',
+      organization: 'ACTIVE' as const,
+      category: 'SECRETARIAT' as const,
+    };
+    const adminMid = await memberMembershipId(legacyAdmin, isolated);
+
+    const firstPlanId = await createAcceptedPlan(
+      isolated,
+      isoOwner,
+      isoNominee,
+      isoProfile.id,
+      targetYearSlot(0),
+      pastEffectiveDate(),
+    );
+    expect((await applyCall(firstPlanId, isoOwner, isolated)).statusCode).toBe(200);
+
+    const positionsGrant = await prisma.localPermissionGrant.findFirst({
+      where: {
+        localId: isolated,
+        membershipId: adminMid,
+        permissionKey: 'positions.manage',
+        revokedAt: null,
+      },
+      select: { id: true },
+    });
+    expect(positionsGrant).toBeTruthy();
+    const revoked = await app.inject({
+      method: 'DELETE',
+      url: `/api/local/${isolated}/permission-grants/${positionsGrant!.id}`,
+      headers: isoNominee.headers,
+    });
+    expect(revoked.statusCode).toBe(200);
+
+    const nomineeProfile = await prisma.memberProfile.findFirstOrThrow({
+      where: { userId: isoNominee.id, localId: isolated },
+      select: { id: true },
+    });
+    const secondPlanId = await createAcceptedPlan(
+      isolated,
+      isoNominee,
+      isoNominee,
+      nomineeProfile.id,
+      targetYearSlot(1),
+      pastEffectiveDate(),
+    );
+    expect((await applyCall(secondPlanId, isoNominee, isolated)).statusCode).toBe(200);
+
+    const stillRevoked = await prisma.localPermissionGrant.findFirst({
+      where: { id: positionsGrant!.id },
+      select: { revokedAt: true },
+    });
+    expect(stillRevoked?.revokedAt).toBeTruthy();
+    expectError(
+      await posCall('POST', '', legacyAdmin, isolated, { ...manageProbe, name: '가상 2차 직책 거부' }),
+      403,
+      'LOCAL_FORBIDDEN',
+    );
+
+    const newAdmin = await signup(isolated, '가상 2차 신규관리자');
+    await prisma.localMembership.create({
+      data: { userId: newAdmin.id, localId: isolated, role: 'LOCAL_ADMIN', status: 'ACTIVE' },
+    });
+    expectError(
+      await posCall('POST', '', newAdmin, isolated, { ...manageProbe, name: '가상 2차 신규 거부' }),
+      403,
+      'LOCAL_FORBIDDEN',
+    );
+  });
+
+  it('미래 시작 그랜트만 있는 LOCAL_ADMIN 도 1차 인계 적용 직후 positions.manage 가 통과한다', async () => {
+    const isolated = await scaffoldLocal('scheduled-bridge');
+    const isoOwner = await signup(isolated, '가상 예약 소유자');
+    const legacyAdmin = await signup(isolated, '가상 예약 관리자');
+    const isoNominee = await signup(isolated, '가상 예약 후보');
+    await prisma.localMembership.createMany({
+      data: [
+        { userId: isoOwner.id, localId: isolated, role: 'LOCAL_OWNER', status: 'ACTIVE' },
+        { userId: legacyAdmin.id, localId: isolated, role: 'LOCAL_ADMIN', status: 'ACTIVE' },
+        { userId: isoNominee.id, localId: isolated, status: 'ACTIVE' },
+      ],
+    });
+    const isoProfile = await ensureProfile(isoNominee, '가상 예약 후보', isolated);
+    const adminMid = await memberMembershipId(legacyAdmin, isolated);
+    const scheduledStart = new Date(Date.now() + 7 * 86_400_000);
+    await prisma.localPermissionGrant.createMany({
+      data: [
+        'members.approve',
+        'members.manage',
+        'positions.manage',
+        'notices.manage',
+        'documents.manage',
+        'sms.manage',
+      ].map((permissionKey) => ({
+        localId: isolated,
+        membershipId: adminMid,
+        permissionKey,
+        grantedByUserId: isoOwner.id,
+        startsAt: scheduledStart,
+        endsAt: null,
+        note: '가상 미래 시작 그랜트',
+      })),
+    });
+
+    const planId = await createAcceptedPlan(
+      isolated,
+      isoOwner,
+      isoNominee,
+      isoProfile.id,
+      targetYearSlot(2),
+      pastEffectiveDate(),
+    );
+    expect((await applyCall(planId, isoOwner, isolated)).statusCode).toBe(200);
+
+    expect(
+      (
+        await posCall('POST', '', legacyAdmin, isolated, {
+          name: '가상 예약 직책',
+          organization: 'ACTIVE',
+          category: 'SECRETARIAT',
+        })
+      ).statusCode,
+    ).toBe(200);
+
+    const bridge = await prisma.localPermissionGrant.findFirst({
+      where: {
+        localId: isolated,
+        membershipId: adminMid,
+        permissionKey: 'positions.manage',
+        revokedAt: null,
+        startsAt: { lte: new Date() },
+        endsAt: scheduledStart,
+      },
+    });
+    expect(bridge).toBeTruthy();
+  });
+
+  it('plan APPLIED 전환 updateMany 는 effectiveDate lte now 이며 경합 실패는 SUCCESSOR_PLAN_STATE', async () => {
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    expect(acceptedDueSuccessorPlanApplyWhere('plan-test-id', now)).toEqual({
+      id: 'plan-test-id',
+      status: 'ACCEPTED',
+      effectiveDate: { lte: now },
+    });
+
+    const created = await call('POST', '', {
+      targetYear: targetYearSlot(5),
+      nomineeMemberProfileId: nomineeProfileId,
+    });
+    expect(created.statusCode).toBe(200);
+    const pendingPlanId = created.json().plan.id as string;
+    planIds.push(pendingPlanId);
+    expectError(await applyCall(pendingPlanId, owner, localId), 409, 'SUCCESSOR_PLAN_STATE');
   });
 });

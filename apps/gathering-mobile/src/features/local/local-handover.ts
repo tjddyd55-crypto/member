@@ -128,6 +128,18 @@ export function rosterConfirmRequiresLabel(requires: 'PRESIDENT' | 'SECRETARY_GE
   }
 }
 
+export function canSecretaryConfirmRoster(params: {
+  isOwner: boolean;
+  rosterConfirmRequires: 'PRESIDENT' | 'SECRETARY_GENERAL' | string;
+  myProfileId: string | null;
+  secretaryProfileIds: string[];
+}): boolean {
+  if (params.isOwner) return true;
+  if (params.rosterConfirmRequires !== 'SECRETARY_GENERAL') return false;
+  if (!params.myProfileId) return false;
+  return params.secretaryProfileIds.includes(params.myProfileId);
+}
+
 export function defaultSecretaryYear(now: Date = new Date()): number {
   return now.getFullYear();
 }

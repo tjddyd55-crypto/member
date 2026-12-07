@@ -20,6 +20,7 @@ import {
 import { Button, ErrorState, LoadingState, Notice } from '../../design/ui';
 import { MEMBER_BOOK_COLORS } from './member-book';
 import {
+  canSecretaryConfirmRoster,
   defaultSecretaryYear,
   formatHandoverDateKst,
   formatMemberSearchIdentity,
@@ -48,18 +49,6 @@ const ORG_TABS: { id: OrganizationTab; label: string }[] = [
 
 const DEFAULT_SECRETARY_PERMISSION_KEYS: GrantableLocalPermissionKey[] = ['members.manage', 'positions.manage'];
 
-function canConfirmRoster(params: {
-  isOwner: boolean;
-  rosterConfirmRequires: 'PRESIDENT' | 'SECRETARY_GENERAL';
-  myProfileId: string | null;
-  secretary: LocalSecretaryListItem | null;
-}): boolean {
-  if (params.isOwner) return true;
-  if (params.rosterConfirmRequires === 'PRESIDENT') return false;
-  if (!params.myProfileId || !params.secretary) return false;
-  return params.secretary.memberProfileId === params.myProfileId;
-}
-
 export function SecretaryRosterPane({ localId, membershipRole }: Props) {
   const [organization, setOrganization] = useState<OrganizationTab>('ACTIVE');
   const [year, setYear] = useState(() => defaultSecretaryYear());
@@ -71,7 +60,7 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
   const [refreshing, setRefreshing] = useState(false);
 
   const [rosterConfirmRequires, setRosterConfirmRequires] = useState<'PRESIDENT' | 'SECRETARY_GENERAL'>('PRESIDENT');
-  const [secretary, setSecretary] = useState<LocalSecretaryListItem | null>(null);
+  const [secretaries, setSecretaries] = useState<LocalSecretaryListItem[]>([]);
   const [confirmations, setConfirmations] = useState<LocalRosterConfirmationListItem[]>([]);
 
   const [showAppoint, setShowAppoint] = useState(false);
@@ -91,6 +80,8 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
   const searchGeneration = useRef(0);
   const loadGeneration = useRef(0);
   const profileGeneration = useRef(0);
+  const scopeRef = useRef({ organization, year });
+  const loadRosterDataRef = useRef<(options?: { silent?: boolean }) => Promise<void>>(async () => {});
 
   const isOwner = isLocalOwnerRole(membershipRole);
 
@@ -139,7 +130,7 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
                 : confirmationsOutcome.status === 'rejected'
                   ? confirmationsOutcome.reason
                   : new Error('이 화면을 볼 수 있는 권한이 없습니다.');
-          setSecretary(null);
+          setSecretaries([]);
           setConfirmations([]);
           setListForbiddenMessage(resolveLocalHandoverError(err, '이 화면을 볼 수 있는 권한이 없습니다.'));
           setLoadStatus('ready');
@@ -163,8 +154,7 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
         }
 
         setRosterConfirmRequires(settingsOutcome.value.rosterConfirmRequires);
-        const secretaryItem = secretariesOutcome.value.items[0] ?? null;
-        setSecretary(secretaryItem);
+        setSecretaries(secretariesOutcome.value.items);
         setConfirmations(confirmationsOutcome.value.items);
         setLoadStatus('ready');
       } catch (error) {
@@ -177,6 +167,21 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
     },
     [localId, organization, year],
   );
+
+  useEffect(() => {
+    scopeRef.current = { organization, year };
+  }, [organization, year]);
+
+  useEffect(() => {
+    loadRosterDataRef.current = loadRosterData;
+  }, [loadRosterData]);
+
+  const refreshIfSameScope = useCallback(async (scope: { organization: OrganizationTab; year: number }) => {
+    if (scopeRef.current.organization !== scope.organization || scopeRef.current.year !== scope.year) {
+      return;
+    }
+    await loadRosterDataRef.current({ silent: true });
+  }, []);
 
   useEffect(() => {
     void loadMyProfile();
@@ -241,6 +246,7 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
     setBusy(true);
     setFormError('');
     try {
+      const scope = { organization, year };
       await api.localAppointSecretary(localId, {
         organization,
         year,
@@ -248,7 +254,7 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
         permissionKeys: selectedPermissionKeys,
       });
       resetAppointForm();
-      await loadRosterData({ silent: true });
+      await refreshIfSameScope(scope);
     } catch (error) {
       setFormError(resolveLocalHandoverError(error, '사무국장 지정에 실패했습니다.'));
     } finally {
@@ -257,9 +263,9 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
   }, [
     busy,
     isOwner,
-    loadRosterData,
     localId,
     organization,
+    refreshIfSameScope,
     resetAppointForm,
     selectedMemberProfileId,
     selectedPermissionKeys,
@@ -284,10 +290,19 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
 
   const submitConfirmRoster = useCallback(async () => {
     if (busy) return;
-    if (!canConfirmRoster({ isOwner, rosterConfirmRequires, myProfileId, secretary })) return;
+    if (
+      !canSecretaryConfirmRoster({
+        isOwner,
+        rosterConfirmRequires,
+        myProfileId,
+        secretaryProfileIds: secretaries.map((item) => item.memberProfileId),
+      })
+    )
+      return;
     setBusy(true);
     setFormError('');
     try {
+      const scope = { organization, year };
       await api.localConfirmRoster(localId, {
         organization,
         year,
@@ -295,7 +310,7 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
       });
       setShowConfirm(false);
       setConfirmNote('');
-      await loadRosterData({ silent: true });
+      await refreshIfSameScope(scope);
     } catch (error) {
       Alert.alert('확정 실패', resolveLocalHandoverError(error, '명부 확정에 실패했습니다.'));
     } finally {
@@ -305,12 +320,12 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
     busy,
     confirmNote,
     isOwner,
-    loadRosterData,
     localId,
     myProfileId,
     organization,
+    refreshIfSameScope,
     rosterConfirmRequires,
-    secretary,
+    secretaries,
     year,
   ]);
 
@@ -326,8 +341,9 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
             void (async () => {
               setBusy(true);
               try {
+                const scope = { organization, year };
                 await api.localRevokeRosterConfirmation(localId, confirmationId);
-                await loadRosterData({ silent: true });
+                await refreshIfSameScope(scope);
               } catch (error) {
                 Alert.alert('해지 실패', resolveLocalHandoverError(error, '확정을 해지하지 못했습니다.'));
               } finally {
@@ -338,12 +354,17 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
         },
       ]);
     },
-    [busy, isOwner, loadRosterData, localId],
+    [busy, isOwner, localId, organization, refreshIfSameScope, year],
   );
 
-  const showConfirmAction = canConfirmRoster({ isOwner, rosterConfirmRequires, myProfileId, secretary });
+  const showConfirmAction = canSecretaryConfirmRoster({
+    isOwner,
+    rosterConfirmRequires,
+    myProfileId,
+    secretaryProfileIds: secretaries.map((item) => item.memberProfileId),
+  });
 
-  if (loadStatus === 'loading' && !listForbiddenMessage && secretary === null && confirmations.length === 0) {
+  if (loadStatus === 'loading' && !listForbiddenMessage && secretaries.length === 0 && confirmations.length === 0) {
     return <LoadingState />;
   }
 
@@ -374,6 +395,7 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
               key={tab.id}
               accessibilityRole="button"
               accessibilityState={{ selected: organization === tab.id }}
+              disabled={busy}
               onPress={() => setOrganization(tab.id)}
               style={[styles.tab, organization === tab.id ? styles.tabActive : null]}
             >
@@ -385,6 +407,7 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="이전 연도"
+            disabled={busy}
             onPress={() => setYear((y) => stepSecretaryYear(y, -1))}
             style={styles.yearStep}
           >
@@ -394,6 +417,7 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="다음 연도"
+            disabled={busy}
             onPress={() => setYear((y) => stepSecretaryYear(y, 1))}
             style={styles.yearStep}
           >
@@ -408,16 +432,18 @@ export function SecretaryRosterPane({ localId, membershipRole }: Props) {
         <>
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>지정된 사무국장</Text>
-            {secretary ? (
-              <>
-                <Text style={styles.primaryLine}>{secretary.memberName}</Text>
-                <Text style={styles.metaLine}>
-                  권한:{' '}
-                  {secretary.grantKeys.length > 0
-                    ? secretary.grantKeys.map((k) => permissionKeyLabel(k)).join(', ')
-                    : '없음'}
-                </Text>
-              </>
+            {secretaries.length > 0 ? (
+              secretaries.map((item) => (
+                <View key={item.assignmentId} style={styles.secretaryRow}>
+                  <Text style={styles.primaryLine}>{item.memberName}</Text>
+                  <Text style={styles.metaLine}>
+                    권한:{' '}
+                    {item.grantKeys.length > 0
+                      ? item.grantKeys.map((k) => permissionKeyLabel(k)).join(', ')
+                      : '없음'}
+                  </Text>
+                </View>
+              ))
             ) : (
               <Text style={styles.emptyInline}>지정된 사무국장이 없습니다</Text>
             )}

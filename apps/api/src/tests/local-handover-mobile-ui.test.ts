@@ -10,6 +10,7 @@ import {
   rosterConfirmRequiresLabel,
   rosterConfirmationStatusLabel,
   successorStatusLabel,
+  canSecretaryConfirmRoster,
   clampSecretaryYear,
   defaultSecretaryYear,
   stepSecretaryYear,
@@ -88,6 +89,33 @@ describe('local-handover · 순수 로직', () => {
     expect(stepSecretaryYear(2025, -1, now)).toBe(2025);
     expect(stepSecretaryYear(2031, 1, now)).toBe(2031);
   });
+
+  it('복수 사무국장 확정 권한', () => {
+    expect(
+      canSecretaryConfirmRoster({
+        isOwner: false,
+        rosterConfirmRequires: 'SECRETARY_GENERAL',
+        myProfileId: 'b',
+        secretaryProfileIds: ['a', 'b'],
+      }),
+    ).toBe(true);
+    expect(
+      canSecretaryConfirmRoster({
+        isOwner: false,
+        rosterConfirmRequires: 'SECRETARY_GENERAL',
+        myProfileId: 'c',
+        secretaryProfileIds: ['a', 'b'],
+      }),
+    ).toBe(false);
+    expect(
+      canSecretaryConfirmRoster({
+        isOwner: false,
+        rosterConfirmRequires: 'PRESIDENT',
+        myProfileId: 'a',
+        secretaryProfileIds: ['a'],
+      }),
+    ).toBe(false);
+  });
 });
 
 describe('local-handover · 라우트·링크', () => {
@@ -160,6 +188,9 @@ describe('local-handover · 라우트·링크', () => {
     expect(pane).toContain('localConfirmRoster');
     expect(pane).toContain('localRevokeRosterConfirmation');
     expect(pane).toContain('memberProfileId');
+    expect(pane).toContain('secretaries');
+    expect(pane).toContain('refreshIfSameScope');
+    expect(pane).not.toMatch(/items\[0\]/);
     expect(pane).toContain('지정된 사무국장이 없습니다');
     expect(pane).toContain('확정된 명부가 없습니다');
     expect(pane).toMatch(/const q = memberQuery\.trim\(\);\s*setSelectedMemberProfileId\(null\);/);

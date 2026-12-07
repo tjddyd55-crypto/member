@@ -1,0 +1,89 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  formatHandoverDateKst,
+  handoverOrganizationLabel,
+  localHandoverErrorMessage,
+  successorStatusLabel,
+} from '../../../gathering-mobile/src/features/local/local-handover';
+
+const mobile = new URL('../../../gathering-mobile/', import.meta.url);
+const HUB_DISCLAIMER = '모임 차기 협의회장 인계와 다른 로컬 기능입니다';
+
+function stripHubDisclaimer(source: string): string {
+  return source.replace(HUB_DISCLAIMER, '');
+}
+
+describe('local-handover · 순수 로직', () => {
+  it('상태·조직 라벨', () => {
+    expect(successorStatusLabel('NOMINATED')).toBe('지정됨');
+    expect(successorStatusLabel('ACCEPTED')).toBe('수락됨');
+    expect(successorStatusLabel('DECLINED')).toBe('거절됨');
+    expect(successorStatusLabel('CANCELLED')).toBe('취소됨');
+    expect(successorStatusLabel('APPLIED')).toBe('적용됨');
+    expect(handoverOrganizationLabel('ACTIVE')).toBe('현역');
+    expect(handoverOrganizationLabel('OB')).toBe('특우');
+  });
+
+  it('오류 코드 한국어 매핑', () => {
+    expect(localHandoverErrorMessage('SUCCESSOR_PLAN_EXISTS', 'x')).toContain('진행 중');
+    expect(localHandoverErrorMessage('HANDOVER_NOT_DUE', 'x')).toContain('효력일');
+    expect(localHandoverErrorMessage('PERMISSION_GRANT_SELF', 'x')).toContain('본인');
+    expect(localHandoverErrorMessage('SECRETARY_SELF', 'x')).toContain('사무국장');
+    expect(localHandoverErrorMessage('EMERGENCY_HANDOVER_EXISTS', 'x')).toContain('비상');
+    expect(localHandoverErrorMessage(undefined, '기본')).toBe('기본');
+  });
+
+  it('효력일 KST 표시', () => {
+    expect(formatHandoverDateKst(null)).toBe('미설정');
+    const label = formatHandoverDateKst('2026-06-15T00:00:00.000Z');
+    expect(label).toMatch(/2026/);
+  });
+});
+
+describe('local-handover · 라우트·링크', () => {
+  it('허브·successors 에 로컬 인계 문구, 금지 문구·groups 경로 없음', () => {
+    const hub = readFileSync(new URL('app/(app)/local/handover/index.tsx', mobile), 'utf8');
+    const successorsRoute = readFileSync(new URL('app/(app)/local/handover/successors.tsx', mobile), 'utf8');
+    const hubPane = readFileSync(new URL('src/features/local/LocalHandoverHubPane.tsx', mobile), 'utf8');
+
+    expect(hub).toContain('로컬 인계');
+    expect(successorsRoute).toContain('로컬 인계');
+    expect(hubPane).toContain('로컬 인계');
+
+    for (const src of [stripHubDisclaimer(hub), successorsRoute, stripHubDisclaimer(hubPane)]) {
+      expect(src).not.toContain('차기 협의회장');
+      expect(src).not.toContain('협의회장 인계');
+      expect(src).not.toMatch(/groups\/[^'"]*handover/);
+    }
+    expect(hubPane).toContain(HUB_DISCLAIMER);
+  });
+
+  it('successors 라우트가 SuccessorPlansPane 사용', () => {
+    const route = readFileSync(new URL('app/(app)/local/handover/successors.tsx', mobile), 'utf8');
+    expect(route).toContain('SuccessorPlansPane');
+    const pane = readFileSync(new URL('src/features/local/SuccessorPlansPane.tsx', mobile), 'utf8');
+    expect(pane).toContain('지정된 차기 회장이 없습니다');
+    expect(pane).toContain('localPreviewSuccessorPlan');
+  });
+
+  it('홈·관리 허브 링크', () => {
+    const home = readFileSync(new URL('src/features/local/LocalHomePane.tsx', mobile), 'utf8');
+    const adminHub = readFileSync(new URL('app/(app)/local/admin/index.tsx', mobile), 'utf8');
+    expect(home).toContain('로컬 인계·권한');
+    expect(home).toContain('/(app)/local/handover');
+    expect(adminHub).toContain('로컬 인계·권한');
+    expect(adminHub).toContain('/(app)/local/handover');
+  });
+
+  it('API 클라이언트 — 로컬 인계 메서드', () => {
+    const client = readFileSync(new URL('src/api/client.ts', mobile), 'utf8');
+    expect(client).toContain('localListSuccessorPlans');
+    expect(client).toContain('localPreviewSuccessorPlan');
+    expect(client).toContain('localApplySuccessorHandover');
+    expect(client).toContain('localListPermissionGrants');
+    expect(client).toContain('localGetLocalSettings');
+    expect(client).toContain('localListEmergencyHandovers');
+    expect(client).not.toContain('gathering-admin');
+  });
+});

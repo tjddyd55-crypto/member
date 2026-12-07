@@ -24,6 +24,12 @@ const MENU = [
     subtitle: '연도별 직책 배정·대수 입력',
     href: '/(app)/local/admin/positions' as const,
   },
+  {
+    id: 'handover',
+    title: '로컬 인계·권한',
+    subtitle: '차기 회장 지정·수락·미리보기',
+    href: '/(app)/local/handover' as const,
+  },
 ] as const;
 
 export default function LocalAdminHubScreen() {

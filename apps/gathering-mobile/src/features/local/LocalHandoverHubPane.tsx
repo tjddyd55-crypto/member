@@ -9,7 +9,8 @@ type HubMenuItem = {
   href?:
     | '/(app)/local/handover/successors'
     | '/(app)/local/handover/permissions'
-    | '/(app)/local/handover/secretary';
+    | '/(app)/local/handover/secretary'
+    | '/(app)/local/handover/apply';
   disabled?: boolean;
 };
 
@@ -47,8 +48,8 @@ const MENU: HubMenuItem[] = [
   {
     id: 'apply',
     title: '인계 적용',
-    subtitle: '다음 화면에서 이어집니다',
-    disabled: true,
+    subtitle: '효력일 도래 지정 적용·비상 인계 요청',
+    href: '/(app)/local/handover/apply',
   },
 ];
 

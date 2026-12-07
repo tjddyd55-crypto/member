@@ -9,7 +9,8 @@
 | 2026-12-07 | #157 P5-01 | verify-wt(lint·typecheck·test: api 105 files/901 tests) + Actions | PASS (head `3ad87d3`, run 47845038111) | Codex P2 2건 수정 후 해당 테스트만 재실행. 병합 `99f1027`. Dev 배포 SUCCESS, 마이그레이션 `20261210000000_local_permission_grant` 적용 로그 확인, `/health` 200 |
 | 2026-12-07 | #158 P5-02 | verify-wt(api 106 files/910 tests) + Actions | PASS (head `af93997`, run 47848094341) | Codex P1(타인 plan preview 403)·P2(복수 배정 memberNames) 반영. 병합 `559ac05`. Dev `api` 배포 `88c1e315` SUCCESS, 마이그레이션 `20261211000000_local_successor_plan` 적용 로그 확인, `/health` 200(2026-12-08 00:03 KST) |
 | 2026-12-08 | #159 P5-03 | verify-wt(api 107 files/919 tests) + Actions | PASS (head `0d67338`, run 47852640966) | Codex P2 2건(그랜트 재사용, 읽기 가드 연도·조직) 반영. 병합 `6eea7e5`. Dev `api` 배포 `e6da055c` SUCCESS, 마이그레이션 `20261212000000_local_secretary_roster` 적용 로그 확인, `/health` 200(2026-12-08 00:25 KST) |
-| 2026-12-08 | P5-04 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 마이그레이션 `20261213000000_local_handover_apply` |
+| 2026-12-08 | #160 P5-04 | verify-wt(api 108 files/936 tests) + Actions | PASS (head `601cb93`, run 146762342099) | Codex P1(2차 인계 backfill 금지)·P2 2건 반영. 병합 `189f0e1`. Dev `api` 배포 `682b0142` SUCCESS, 마이그레이션 `20261213000000_local_handover_apply` 적용 로그 확인, `/health` 200(2026-12-08 00:47 KST) |
+| 2026-12-08 | P5-05 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 마이그레이션 `20261214000000_local_emergency_handover` |
 
 Bugbot: #157·#158 NOT_RUN(사용자 지시로 STEP12 에서 사용하지 않음). dev 인증 호출·모바일 UI·S25 NOT_RUN.
 

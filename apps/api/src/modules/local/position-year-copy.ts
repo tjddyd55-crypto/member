@@ -271,7 +271,7 @@ async function copyPositionYear(
           sortOrder: source.sortOrder,
           isActive: true,
         },
-        select: { positionMasterId: true, capacity: true },
+        select: { positionMasterId: true, capacity: true, isActive: true },
       });
       toSlotByPosition.set(created.positionMasterId, created);
       slotsCreated += 1;

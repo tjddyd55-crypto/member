@@ -138,6 +138,82 @@ async function assertGrantTarget(
   }
 }
 
+export type PermissionGrantWriterTx = GrantTx;
+
+/** 사무국장 지정 등에서 동일 트랜잭션 내 다건 부여. recordGrantAudit=false 이면 개별 감사로그를 남기지 않는다. */
+export async function createMemberPermissionGrantsInTx(
+  tx: PermissionGrantWriterTx,
+  params: {
+    localId: string;
+    actorUserId: string;
+    actorMembershipId: string;
+    membershipId: string;
+    permissionKeys: GrantableLocalPermissionKey[];
+    recordGrantAudit: boolean;
+    startsAt?: Date;
+    endsAt?: Date | null;
+    note?: string | null;
+  },
+): Promise<Array<{ id: string; permissionKey: string }>> {
+  const startsAt = params.startsAt ?? new Date();
+  const endsAt = params.endsAt ?? null;
+  const created: Array<{ id: string; permissionKey: string }> = [];
+
+  await assertGrantTarget(tx, params.localId, params.membershipId, params.actorMembershipId);
+
+  for (const permissionKey of params.permissionKeys) {
+    await lockPermissionGrantScope(tx, params.localId, params.membershipId, permissionKey);
+
+    const existing = await tx.localPermissionGrant.findFirst({
+      where: overlappingGrantWhere(
+        params.localId,
+        params.membershipId,
+        permissionKey,
+        startsAt,
+        endsAt,
+      ),
+      select: { id: true },
+    });
+    if (existing) {
+      throw new AppError(409, 'PERMISSION_GRANT_EXISTS', '동일 회원에게 이미 유효한 권한이 있습니다.');
+    }
+
+    const grant = await tx.localPermissionGrant.create({
+      data: {
+        localId: params.localId,
+        membershipId: params.membershipId,
+        permissionKey,
+        grantedByUserId: params.actorUserId,
+        startsAt,
+        endsAt,
+        note: params.note ?? null,
+      },
+      select: { id: true, permissionKey: true, startsAt: true, endsAt: true },
+    });
+    created.push({ id: grant.id, permissionKey: grant.permissionKey });
+
+    if (params.recordGrantAudit) {
+      await tx.auditLog.create({
+        data: {
+          action: 'LOCAL_PERMISSION_GRANTED',
+          localId: params.localId,
+          actorUserId: params.actorUserId,
+          targetType: 'LocalPermissionGrant',
+          targetId: grant.id,
+          metaJson: JSON.stringify({
+            grantId: grant.id,
+            permissionKey: grant.permissionKey,
+            startsAt: grant.startsAt.toISOString(),
+            endsAt: grant.endsAt?.toISOString() ?? null,
+          }),
+        },
+      });
+    }
+  }
+
+  return created;
+}
+
 async function createPermissionGrant(
   localId: string,
   actorUserId: string,
@@ -149,33 +225,21 @@ async function createPermissionGrant(
   const now = new Date();
 
   return prisma.$transaction(async (tx) => {
-    await assertGrantTarget(tx, localId, body.membershipId, actorMembershipId);
-    await lockPermissionGrantScope(tx, localId, body.membershipId, permissionKey);
-
-    const existing = await tx.localPermissionGrant.findFirst({
-      where: overlappingGrantWhere(
-        localId,
-        body.membershipId,
-        permissionKey,
-        startsAt,
-        body.endsAt ?? null,
-      ),
-      select: { id: true },
+    const createdGrants = await createMemberPermissionGrantsInTx(tx, {
+      localId,
+      actorUserId,
+      actorMembershipId,
+      membershipId: body.membershipId,
+      permissionKeys: [permissionKey],
+      recordGrantAudit: true,
+      startsAt,
+      endsAt: body.endsAt ?? null,
+      note: body.note ?? null,
     });
-    if (existing) {
-      throw new AppError(409, 'PERMISSION_GRANT_EXISTS', '동일 회원에게 이미 유효한 권한이 있습니다.');
-    }
+    const grant = createdGrants[0]!;
 
-    const grant = await tx.localPermissionGrant.create({
-      data: {
-        localId,
-        membershipId: body.membershipId,
-        permissionKey,
-        grantedByUserId: actorUserId,
-        startsAt,
-        endsAt: body.endsAt ?? null,
-        note: body.note ?? null,
-      },
+    const row = await tx.localPermissionGrant.findFirstOrThrow({
+      where: { id: grant.id },
       select: {
         id: true,
         membershipId: true,
@@ -188,26 +252,10 @@ async function createPermissionGrant(
       },
     });
 
-    await tx.auditLog.create({
-      data: {
-        action: 'LOCAL_PERMISSION_GRANTED',
-        localId,
-        actorUserId,
-        targetType: 'LocalPermissionGrant',
-        targetId: grant.id,
-        metaJson: JSON.stringify({
-          grantId: grant.id,
-          permissionKey: grant.permissionKey,
-          startsAt: grant.startsAt.toISOString(),
-          endsAt: grant.endsAt?.toISOString() ?? null,
-        }),
-      },
-    });
-
     return {
       grant: {
-        ...grant,
-        status: grantStatus(grant, now),
+        ...row,
+        status: grantStatus(row, now),
       },
     };
   }, { isolationLevel: 'ReadCommitted' });

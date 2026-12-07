@@ -126,8 +126,10 @@ model Local {
   documentJobs         DocumentProcessingJob[]
   printJobs            PrintExportJob[]
   auditLogs            AuditLog[]
-  permissionGrants     LocalPermissionGrant[]
-  successorPlans       LocalSuccessorPlan[]
+  permissionGrants       LocalPermissionGrant[]
+  successorPlans         LocalSuccessorPlan[]
+  rosterConfirmations    LocalRosterConfirmation[]
+  rosterConfirmRequires  RosterConfirmRequires    @default(PRESIDENT)
 
   displayName            String?
   registryKey            String?                     @unique
@@ -259,6 +261,8 @@ model User {
   successorPlansNominated                 LocalSuccessorPlan[]             @relation("SuccessorNominatedBy")
   successorPlansResponded                 LocalSuccessorPlan[]             @relation("SuccessorRespondedBy")
   successorPlansCancelled                 LocalSuccessorPlan[]             @relation("SuccessorCancelledBy")
+  rosterConfirmationsConfirmed            LocalRosterConfirmation[]        @relation("RosterConfirmedBy")
+  rosterConfirmationsRevoked              LocalRosterConfirmation[]        @relation("RosterRevokedBy")
 }
 
 model LocalMembership {
@@ -297,6 +301,16 @@ enum LocalSuccessorStatus {
   CANCELLED
 }
 
+enum RosterConfirmRequires {
+  PRESIDENT
+  SECRETARY_GENERAL
+}
+
+enum LocalRosterConfirmationStatus {
+  CONFIRMED
+  REVOKED
+}
+
 model LocalSuccessorPlan {
   id                     String               @id @default(cuid())
   localId                String
@@ -323,6 +337,27 @@ model LocalSuccessorPlan {
 
   @@index([localId, organization, targetYear, status])
   @@map("local_successor_plans")
+}
+
+model LocalRosterConfirmation {
+  id                String                         @id @default(cuid())
+  localId           String
+  organization      PositionOrganization           @default(ACTIVE)
+  year              Int
+  status            LocalRosterConfirmationStatus
+  confirmedAt       DateTime
+  confirmedByUserId String
+  revokedAt         DateTime?
+  revokedByUserId   String?
+  note              String?
+
+  local           Local @relation(fields: [localId], references: [id], onDelete: Restrict)
+  confirmedByUser User  @relation("RosterConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
+  revokedByUser   User? @relation("RosterRevokedBy", fields: [revokedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([localId, organization, year])
+  @@index([localId, year])
+  @@map("local_roster_confirmations")
 }
 
 model LocalPermissionGrant {

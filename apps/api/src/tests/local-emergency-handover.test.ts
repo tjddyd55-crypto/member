@@ -200,26 +200,48 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  try {
-    await app?.close();
-    const localIdIn = { in: localIds };
-    await prisma.$transaction([
-      prisma.auditLog.deleteMany({ where: { localId: localIdIn } }),
-      prisma.localEmergencyHandover.deleteMany({ where: { localId: localIdIn } }),
-      prisma.localSuccessorPlan.deleteMany({ where: { localId: localIdIn } }),
-      prisma.localPermissionGrant.deleteMany({ where: { localId: localIdIn } }),
-      prisma.localOwnerAssignment.deleteMany({ where: { localId: localIdIn } }),
-      prisma.localMembership.deleteMany({ where: { localId: localIdIn } }),
-      prisma.memberProfile.deleteMany({ where: { localId: localIdIn } }),
-      prisma.local.deleteMany({ where: { id: localIdIn } }),
-      prisma.district.deleteMany({ where: { id: { in: districtIds } } }),
-      prisma.gatheringAdminSession.deleteMany({ where: { adminId: { in: adminIds } } }),
-      prisma.gatheringAdminAccount.deleteMany({ where: { id: { in: adminIds } } }),
-      prisma.user.deleteMany({ where: { id: { in: userIds } } }),
-    ]);
-  } catch {
-    // fixture cleanup is best-effort when shared DB rows are referenced elsewhere
+  await app?.close();
+  const localIdIn = { in: localIds };
+  const adminIdIn = { in: adminIds };
+
+  const handoverWhere =
+    adminIds.length > 0
+      ? {
+          OR: [
+            { localId: localIdIn },
+            { requestedByAdminId: adminIdIn },
+            { decidedByAdminId: adminIdIn },
+          ],
+        }
+      : { localId: localIdIn };
+  await prisma.localEmergencyHandover.deleteMany({ where: handoverWhere });
+
+  if (adminIds.length > 0) {
+    await prisma.gatheringAdminAudit.deleteMany({
+      where: { OR: [{ actorAdminId: adminIdIn }, { targetId: adminIdIn }] },
+    });
+    await prisma.jcOrganizationHistory.deleteMany({ where: { actorAdminId: adminIdIn } });
+    await prisma.gatheringAdminSession.deleteMany({ where: { adminId: adminIdIn } });
+    await prisma.gatheringAdminAccount.deleteMany({ where: { id: adminIdIn } });
+    expect(await prisma.gatheringAdminAccount.count({ where: { id: adminIdIn } })).toBe(0);
   }
+
+  const userIdIn = { in: userIds };
+  await prisma.$transaction([
+    prisma.auditLog.deleteMany({ where: { localId: localIdIn } }),
+    prisma.localSuccessorPlan.deleteMany({ where: { localId: localIdIn } }),
+    prisma.localPermissionGrant.deleteMany({ where: { localId: localIdIn } }),
+    prisma.localOwnerAssignment.deleteMany({ where: { localId: localIdIn } }),
+    prisma.localMembership.deleteMany({ where: { localId: localIdIn } }),
+    prisma.memberProfile.deleteMany({ where: { localId: localIdIn } }),
+    prisma.gatheringLocalAffiliation.deleteMany({ where: { userId: userIdIn } }),
+    prisma.gatheringSession.deleteMany({ where: { userId: userIdIn } }),
+    prisma.gatheringRecoveryCode.deleteMany({ where: { userId: userIdIn } }),
+    prisma.gatheringProfile.deleteMany({ where: { userId: userIdIn } }),
+    prisma.user.deleteMany({ where: { id: userIdIn } }),
+    prisma.local.deleteMany({ where: { id: localIdIn } }),
+    prisma.district.deleteMany({ where: { id: { in: districtIds } } }),
+  ]);
 });
 
 describe('P5-05 일반 인계 권한 보존', () => {

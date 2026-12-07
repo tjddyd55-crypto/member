@@ -212,6 +212,124 @@ export type LocalPositionRosterResponse = {
   groups: LocalPositionRosterGroup[];
 };
 
+export type LocalPositionMaster = {
+  id: string;
+  localId: string;
+  name: string;
+  groupName: string | null;
+  englishName: string | null;
+  organization: 'ACTIVE' | 'OB';
+  category: 'PRESIDIUM' | 'SECRETARIAT' | 'OFFICER';
+  defaultCapacity: number;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type LocalPositionYearSlot = {
+  id: string;
+  positionId: string;
+  capacity: number;
+  sortOrder: number;
+  isActive: boolean;
+  position: {
+    id: string;
+    name: string;
+    organization: 'ACTIVE' | 'OB';
+    category: 'PRESIDIUM' | 'SECRETARIAT' | 'OFFICER';
+    englishName: string | null;
+    sortOrder: number;
+    isActive: boolean;
+  };
+};
+
+export type LocalPositionYearSlotsResponse = {
+  year: number;
+  items: LocalPositionYearSlot[];
+};
+
+export type LocalPositionAssignmentAssignee = {
+  assignmentId: string;
+  memberProfileId: string;
+  name: string;
+  termNumber: number | null;
+};
+
+export type LocalPositionAssignmentSlotItem = {
+  slot: {
+    positionId: string;
+    name: string;
+    organization: 'ACTIVE' | 'OB';
+    category: 'PRESIDIUM' | 'SECRETARIAT' | 'OFFICER';
+    capacity: number;
+    sortOrder: number;
+    isActive: boolean;
+  };
+  assignees: LocalPositionAssignmentAssignee[];
+  vacant: number;
+};
+
+export type LocalPositionYearAssignmentsResponse = {
+  year: number;
+  items: LocalPositionAssignmentSlotItem[];
+};
+
+export type LocalPositionAssignmentDto = {
+  assignmentId: string;
+  memberProfileId: string;
+  name: string | null;
+  positionId: string;
+  year: number;
+  note: string | null;
+  termNumber: number | null;
+  sortOrder: number;
+};
+
+export type LocalPositionDefaultsResult = {
+  created: Array<{ positionId: string; name: string; organization: 'ACTIVE' | 'OB' }>;
+  skipped: Array<{ positionId: string; name: string; organization: 'ACTIVE' | 'OB' }>;
+  slotsCreated: number;
+  year: number | null;
+};
+
+export type LocalPositionYearCopyResult = {
+  fromYear: number;
+  toYear: number;
+  slotsCreated: number;
+  slotsSkipped: number;
+  assignmentsCreated: number;
+  skippedMemberInactive: number;
+  skippedDuplicate: number;
+  skippedCapacityFull: number;
+};
+
+export type LocalPositionHistoryEntry = {
+  id: string;
+  action: string;
+  createdAt: string;
+  year: number | null;
+  positionId: string | null;
+  memberProfileId: string | null;
+  assignmentId: string | null;
+  source: string | null;
+  fromYear: number | null;
+  toYear: number | null;
+};
+
+export type LocalPositionHistoryResponse = {
+  items: LocalPositionHistoryEntry[];
+  nextCursor: string | null;
+  scanLimited?: boolean;
+};
+
+export type LocalPreviousPresidentSuggestion = {
+  year: number;
+  previousYear: number;
+  candidates: Array<{ memberProfileId: string; name: string }>;
+  alreadyAssigned: boolean;
+};
+
 export type LocalMemberProfileDetail = {
   id: string;
   localId: string;
@@ -1229,6 +1347,154 @@ export const api = {
     const params = new URLSearchParams({ organization: options.organization });
     if (options.year != null) params.set('year', String(options.year));
     return request<LocalPositionRosterResponse>(`/api/local/${localId}/position-roster?${params.toString()}`);
+  },
+  localListPositions(
+    localId: string,
+    query?: { organization?: 'ACTIVE' | 'OB'; includeInactive?: boolean },
+  ) {
+    const params = new URLSearchParams();
+    if (query?.organization) params.set('organization', query.organization);
+    if (query?.includeInactive) params.set('includeInactive', 'true');
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return request<{ items: LocalPositionMaster[] }>(`/api/local/${localId}/positions${suffix}`);
+  },
+  localCreatePosition(
+    localId: string,
+    body: {
+      name: string;
+      organization: 'ACTIVE' | 'OB';
+      category: 'PRESIDIUM' | 'SECRETARIAT' | 'OFFICER';
+      englishName?: string;
+      defaultCapacity?: number;
+      sortOrder?: number;
+    },
+  ) {
+    return request<{ position: LocalPositionMaster }>(`/api/local/${localId}/positions`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  localPatchPosition(
+    localId: string,
+    positionId: string,
+    body: {
+      name?: string;
+      category?: 'PRESIDIUM' | 'SECRETARIAT' | 'OFFICER';
+      englishName?: string | null;
+      defaultCapacity?: number;
+      sortOrder?: number;
+      isActive?: boolean;
+    },
+  ) {
+    return request<{ position: LocalPositionMaster }>(`/api/local/${localId}/positions/${positionId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+  localEnsurePositionDefaults(
+    localId: string,
+    body?: { organization?: 'ACTIVE' | 'OB'; year?: number },
+  ) {
+    return request<LocalPositionDefaultsResult>(`/api/local/${localId}/positions/defaults`, {
+      method: 'POST',
+      body: JSON.stringify(body ?? {}),
+    });
+  },
+  localListPositionYearSlots(localId: string, year: number) {
+    return request<LocalPositionYearSlotsResponse>(`/api/local/${localId}/positions/years/${year}`);
+  },
+  localUpsertPositionYearSlots(
+    localId: string,
+    year: number,
+    body: {
+      slots: Array<{
+        positionId: string;
+        capacity?: number;
+        sortOrder?: number;
+        isActive?: boolean;
+      }>;
+    },
+  ) {
+    return request<LocalPositionYearSlotsResponse>(
+      `/api/local/${localId}/positions/years/${year}/slots`,
+      { method: 'PUT', body: JSON.stringify(body) },
+    );
+  },
+  localListPositionYearAssignments(localId: string, year: number) {
+    return request<LocalPositionYearAssignmentsResponse>(
+      `/api/local/${localId}/positions/years/${year}/assignments`,
+    );
+  },
+  localCreatePositionAssignment(
+    localId: string,
+    year: number,
+    body: {
+      positionId: string;
+      memberProfileId: string;
+      note?: string;
+      termNumber?: number;
+    },
+  ) {
+    return request<{ assignment: LocalPositionAssignmentDto }>(
+      `/api/local/${localId}/positions/years/${year}/assignments`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  localPatchPositionAssignment(
+    localId: string,
+    year: number,
+    assignmentId: string,
+    body: {
+      memberProfileId?: string;
+      note?: string | null;
+      termNumber?: number | null;
+    },
+  ) {
+    return request<{ assignment: LocalPositionAssignmentDto }>(
+      `/api/local/${localId}/positions/years/${year}/assignments/${assignmentId}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    );
+  },
+  localDeletePositionAssignment(localId: string, year: number, assignmentId: string) {
+    return request<{ removed: true }>(
+      `/api/local/${localId}/positions/years/${year}/assignments/${assignmentId}`,
+      { method: 'DELETE' },
+    );
+  },
+  localCopyPositionYear(
+    localId: string,
+    toYear: number,
+    fromYear: number,
+    body?: { includeAssignments?: boolean },
+  ) {
+    return request<LocalPositionYearCopyResult>(
+      `/api/local/${localId}/positions/years/${toYear}/copy-from/${fromYear}`,
+      { method: 'POST', body: JSON.stringify(body ?? {}) },
+    );
+  },
+  localListPositionHistory(
+    localId: string,
+    query?: {
+      year?: number;
+      memberProfileId?: string;
+      positionId?: string;
+      limit?: number;
+      cursor?: string;
+    },
+  ) {
+    const params = new URLSearchParams();
+    if (query?.year != null) params.set('year', String(query.year));
+    if (query?.memberProfileId) params.set('memberProfileId', query.memberProfileId);
+    if (query?.positionId) params.set('positionId', query.positionId);
+    if (query?.limit != null) params.set('limit', String(query.limit));
+    if (query?.cursor) params.set('cursor', query.cursor);
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return request<LocalPositionHistoryResponse>(`/api/local/${localId}/positions/history${suffix}`);
+  },
+  localPreviousPresidentSuggestion(localId: string, year: number) {
+    return request<LocalPreviousPresidentSuggestion>(
+      `/api/local/${localId}/positions/years/${year}/previous-president-suggestion`,
+    );
   },
   requestLocalJoin(localId: string) {
     return request<{ membership: LocalMeMembership }>(`/api/local/${localId}/join-request`, {

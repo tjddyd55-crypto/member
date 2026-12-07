@@ -18,6 +18,12 @@ const MENU = [
     subtitle: '중복 후보 확인·미연결 계정 연결',
     href: '/(app)/local/admin/duplicates' as const,
   },
+  {
+    id: 'positions',
+    title: '직책·역대회장 관리',
+    subtitle: '연도별 직책 배정·대수 입력',
+    href: '/(app)/local/admin/positions' as const,
+  },
 ] as const;
 
 export default function LocalAdminHubScreen() {

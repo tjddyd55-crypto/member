@@ -1,10 +1,10 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP12 진행 (2026-12-08 KST)
-- develop 병합: #157~#161(P5-01~05). #162(P5-06 허브·차기 회장 `1915573`, CI verify PASS head `d29ae66` run 47865559278). #162 병합 후 Dev `api` 배포 `d22e5d28`·gathering-admin `2c9d43f3` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:30 KST). 운영 미적용.
-- 이 PR: P5-06 인계 모바일 2차 — 권한 부여 관리 화면 `/(app)/local/handover/permissions`. 회원 검색 응답에 ACTIVE `membershipId` 추가(프로필 id와 분리). 스키마/마이그레이션 없음.
-- **다음 작업: P5-06 남은 화면** — 사무국장 지정·명부 확정, 인계 적용. Bugbot 미사용.
-- NOT_RUN: 남은 P5-06 화면, dev 인증 호출, S25, Figma 픽셀 대조.
+- develop 병합: #157~#162. #163(P5-06 권한 부여 `a918c29`, CI verify PASS head `81ac395` run 47869099778). #163 병합 후 Dev `api` 배포 `450dd1bc`·gathering-admin `5bb721db` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:47 KST). 운영 미적용.
+- 이 PR: P5-06 인계 모바일 3차 — 사무국장 지정·명부 확정 화면 `/(app)/local/handover/secretary`. 스키마/마이그레이션 없음.
+- **다음 작업: P5-06 남은 화면** — 인계 적용(비상 인계 요청 포함 가능). Bugbot 미사용.
+- NOT_RUN: 인계 적용 화면, dev 인증 호출, S25, Figma 픽셀 대조.
 - 병합 완료 worktree `jci-wt-p501`~`p505` 재사용 금지(`p506a` 는 이 PR 병합 후 재사용 금지).
 
 ## STEP11 완료 → STEP12 시작 (2026-12-07 KST)

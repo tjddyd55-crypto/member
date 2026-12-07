@@ -103,6 +103,60 @@ export function stepSuccessorTargetYear(year: number, delta: -1 | 1, now: Date =
   return clampSuccessorTargetYear(year + delta, now);
 }
 
+const SECRETARY_YEAR_PAST_OFFSET = 1;
+const SECRETARY_YEAR_FUTURE_OFFSET = 5;
+
+export function rosterConfirmationStatusLabel(status: string): string {
+  switch (status) {
+    case 'CONFIRMED':
+      return '확정';
+    case 'REVOKED':
+      return '해지';
+    default:
+      return status;
+  }
+}
+
+export function rosterConfirmRequiresLabel(requires: 'PRESIDENT' | 'SECRETARY_GENERAL' | string): string {
+  switch (requires) {
+    case 'PRESIDENT':
+      return '회장만 확정';
+    case 'SECRETARY_GENERAL':
+      return '사무국장도 확정';
+    default:
+      return requires;
+  }
+}
+
+export function canSecretaryConfirmRoster(params: {
+  isOwner: boolean;
+  rosterConfirmRequires: 'PRESIDENT' | 'SECRETARY_GENERAL' | string;
+  myProfileId: string | null;
+  secretaryProfileIds: string[];
+}): boolean {
+  if (params.isOwner) return true;
+  if (params.rosterConfirmRequires !== 'SECRETARY_GENERAL') return false;
+  if (!params.myProfileId) return false;
+  return params.secretaryProfileIds.includes(params.myProfileId);
+}
+
+export function defaultSecretaryYear(now: Date = new Date()): number {
+  return now.getFullYear();
+}
+
+export function clampSecretaryYear(year: number, now: Date = new Date()): number {
+  const base = now.getFullYear();
+  const min = base - SECRETARY_YEAR_PAST_OFFSET;
+  const max = base + SECRETARY_YEAR_FUTURE_OFFSET;
+  if (year < min) return min;
+  if (year > max) return max;
+  return year;
+}
+
+export function stepSecretaryYear(year: number, delta: -1 | 1, now: Date = new Date()): number {
+  return clampSecretaryYear(year + delta, now);
+}
+
 export function formatHandoverDateKst(iso: string | null | undefined): string {
   if (!iso) return '미설정';
   const d = new Date(iso);

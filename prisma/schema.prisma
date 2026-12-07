@@ -123,6 +123,7 @@ model Local {
   documents            Document[]
   documentVersions     DocumentVersion[]
   documentArticles     DocumentArticle[]
+  documentEffectiveDates DocumentEffectiveDate[]
   documentJobs         DocumentProcessingJob[]
   printJobs            PrintExportJob[]
   auditLogs            AuditLog[]
@@ -814,14 +815,42 @@ model Notice {
   @@index([localId, deletedAt])
 }
 
+enum DocumentKind {
+  BYLAW
+  ELECTION
+  ACCOUNTING
+  COMMENDATION
+  TRAVEL
+  CONDOLENCE
+  SCHOLARSHIP
+  BUILDING_FUND
+  OTHER
+}
+
+enum DocumentVersionStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+}
+
+enum DocumentArticleNodeKind {
+  CHAPTER
+  ARTICLE
+  PARAGRAPH
+  ITEM
+  SUPPLEMENT
+}
+
 model Document {
-  id        String    @id @default(cuid())
-  localId   String
-  title     String
-  status    String    @default("DRAFT")
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id           String               @id @default(cuid())
+  localId      String
+  title        String
+  status       String               @default("DRAFT")
+  organization PositionOrganization @default(ACTIVE)
+  kind         DocumentKind         @default(BYLAW)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  deletedAt    DateTime?
 
   local    Local             @relation(fields: [localId], references: [id])
   versions DocumentVersion[]
@@ -829,39 +858,70 @@ model Document {
   jobs     DocumentProcessingJob[]
 
   @@index([localId, deletedAt])
+  @@index([localId, organization, kind, deletedAt])
 }
 
 model DocumentVersion {
-  id         String   @id @default(cuid())
+  id         String                @id @default(cuid())
   localId    String
   documentId String
   version    String
   fileId     String?
-  isCurrent  Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  isCurrent  Boolean               @default(false)
+  status     DocumentVersionStatus @default(DRAFT)
+  createdAt  DateTime              @default(now())
 
-  local    Local    @relation(fields: [localId], references: [id])
-  document Document @relation(fields: [documentId], references: [id])
+  local           Local                   @relation(fields: [localId], references: [id])
+  document        Document                @relation(fields: [documentId], references: [id])
+  articles        DocumentArticle[]
+  effectiveDates  DocumentEffectiveDate[]
 
   @@index([localId, documentId])
+  @@index([documentId, isCurrent])
 }
 
 model DocumentArticle {
-  id         String   @id @default(cuid())
+  id         String                  @id @default(cuid())
   localId    String
   documentId String
+  versionId  String?
+  parentId   String?
+  nodeKind   DocumentArticleNodeKind @default(ARTICLE)
+  sortOrder  Int                     @default(0)
   chapter    String?
   articleNo  String?
   title      String?
   body       String?
   pageNo     Int?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime                @default(now())
+  updatedAt  DateTime                @updatedAt
 
-  local    Local    @relation(fields: [localId], references: [id])
-  document Document @relation(fields: [documentId], references: [id])
+  local    Local             @relation(fields: [localId], references: [id])
+  document Document          @relation(fields: [documentId], references: [id])
+  version  DocumentVersion?  @relation(fields: [versionId], references: [id])
+  parent   DocumentArticle?  @relation("DocumentArticleTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children DocumentArticle[] @relation("DocumentArticleTree")
 
   @@index([localId, documentId])
+  @@index([versionId, sortOrder])
+  @@index([parentId])
+}
+
+model DocumentEffectiveDate {
+  id             String   @id @default(cuid())
+  localId        String
+  versionId      String
+  effectiveOn    DateTime @db.Date
+  isTransitional Boolean  @default(false)
+  note           String?
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  local   Local           @relation(fields: [localId], references: [id])
+  version DocumentVersion @relation(fields: [versionId], references: [id])
+
+  @@index([versionId, sortOrder])
+  @@index([localId, versionId])
 }
 
 model DocumentProcessingJob {

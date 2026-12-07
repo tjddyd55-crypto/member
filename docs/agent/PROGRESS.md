@@ -25,7 +25,8 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-08 | P5-06 인계 모바일(1): 로컬 전용 허브 `/(app)/local/handover`(모임 `groups/.../handover`·차기 협의회장 화면과 분리), 차기 회장 지정·수락·거절·취소·효력일·미리보기. 홈·관리 허브에서 진입 | PR #162 → develop `1915573`, CI verify PASS(head `d29ae66`, run 47865559278). Dev `api` 배포 `d22e5d28`·gathering-admin `2c9d43f3` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:30 KST). 운영 미적용 |
 | 2026-12-08 | P5-06 인계 모바일(2): 권한 부여 관리 화면 `/(app)/local/handover/permissions`. 검색 응답에 ACTIVE `membershipId` 추가. 소유자만 부여·철회 | PR #163 → develop `a918c29`, CI verify PASS(head `81ac395`, run 47869099778). Dev `api` 배포 `450dd1bc`·gathering-admin `5bb721db` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:47 KST). 운영 미적용 |
 | 2026-12-08 | P5-06 인계 모바일(3): 사무국장 지정·명부 확정 화면 `/(app)/local/handover/secretary` | PR #164 → develop `3aeba78`, CI verify PASS(head `58b7bf0`, run 47874179743). Dev `api` 배포 `9bd86a71`·gathering-admin `699c3211` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 02:11 KST). 운영 미적용 |
-| 2026-12-08 | P5-06 인계 모바일(4)·STEP12 코드 완료: 인계 적용·비상 인계 요청 화면 `/(app)/local/handover/apply`. 본사 승인은 gathering-admin만 | 이 PR(P5-06 인계 적용). STEP12 P5-01~P5-06 코드 DONE. NOT_RUN: dev 인증 호출, 모바일 시각 QA, Figma 픽셀 대조, S25, Bugbot, 운영/OTA |
+| 2026-12-08 | P5-06 인계 모바일(4)·STEP12 코드 완료: 인계 적용·비상 인계 요청 화면 `/(app)/local/handover/apply`. 본사 승인은 gathering-admin만 | PR #165 → develop `1448516`, CI verify PASS(head `ce4f5c3`, run 47877587457). Dev `api` 배포 `c4bf6ff4`·gathering-admin `ca0763ee` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 02:26 KST). 운영 미적용 |
+| 2026-12-08 | P6-01 정관 장·조·항·호 구조, 버전, 시행일 API. 기존 Document* 추가형 확장. 회원은 게시된 현행 버전만 조회. 2016 정관 본문 미수록. PDF·05 화면은 다음 | 이 PR(P6-01) |
 
 
 

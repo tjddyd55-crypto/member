@@ -18,7 +18,8 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 날짜(KST) | 항목 | 증빙 |
 |---|---|---|
 | 2026-12-07 | P5-01 직책과 분리된 권한 부여 기록 `LocalPermissionGrant`(권한 키·부여자·기간·해지). 권한 판정: LOCAL_OWNER 전체, `admin.grant` 는 소유자만(그랜트로 부여 불가), LOCAL_ADMIN 은 전환기 호환으로 기존 폭 유지(P5-04 에서 정리), MEMBER 는 유효 그랜트(미해지·기간 내)만. 소유자 전용 부여/해지(soft)/조회 API, advisory lock, 감사로그(`LOCAL_PERMISSION_*`). Codex P2 2건 반영: 기간 겹침 중복 방지, 목록 DB 필터+cursor 페이지네이션 | PR #157 → develop `99f1027`, CI verify PASS(head `3ad87d3`, run 47845038111). 마이그레이션 `20261210000000_local_permission_grant`(DDL만) Dev 배포 `ebfa510d`·`4efedc1f` SUCCESS·적용 로그 확인, `/health` 200. 운영 미적용 |
-| 2026-12-07 | P5-02 차기 회장 지정(소유자)→후보 본인 수락/거절→소유자 취소·수정, 차기 회장단 사전 구성 읽기 전용 preview(배정은 기존 직책 배정 API 로 targetYear 에 생성, 자동 배정 없음). 권한·역할은 바꾸지 않음(전환은 P5-04). 후보는 자기 지정만 조회, 전이는 조건부 updateMany, 감사로그(`LOCAL_SUCCESSOR_*`, 이름·연락처 없음) | PR #158(병합 후 SHA·CI·dev 배포는 TEST_RESULTS 참고). 마이그레이션 `20261211000000_local_successor_plan`(DDL만) |
+| 2026-12-07 | P5-02 차기 회장 지정(소유자)→후보 본인 수락/거절→소유자 취소·수정, 차기 회장단 사전 구성 읽기 전용 preview(배정은 기존 직책 배정 API 로 targetYear 에 생성, 자동 배정 없음). 권한·역할은 바꾸지 않음(전환은 P5-04). 후보는 자기 지정만 조회, 전이는 조건부 updateMany, 감사로그(`LOCAL_SUCCESSOR_*`, 이름·연락처 없음) | PR #158 → develop `559ac05`, CI verify PASS(head `af93997`, run 47848094341). 마이그레이션 `20261211000000_local_successor_plan`(DDL만) Dev `api` 배포 `88c1e315` SUCCESS·적용 로그 확인, `/health` 200(2026-12-08 00:03 KST). 운영 미적용 |
+| 2026-12-08 | P5-03 사무국장 지정(소유자, 해당 연도 사무국장 배정 + P5-01 그랜트 기본 `members.manage`·`positions.manage`, 역할은 MEMBER 유지)과 명부 확정. 확정 권한 설정 `rosterConfirmRequires`(기본 PRESIDENT, D-OPEN-1). SECRETARY_GENERAL 이면 해당 연도·조직 사무국장도 확정 가능. 해지는 소유자만. 권한·역할 전환 없음(P5-04) | 이 PR(P5-03). 마이그레이션 `20261212000000_local_secretary_roster`(Local 컬럼 추가·확정 테이블, DDL만) |
 
 ## P1-09 내 로컬 모바일 (STEP08, 2026-12-02 KST)
 | 날짜(KST) | 항목 | 증빙 |

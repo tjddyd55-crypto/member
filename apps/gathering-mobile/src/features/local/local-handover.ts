@@ -49,6 +49,21 @@ export function isPermissionGrantRevocable(status: LocalPermissionGrantStatus): 
   return status === 'ACTIVE' || status === 'SCHEDULED';
 }
 
+export function formatMemberSearchIdentity(item: {
+  memberNumber: string | null;
+  position: string | null;
+  memberClass: 'YB' | 'OB' | null;
+  primaryCompany: { name: string | null } | null;
+}): string {
+  const parts = [
+    item.memberNumber,
+    item.memberClass === 'YB' ? '현역' : item.memberClass === 'OB' ? '특우' : null,
+    item.position,
+    item.primaryCompany?.name,
+  ].filter((part): part is string => Boolean(part && part.trim()));
+  return parts.join(' · ');
+}
+
 export function successorStatusLabel(status: LocalSuccessorStatus | string): string {
   switch (status) {
     case 'NOMINATED':

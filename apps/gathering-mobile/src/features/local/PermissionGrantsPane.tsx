@@ -16,6 +16,7 @@ import { Button, ErrorState, LoadingState, Notice } from '../../design/ui';
 import { MEMBER_BOOK_COLORS } from './member-book';
 import {
   formatHandoverDateKst,
+  formatMemberSearchIdentity,
   GRANTABLE_LOCAL_PERMISSION_KEYS,
   type GrantableLocalPermissionKey,
   isLocalOwnerRole,
@@ -105,15 +106,18 @@ export function PermissionGrantsPane({ localId, membershipRole }: Props) {
 
   const loadMore = useCallback(async () => {
     if (!nextCursor || loadingMore || busy) return;
+    const run = loadGeneration.current;
     setLoadingMore(true);
     try {
       const res = await fetchGrants({ cursor: nextCursor, append: true, includeInactive });
+      if (run !== loadGeneration.current) return;
       setItems((prev) => [...prev, ...res.items]);
       setNextCursor(res.nextCursor);
     } catch (error) {
+      if (run !== loadGeneration.current) return;
       Alert.alert('불러오기 실패', resolveLocalHandoverError(error, '다음 목록을 불러오지 못했습니다.'));
     } finally {
-      setLoadingMore(false);
+      if (run === loadGeneration.current) setLoadingMore(false);
     }
   }, [busy, fetchGrants, includeInactive, loadingMore, nextCursor]);
 
@@ -310,6 +314,9 @@ export function PermissionGrantsPane({ localId, membershipRole }: Props) {
                     ]}
                   >
                     <Text style={styles.memberHitName}>{m.name}</Text>
+                    {formatMemberSearchIdentity(m) ? (
+                      <Text style={styles.memberHitHint}>{formatMemberSearchIdentity(m)}</Text>
+                    ) : null}
                     {!selectable ? (
                       <Text style={styles.memberHitHint}>활성 로컬 멤버십이 없어 선택할 수 없습니다</Text>
                     ) : null}

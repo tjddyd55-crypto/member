@@ -15,7 +15,11 @@
 | 07 | 전체 회계·일정 재무 공통 입력 폼 | #115 / PR #119 | DONE(코드·CI·Bugbot 1회 반영, develop `1205b8f`) · 실기기 NOT_RUN |
 | 07b | 회비 납부 단순화(납부일·금액, 장부 수입 1회, 납부/미납 목록, t148u) | PR #120 | DONE (develop `180c74b`, head `b4728c8`, CI 46828347702. 추가형 마이그레이션 `20261205090000`·`20261205100000`. Bugbot 1회 `594ad53` High1·Medium3 + Codex P2 3 → `47eba7e`·`b4728c8` 수정, 재실행 안 함. Dev 배포 SUCCESS) · 실기기 NOT_RUN |
 | 08 | 로컬 PHASE 1 잔여(P1-09, P1-10) | P1-09 PR #122, P1-10 PR #123 | DONE(코드·CI) — P1-09 develop `777ca22`, P1-10 PR #123 · 웹 스크린샷·실기기 NOT_RUN |
-| 09–13 | 로컬 PHASE 2–6 | P2–P6 | TODO |
+| 09 | 로컬 PHASE 2(회원수첩·내 정보) | P2-01~P2-13 | DONE(코드·CI) · S25·dev 인증 관리자 경로 NOT_RUN |
+| 10 | 로컬 PHASE 3(디자인·화면) | P3-01~P3-06 | DONE(코드·CI) · Figma 픽셀 대조·S25 NOT_RUN |
+| 11 | 로컬 PHASE 4(직책·역대회장) | P4-01~P4-07, PR #147·#149~#152·#154·#155 | DONE(코드·CI·dev 배포, 2026-12-07) · dev 인증 호출·모바일 시각·S25 NOT_RUN |
+| 12 | 로컬 PHASE 5(인계) | P5-01~P5-05 | TODO — **다음 작업: P5-01 권한 부여 기록 테이블** |
+| 13 | 로컬 PHASE 6 | P6 | TODO |
 | 14 | GLOBAL INVITATION 연동 | INV-C/D/E/F/GI | TODO |
 | 15 | 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합 | — | TODO |
 | 16–17 | 로컬 PHASE 7–8 통합·QA | P7, P8 | TODO |
@@ -92,8 +96,8 @@
 | P4-03 | 직책 배정/변경/공석, 복수 직책, 직전회장 후보 제안 | DONE(develop #150 `6d0ab10`, CI PASS, 마이그레이션 없음, 모바일 UI는 P4-07·dev 인증 호출 NOT_RUN) |
 | P4-04 | 연도 복사, 직책 변경 이력 | DONE(develop #151 `7d053c8`, CI PASS, 마이그레이션 없음, 이력은 AuditLog 기반, 모바일 UI는 P4-07 NOT_RUN) |
 | P4-05 | 역대회장 대수(연임 범위) + 03/04 화면 데이터 연결 | DONE(develop #152 `1363de6`, CI PASS, 추가형 마이그레이션 `20261209000000_position_assignment_term_number` dev 적용·/health 200 확인, 대수 입력 UI는 P4-07, dev 인증 호출·모바일 시각·S25 NOT_RUN, 실데이터 없음) |
-| P4-06 | 회원 상세 직책 이력, 연도별 명부 조회 | TODO(다음 작업) |
-| P4-07 | 관리자 화면(Figma 06 메뉴) | TODO |
+| P4-06 | 회원 상세 직책 이력, 연도별 명부 조회 | DONE(develop #154 `3a3a2a2`, CI PASS, 마이그레이션 없음, dev 배포 SUCCESS, 모바일 시각·dev 인증 호출·S25 NOT_RUN) |
+| P4-07 | 관리자 화면(Figma 06 메뉴): 직책·역대회장 배정, 대수 입력 UI | DONE(develop #155 `6a59d50`, CI PASS, 마이그레이션·서버 변경 없음, Codex P2 3건 반영, Bugbot SKIPPED(저위험 UI), dev 인증 호출·S25·Figma 픽셀 대조 NOT_RUN) |
 
 ## PHASE 5 — 인계
 | ID | 작업 | 상태 |

@@ -20,6 +20,7 @@ const PHOTO = LOCAL_PHOTO_SIZES.presidentsActiveYb;
 
 export function PresidentRow({ localId, entry }: Props) {
   const year = formatYearLabel(entry);
+  const termLabel = formatTermLabel(entry);
   const lines = officersLines(entry);
 
   return (
@@ -40,7 +41,7 @@ export function PresidentRow({ localId, entry }: Props) {
         <IdPhoto3x4 width={PHOTO.width} height={PHOTO.height} style={styles.photo} />
       )}
       <View style={styles.identity}>
-        <Text style={styles.term}>{formatTermLabel(entry)}</Text>
+        {termLabel ? <Text style={styles.term}>{termLabel}</Text> : null}
         <Text numberOfLines={1} ellipsizeMode="tail" style={styles.name}>
           {entry.name}
         </Text>

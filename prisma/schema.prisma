@@ -581,6 +581,7 @@ model MemberPositionHistory {
   memberProfileId  String
   positionMasterId String?
   year             Int?
+  termNumber       Int?
   termStart        DateTime?
   termEnd          DateTime?
   note             String?

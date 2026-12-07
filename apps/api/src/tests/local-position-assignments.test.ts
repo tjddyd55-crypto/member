@@ -586,6 +586,37 @@ describe('로컬 직책 배정(P4-03)', () => {
     expect(after.json().alreadyAssigned).toBe(true);
   });
 
+  it('회장 배정에만 termNumber 저장·조회 반영', async () => {
+    const termYear = 2035;
+    await call('PUT', `/years/${termYear}/slots`, {
+      slots: [
+        { positionId: chairId, capacity: 1 },
+        { positionId: viceId, capacity: 2 },
+      ],
+    });
+    const withTerm = await call('POST', `/years/${termYear}/assignments`, {
+      positionId: chairId,
+      memberProfileId: adminProfileId,
+      termNumber: 42,
+    });
+    expect(withTerm.statusCode).toBe(201);
+    expect(withTerm.json().assignment.termNumber).toBe(42);
+
+    const list = await call('GET', `/years/${termYear}/assignments`);
+    const chairRow = list.json().items.find((i: { slot: { positionId: string } }) => i.slot.positionId === chairId);
+    expect(chairRow.assignees[0].termNumber).toBe(42);
+
+    expectError(
+      await call('POST', `/years/${termYear}/assignments`, {
+        positionId: viceId,
+        memberProfileId: memberBProfileId,
+        termNumber: 1,
+      }),
+      400,
+      'POSITION_TERM_NUMBER_NOT_ALLOWED',
+    );
+  });
+
   it('감사 로그 메타에 이름 문자열이 없다', async () => {
     const logs = await prisma.auditLog.findMany({
       where: {

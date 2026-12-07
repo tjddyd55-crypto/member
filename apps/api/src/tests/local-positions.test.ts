@@ -329,7 +329,7 @@ describe('로컬 직책 구조(P4-01)', () => {
     expect(logs.length).toBeGreaterThan(0);
     for (const log of logs) {
       const body = JSON.stringify(log);
-      expect(body).not.toMatch(/010/);
+      expect(body).not.toMatch(/010002\d{5}/); // test phone pattern; plain "010" can occur in random cuids
       expect(body).not.toContain('회장');
       expect(body).not.toContain('총무');
       if (log.metaJson) {

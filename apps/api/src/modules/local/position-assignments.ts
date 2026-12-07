@@ -328,23 +328,24 @@ async function patchAssignment(
   actorUserId: string,
   body: z.infer<typeof patchBodySchema>,
 ) {
-  const current = await loadAssignmentOrThrow(localId, year, assignmentId);
-  const nextMemberId = body.memberProfileId ?? current.memberProfileId;
-  const positionId = current.positionMasterId!;
-
-  const changed =
-    (body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId) ||
-    (body.note !== undefined && body.note !== current.note);
-  if (!changed) {
-    const nameRow = await prisma.memberProfile.findUnique({
-      where: { id: current.memberProfileId },
-      select: { name: true },
-    });
-    return { assignment: toAssignmentDto(current, nameRow?.name ?? null) };
-  }
-
   return prisma.$transaction(async (tx) => {
     await lockYearAssignments(tx, localId, year);
+    // Reload after taking the year lock so duplicate/capacity checks use fresh state.
+    const current = await loadAssignmentOrThrow(localId, year, assignmentId, tx);
+    const nextMemberId = body.memberProfileId ?? current.memberProfileId;
+    const positionId = current.positionMasterId!;
+
+    const changed =
+      (body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId) ||
+      (body.note !== undefined && body.note !== current.note);
+    if (!changed) {
+      const nameRow = await tx.memberProfile.findUnique({
+        where: { id: current.memberProfileId },
+        select: { name: true },
+      });
+      return { assignment: toAssignmentDto(current, nameRow?.name ?? null) };
+    }
+
     await assertActiveSlot(tx, localId, year, positionId);
 
     let memberName: string | null = null;
@@ -392,10 +393,9 @@ async function removeAssignment(
   assignmentId: string,
   actorUserId: string,
 ) {
-  const current = await loadAssignmentOrThrow(localId, year, assignmentId);
-
   return prisma.$transaction(async (tx) => {
     await lockYearAssignments(tx, localId, year);
+    const current = await loadAssignmentOrThrow(localId, year, assignmentId, tx);
     await tx.memberPositionHistory.delete({ where: { id: assignmentId } });
     await tx.auditLog.create({
       data: {
@@ -442,7 +442,21 @@ async function findPreviousPresidentMasterId(localId: string): Promise<string | 
     where: { localId, organization: 'ACTIVE', name: '직전회장', isActive: true },
     select: { id: true },
   });
-  return byName?.id ?? null;
+  if (byName) return byName.id;
+
+  // Renamed default: same organization/category/sortOrder as the default definition (see position-defaults.ts).
+  const byDefaultShape = await prisma.positionMaster.findFirst({
+    where: {
+      localId,
+      organization: 'ACTIVE',
+      category: 'PRESIDIUM',
+      sortOrder: 20,
+      isActive: true,
+    },
+    select: { id: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  return byDefaultShape?.id ?? null;
 }
 
 async function previousPresidentSuggestion(localId: string, year: number) {

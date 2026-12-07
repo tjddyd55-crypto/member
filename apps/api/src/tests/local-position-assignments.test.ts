@@ -417,6 +417,143 @@ describe('로컬 직책 배정(P4-03)', () => {
     expect(count).toBe(1);
   });
 
+  it('직전회장 마스터 개명 후 배정 시 previous-president-suggestion alreadyAssigned=true', async () => {
+    const suggestYear = 2032;
+    const originalName = '직전회장';
+
+    const patchName = await call('PATCH', `/${prevChairId}`, {
+      name: '전임회장(개명)',
+      sortOrder: 20,
+    });
+    expect(patchName.statusCode).toBe(200);
+
+    await call('PUT', `/years/${suggestYear}/slots`, {
+      slots: [{ positionId: prevChairId, capacity: 1 }],
+    });
+
+    try {
+      const assigned = await call('POST', `/years/${suggestYear}/assignments`, {
+        positionId: prevChairId,
+        memberProfileId: adminProfileId,
+      });
+      expect(assigned.statusCode).toBe(201);
+
+      const suggestion = await call('GET', `/years/${suggestYear}/previous-president-suggestion`);
+      expect(suggestion.statusCode).toBe(200);
+      expect(suggestion.json().alreadyAssigned).toBe(true);
+    } finally {
+      await prisma.memberPositionHistory.deleteMany({
+        where: { localId, year: suggestYear, positionMasterId: prevChairId },
+      });
+      await prisma.positionYearSlot.deleteMany({
+        where: { localId, year: suggestYear, positionMasterId: prevChairId },
+      });
+      await call('PATCH', `/${prevChairId}`, { name: originalName });
+    }
+  });
+
+  it('동시 PATCH로 동일 회원·직책·연도 배정이 최대 1행만 유지된다', async () => {
+    const raceYear = 2033;
+    const racePos = await call('POST', '', {
+      name: `경합부회장${randomUUID().slice(0, 6)}`,
+      organization: 'ACTIVE',
+      category: 'PRESIDIUM',
+      defaultCapacity: 2,
+    });
+    expect(racePos.statusCode).toBe(200);
+    const racePositionId = racePos.json().position.id as string;
+    positionIds.push(racePositionId);
+    await call('PUT', `/years/${raceYear}/slots`, {
+      slots: [{ positionId: racePositionId, capacity: 2 }],
+    });
+
+    const row1Res = await call('POST', `/years/${raceYear}/assignments`, {
+      positionId: racePositionId,
+      memberProfileId,
+    });
+    const row2Res = await call('POST', `/years/${raceYear}/assignments`, {
+      positionId: racePositionId,
+      memberProfileId: memberBProfileId,
+    });
+    expect(row1Res.statusCode).toBe(201);
+    expect(row2Res.statusCode).toBe(201);
+    const row1Id = row1Res.json().assignment.assignmentId as string;
+    const row2Id = row2Res.json().assignment.assignmentId as string;
+
+    const [patchNote, patchDup] = await Promise.all([
+      call('PATCH', `/years/${raceYear}/assignments/${row1Id}`, { note: '경합 동시 note' }),
+      call('PATCH', `/years/${raceYear}/assignments/${row2Id}`, { memberProfileId }),
+    ]);
+
+    const statusCodes = [patchNote.statusCode, patchDup.statusCode];
+    expect(statusCodes).toContain(200);
+    const dupResponse = patchDup.statusCode === 409 ? patchDup : patchNote;
+    if (dupResponse.statusCode === 409) {
+      expect(dupResponse.json().error.code).toBe('POSITION_ASSIGNMENT_DUPLICATE');
+    }
+
+    const aCount = await prisma.memberPositionHistory.count({
+      where: { localId, year: raceYear, positionMasterId: racePositionId, memberProfileId },
+    });
+    expect(aCount).toBeLessThanOrEqual(1);
+    expect(aCount).toBeGreaterThanOrEqual(1);
+
+    await prisma.memberPositionHistory.deleteMany({
+      where: { localId, year: raceYear, positionMasterId: racePositionId },
+    });
+    await prisma.positionYearSlot.deleteMany({
+      where: { localId, year: raceYear, positionMasterId: racePositionId },
+    });
+  });
+
+  it('존재하지 않거나 이미 삭제된 배정 DELETE는 404이며 중복 삭제는 200·404', async () => {
+    const deleteYear = 2034;
+    const slotPos = await call('POST', '', {
+      name: `삭제검증${randomUUID().slice(0, 6)}`,
+      organization: 'ACTIVE',
+      category: 'OFFICER',
+      defaultCapacity: 1,
+    });
+    const slotPositionId = slotPos.json().position.id as string;
+    positionIds.push(slotPositionId);
+    await call('PUT', `/years/${deleteYear}/slots`, {
+      slots: [{ positionId: slotPositionId, capacity: 1 }],
+    });
+
+    const missingId = randomUUID();
+    expectError(
+      await call('DELETE', `/years/${deleteYear}/assignments/${missingId}`),
+      404,
+      'POSITION_ASSIGNMENT_NOT_FOUND',
+    );
+
+    const created = await call('POST', `/years/${deleteYear}/assignments`, {
+      positionId: slotPositionId,
+      memberProfileId: adminProfileId,
+    });
+    expect(created.statusCode).toBe(201);
+    const assignmentId = created.json().assignment.assignmentId as string;
+
+    const [first, second] = await Promise.all([
+      call('DELETE', `/years/${deleteYear}/assignments/${assignmentId}`),
+      call('DELETE', `/years/${deleteYear}/assignments/${assignmentId}`),
+    ]);
+    const deleteStatuses = [first.statusCode, second.statusCode].sort((a, b) => a - b);
+    expect(deleteStatuses).toEqual([200, 404]);
+    const notFound = first.statusCode === 404 ? first : second;
+    expect(notFound.json().error.code).toBe('POSITION_ASSIGNMENT_NOT_FOUND');
+
+    expectError(
+      await call('DELETE', `/years/${deleteYear}/assignments/${assignmentId}`),
+      404,
+      'POSITION_ASSIGNMENT_NOT_FOUND',
+    );
+
+    await prisma.positionYearSlot.deleteMany({
+      where: { localId, year: deleteYear, positionMasterId: slotPositionId },
+    });
+  });
+
   it('직전회장 후보 제안(전년 회장 배정·자동 배정 없음)', async () => {
     const prevYear = year - 1;
     await prisma.memberPositionHistory.create({

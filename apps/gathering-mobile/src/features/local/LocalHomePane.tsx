@@ -87,6 +87,26 @@ function ApprovedHome({ payload }: { payload: LocalMeResponse }) {
           </Text>
           <Text style={styles.bannerCaption}>회원명부 · 역대회장 · 연도별 임원</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="로컬 인계·권한"
+          onPress={() => router.push('/(app)/local/handover')}
+          style={styles.handoverTile}
+        >
+          <View style={styles.tileTitleRow}>
+            <View
+              style={[styles.tileAccent, styles.handoverAccent]}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <Text style={styles.handoverTileTitle} numberOfLines={2}>
+              로컬 인계·권한
+            </Text>
+          </View>
+          <Text style={styles.handoverTileSubtitle} numberOfLines={2}>
+            차기 회장 지정·수락·미리보기
+          </Text>
+        </Pressable>
         {showAdmin ? (
           <Pressable
             accessibilityRole="button"
@@ -380,6 +400,17 @@ const styles = StyleSheet.create({
   },
   bannerTitle: { color: figma.navy, fontSize: 16, fontWeight: '700' },
   bannerCaption: { color: figma.subtle, fontSize: 13 },
+  handoverTile: {
+    backgroundColor: figma.paper,
+    borderRadius: theme.radius[12],
+    padding: theme.space[12],
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: figma.line,
+    gap: theme.space[4],
+  },
+  handoverTileTitle: { color: figma.ink, fontSize: 16, fontWeight: '700', flexShrink: 1 },
+  handoverTileSubtitle: { color: figma.subtle, fontSize: 13, flexShrink: 1 },
+  handoverAccent: { backgroundColor: figma.gold },
   adminTile: {
     backgroundColor: figma.paper,
     borderRadius: theme.radius[12],

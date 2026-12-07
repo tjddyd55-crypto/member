@@ -1,12 +1,11 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP12 진행 (2026-12-08 KST)
-- develop 병합: #157~#159(P5-01~03). #160(P5-04 `189f0e1`, CI verify PASS head `601cb93` run 146762342099). #160 병합 후 Dev `api` 배포 `682b0142`·gathering-admin `36756265` SUCCESS, 마이그레이션 `20261213000000_local_handover_apply` 적용 로그 확인, `/health` 200(2026-12-08 00:47 KST). 운영 미적용.
-- 이 PR: P5-05 권한 보존·비상 인계 API(서버만). 마이그레이션 `20261214000000_local_emergency_handover`. 일반 인계 실패·취소는 역할·권한 불변. 비상 인계는 소유자 또는 본사 SUPER_ADMIN 요청 후 **기존 SUPER_ADMIN+CSRF 승인**으로만 적용(새 본사 역할 없음, `appointLocalOwner` 미사용). 거절·취소는 권한 불변.
-- TASK_QUEUE STEP 12에 **P5-06 인계 모바일 화면**을 추가함(사용자 결정, 2026-12-08). 범위: 차기 회장 지정·수락, 차기 회장단 미리보기, 사무국장 지정·명부 확정, 인계 적용, 권한 부여 관리. 로컬 영역에만 두고 모임 '차기 협의회장 인계'와 분리.
-- **다음 작업: P5-06 인계 모바일 화면**. Bugbot 은 크레딧 절약으로 사용하지 않음.
-- NOT_RUN: P5-01~05 모바일 UI(→P5-06), dev 인증 호출, S25.
-- 병합 완료 worktree `jci-wt-p501`~`p504` 재사용 금지(`p505` 는 이 PR 병합 후 재사용 금지).
+- develop 병합: #157~#160(P5-01~04). #161(P5-05 `4f534ce`, CI verify PASS head `7d50090` run 47861205867). #161 병합 후 Dev `api` 배포 `cfa96728`·gathering-admin `6aa04763` SUCCESS, 마이그레이션 `20261214000000_local_emergency_handover` 적용 로그 확인, `/health` 200(2026-12-08 01:06 KST). 운영 미적용.
+- 이 PR: P5-06 인계 모바일 1차 — 로컬 허브 `/(app)/local/handover`, 차기 회장 지정·수락·거절·취소·효력일·미리보기. 모임 `groups/.../handover`(차기 협의회장)와 경로·문구 분리. 서버/스키마 변경 없음.
+- **다음 작업: P5-06 남은 화면** — 권한 부여 관리, 사무국장 지정·명부 확정, 인계 적용. Bugbot 미사용.
+- NOT_RUN: 남은 P5-06 화면, dev 인증 호출, S25, Figma 픽셀 대조.
+- 병합 완료 worktree `jci-wt-p501`~`p505` 재사용 금지(`p506a` 는 이 PR 병합 후 재사용 금지).
 
 ## STEP11 완료 → STEP12 시작 (2026-12-07 KST)
 - develop 병합: #154(P4-06 `3a3a2a2`), #155(P4-07 `6a59d50`) — 모두 CI verify PASS, 마이그레이션 없음(서버·스키마 변경 없음). Dev 두 서비스(api·gathering-admin) 배포 SUCCESS(`9b41f067`·`af593777`), `/health` 200(2026-12-07 23:10 KST), 운영 미적용. 운영 미적용.

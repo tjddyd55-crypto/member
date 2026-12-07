@@ -330,6 +330,109 @@ export type LocalPreviousPresidentSuggestion = {
   alreadyAssigned: boolean;
 };
 
+export type LocalSuccessorStatus = 'NOMINATED' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'APPLIED';
+
+export type LocalSuccessorPlanListItem = {
+  id: string;
+  organization: 'ACTIVE' | 'OB';
+  targetYear: number;
+  status: LocalSuccessorStatus;
+  nominee: { memberProfileId: string; name: string };
+  effectiveDate: string | null;
+  nominatedAt: string;
+  respondedAt: string | null;
+  note: string | null;
+};
+
+export type LocalSuccessorPlanListResponse = { items: LocalSuccessorPlanListItem[] };
+
+export type LocalSuccessorPlanPreviewResponse = {
+  plan: LocalSuccessorPlanListItem;
+  assignments: Array<{
+    positionName: string;
+    category: 'PRESIDIUM' | 'SECRETARIAT' | 'OFFICER';
+    memberName: string | null;
+    memberNames: string[];
+  }>;
+  nomineeIsPresident: boolean;
+};
+
+export type LocalHandoverApplyResult = {
+  plan: {
+    id: string;
+    status: 'APPLIED';
+    appliedAt: string;
+    organization: 'ACTIVE' | 'OB';
+    targetYear: number;
+  };
+  ownerChanged: boolean;
+  previousOwnerMembershipId: string | null;
+  newOwnerMembershipId: string;
+};
+
+export type LocalHandoverStatusResponse = {
+  permissionGrantsEnforced: boolean;
+  duePlans: Array<{
+    id: string;
+    targetYear: number;
+    effectiveDate: string | null;
+    status: LocalSuccessorStatus;
+    organization: 'ACTIVE' | 'OB';
+  }>;
+};
+
+export type LocalPermissionGrantStatus = 'ACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'REVOKED';
+
+export type LocalPermissionGrantListItem = {
+  id: string;
+  membershipId: string;
+  memberName: string | null;
+  permissionKey: string;
+  startsAt: string;
+  endsAt: string | null;
+  revokedAt: string | null;
+  status: LocalPermissionGrantStatus;
+  note: string | null;
+};
+
+export type LocalPermissionGrantListResponse = {
+  items: LocalPermissionGrantListItem[];
+  nextCursor: string | null;
+};
+
+export type LocalLocalSettingsResponse = {
+  rosterConfirmRequires: 'PRESIDENT' | 'SECRETARY_GENERAL';
+};
+
+export type LocalSecretaryListItem = {
+  year: number;
+  organization: 'ACTIVE' | 'OB';
+  memberProfileId: string;
+  memberName: string;
+  assignmentId: string;
+  grantKeys: string[];
+};
+
+export type LocalRosterConfirmationListItem = {
+  id: string;
+  organization: 'ACTIVE' | 'OB';
+  year: number;
+  status: string;
+  confirmedAt: string | null;
+  revokedAt: string | null;
+  note: string | null;
+};
+
+export type LocalEmergencyHandoverListItem = {
+  id: string;
+  status: string;
+  nomineeMembershipId: string;
+  requestedAt: string;
+  decidedAt: string | null;
+  reason: string;
+  decisionNote: string | null;
+};
+
 export type LocalMemberProfileDetail = {
   id: string;
   localId: string;
@@ -1739,6 +1842,188 @@ export const api = {
   adminListProfileLinkHistory(localId: string, membershipId: string) {
     return request<AdminProfileLinkHistoryResponse>(
       `/api/local/${localId}/admin/members/${membershipId}/profile-link-history`,
+    );
+  },
+  localListSuccessorPlans(
+    localId: string,
+    query?: { organization?: 'ACTIVE' | 'OB'; targetYear?: number },
+  ) {
+    const params = new URLSearchParams();
+    if (query?.organization) params.set('organization', query.organization);
+    if (query?.targetYear != null) params.set('targetYear', String(query.targetYear));
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return request<LocalSuccessorPlanListResponse>(`/api/local/${localId}/successor-plans${suffix}`);
+  },
+  localCreateSuccessorPlan(
+    localId: string,
+    body: {
+      organization?: 'ACTIVE' | 'OB';
+      targetYear: number;
+      nomineeMemberProfileId: string;
+      effectiveDate?: string;
+      note?: string;
+    },
+  ) {
+    return request<{ plan: LocalSuccessorPlanListItem }>(`/api/local/${localId}/successor-plans`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  localAcceptSuccessorPlan(localId: string, planId: string) {
+    return request<{ plan: LocalSuccessorPlanListItem }>(
+      `/api/local/${localId}/successor-plans/${planId}/accept`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+  },
+  localDeclineSuccessorPlan(localId: string, planId: string) {
+    return request<{ plan: LocalSuccessorPlanListItem }>(
+      `/api/local/${localId}/successor-plans/${planId}/decline`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+  },
+  localCancelSuccessorPlan(localId: string, planId: string) {
+    return request<{ plan: LocalSuccessorPlanListItem }>(
+      `/api/local/${localId}/successor-plans/${planId}/cancel`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+  },
+  localPatchSuccessorPlan(
+    localId: string,
+    planId: string,
+    body: { effectiveDate?: string | null; note?: string | null },
+  ) {
+    return request<{ plan: { id: string; effectiveDate: string | null; note: string | null } }>(
+      `/api/local/${localId}/successor-plans/${planId}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    );
+  },
+  localPreviewSuccessorPlan(localId: string, planId: string) {
+    return request<LocalSuccessorPlanPreviewResponse>(
+      `/api/local/${localId}/successor-plans/${planId}/preview`,
+    );
+  },
+  localApplySuccessorHandover(localId: string, planId: string) {
+    return request<LocalHandoverApplyResult>(
+      `/api/local/${localId}/successor-plans/${planId}/apply`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+  },
+  localEvaluateHandovers(localId: string) {
+    return request<{ applied: LocalHandoverApplyResult[] }>(
+      `/api/local/${localId}/handovers/evaluate`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+  },
+  localHandoverStatus(localId: string) {
+    return request<LocalHandoverStatusResponse>(`/api/local/${localId}/handovers/status`);
+  },
+  localListPermissionGrants(
+    localId: string,
+    query?: { membershipId?: string; includeInactive?: boolean; cursor?: string; limit?: number },
+  ) {
+    const params = new URLSearchParams();
+    if (query?.membershipId) params.set('membershipId', query.membershipId);
+    if (query?.includeInactive != null) params.set('includeInactive', String(query.includeInactive));
+    if (query?.cursor) params.set('cursor', query.cursor);
+    if (query?.limit != null) params.set('limit', String(query.limit));
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return request<LocalPermissionGrantListResponse>(`/api/local/${localId}/permission-grants${suffix}`);
+  },
+  localCreatePermissionGrant(
+    localId: string,
+    body: {
+      membershipId: string;
+      permissionKey: string;
+      startsAt?: string;
+      endsAt?: string;
+      note?: string;
+    },
+  ) {
+    return request<{ grant: LocalPermissionGrantListItem & { createdAt?: string } }>(
+      `/api/local/${localId}/permission-grants`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  localRevokePermissionGrant(localId: string, grantId: string) {
+    return request<{ grant: { id: string; revokedAt: string } }>(
+      `/api/local/${localId}/permission-grants/${grantId}`,
+      { method: 'DELETE' },
+    );
+  },
+  localGetLocalSettings(localId: string) {
+    return request<LocalLocalSettingsResponse>(`/api/local/${localId}/local-settings`);
+  },
+  localPatchLocalSettings(localId: string, body: { rosterConfirmRequires: 'PRESIDENT' | 'SECRETARY_GENERAL' }) {
+    return request<{ rosterConfirmRequires: 'PRESIDENT' | 'SECRETARY_GENERAL' }>(
+      `/api/local/${localId}/local-settings`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    );
+  },
+  localListSecretaries(localId: string, query?: { organization?: 'ACTIVE' | 'OB'; year?: number }) {
+    const params = new URLSearchParams();
+    if (query?.organization) params.set('organization', query.organization);
+    if (query?.year != null) params.set('year', String(query.year));
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return request<{ items: LocalSecretaryListItem[] }>(`/api/local/${localId}/secretaries${suffix}`);
+  },
+  localAppointSecretary(
+    localId: string,
+    body: {
+      organization?: 'ACTIVE' | 'OB';
+      year: number;
+      memberProfileId: string;
+      permissionKeys?: string[];
+    },
+  ) {
+    return request<{
+      assignmentId: string;
+      grantIds: string[];
+      year: number;
+      organization: 'ACTIVE' | 'OB';
+      permissionKeys: string[];
+      memberProfileId: string;
+      membershipRole: string;
+    }>(`/api/local/${localId}/secretaries`, { method: 'POST', body: JSON.stringify(body) });
+  },
+  localListRosterConfirmations(localId: string, query?: { organization?: 'ACTIVE' | 'OB'; year?: number }) {
+    const params = new URLSearchParams();
+    if (query?.organization) params.set('organization', query.organization);
+    if (query?.year != null) params.set('year', String(query.year));
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+    return request<{ items: LocalRosterConfirmationListItem[] }>(
+      `/api/local/${localId}/roster-confirmations${suffix}`,
+    );
+  },
+  localConfirmRoster(
+    localId: string,
+    body: { organization?: 'ACTIVE' | 'OB'; year: number; note?: string },
+  ) {
+    return request<{ confirmation: { id: string; status: string } }>(
+      `/api/local/${localId}/roster-confirmations`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  localRevokeRosterConfirmation(localId: string, confirmationId: string) {
+    return request<{ confirmation: LocalRosterConfirmationListItem }>(
+      `/api/local/${localId}/roster-confirmations/${confirmationId}/revoke`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+  },
+  localListEmergencyHandovers(localId: string) {
+    return request<{ items: LocalEmergencyHandoverListItem[] }>(
+      `/api/local/${localId}/emergency-handovers`,
+    );
+  },
+  localCreateEmergencyHandover(localId: string, body: { nomineeMembershipId: string; reason: string }) {
+    return request<{ item: LocalEmergencyHandoverListItem }>(
+      `/api/local/${localId}/emergency-handovers`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  localCancelEmergencyHandover(localId: string, requestId: string) {
+    return request<{ item: LocalEmergencyHandoverListItem }>(
+      `/api/local/${localId}/emergency-handovers/${requestId}/cancel`,
+      { method: 'POST', body: JSON.stringify({}) },
     );
   },
 };

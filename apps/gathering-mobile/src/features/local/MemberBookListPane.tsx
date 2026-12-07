@@ -272,6 +272,14 @@ export function MemberBookListPane() {
 
   const header = (
     <View style={styles.tools}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="연도별 명부"
+        onPress={() => router.push('/(app)/local/members/roster')}
+        style={styles.rosterLink}
+      >
+        <Text style={styles.rosterLinkLabel}>연도별 명부</Text>
+      </Pressable>
       <TextInput
         value={searchText}
         onChangeText={setSearchText}
@@ -416,6 +424,8 @@ const styles = StyleSheet.create({
     paddingBottom: theme.space[8],
     backgroundColor: MEMBER_BOOK_COLORS.bg,
   },
+  rosterLink: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.space[4] },
+  rosterLinkLabel: { color: MEMBER_BOOK_COLORS.navy, fontSize: 14, fontWeight: '700' },
   searchInput: {
     minHeight: theme.layout.inputMinHeight,
     borderWidth: StyleSheet.hairlineWidth,

@@ -20,6 +20,11 @@ import {
   visibleCompanies,
   visibleFamilies,
 } from './member-book';
+import {
+  formatPositionHistoryLine,
+  loadMemberPositionHistory,
+} from './position-history';
+import type { LocalMemberPositionHistoryItem } from '../../api/client';
 
 function offlineMessage(error: unknown) {
   if (error instanceof TypeError) {
@@ -90,8 +95,38 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
   const [refreshing, setRefreshing] = useState(false);
   const [viewerMemberProfileId, setViewerMemberProfileId] = useState<string | null>(null);
   const [viewerRole, setViewerRole] = useState<string | null>(null);
+  const [positionHistory, setPositionHistory] = useState<LocalMemberPositionHistoryItem[] | null>(null);
 
   const hasProfile = useRef(false);
+  const profileRequestSeq = useRef(0);
+  const positionHistoryRequestSeq = useRef(0);
+
+  const loadPositionHistory = useCallback(async () => {
+    positionHistoryRequestSeq.current += 1;
+    const requestId = positionHistoryRequestSeq.current;
+    const requestMemberProfileId = memberProfileId;
+    const requestLocalId = localId;
+    try {
+      const items = await loadMemberPositionHistory(requestLocalId, requestMemberProfileId);
+      if (requestId !== positionHistoryRequestSeq.current) return;
+      if (
+        requestMemberProfileId !== memberProfileId ||
+        requestLocalId !== localId
+      ) {
+        return;
+      }
+      setPositionHistory(items);
+    } catch {
+      if (requestId !== positionHistoryRequestSeq.current) return;
+      if (
+        requestMemberProfileId !== memberProfileId ||
+        requestLocalId !== localId
+      ) {
+        return;
+      }
+      setPositionHistory(null);
+    }
+  }, [localId, memberProfileId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,20 +156,43 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
   const load = useCallback(async () => {
     setMessage('');
     if (!hasProfile.current) setStatus('loading');
+    void loadPositionHistory();
+    profileRequestSeq.current += 1;
+    const requestId = profileRequestSeq.current;
+    const requestMemberProfileId = memberProfileId;
+    const requestLocalId = localId;
     try {
-      const next = await api.getLocalMemberProfile(localId, memberProfileId);
+      const next = await api.getLocalMemberProfile(requestLocalId, requestMemberProfileId);
+      if (requestId !== profileRequestSeq.current) return;
+      if (
+        requestMemberProfileId !== memberProfileId ||
+        requestLocalId !== localId
+      ) {
+        return;
+      }
       setProfile(next);
       hasProfile.current = true;
       setStatus('ready');
     } catch (error) {
+      if (requestId !== profileRequestSeq.current) return;
+      if (
+        requestMemberProfileId !== memberProfileId ||
+        requestLocalId !== localId
+      ) {
+        return;
+      }
       setMessage(offlineMessage(error));
       if (!hasProfile.current) setStatus('error');
     } finally {
-      setRefreshing(false);
+      if (requestId === profileRequestSeq.current) {
+        setRefreshing(false);
+      }
     }
-  }, [localId, memberProfileId]);
+  }, [localId, memberProfileId, loadPositionHistory]);
 
   useEffect(() => {
+    hasProfile.current = false;
+    setPositionHistory(null);
     void load();
   }, [load]);
 
@@ -244,9 +302,15 @@ export function MemberBookDetailPane({ localId, memberProfileId }: { localId: st
         <LabelRow label="배우자" value={profile.spouseName} />
       </Section>
 
-      <Section title="직책 이력">
-        <LabelRow label="현재 직책" value={profile.currentPositionText} />
-      </Section>
+      {positionHistory && positionHistory.length > 0 ? (
+        <Section title="직책 이력">
+          {positionHistory.map((item) => (
+            <Text key={item.assignmentId} style={styles.historyLine}>
+              {formatPositionHistoryLine(item)}
+            </Text>
+          ))}
+        </Section>
+      ) : null}
 
       {companies.length > 0 ? (
       <Section title="사업체">
@@ -394,6 +458,7 @@ const styles = StyleSheet.create({
   cardTitle: { color: MEMBER_BOOK_COLORS.ink, fontSize: 14, fontWeight: '700' },
   primaryTag: { color: MEMBER_BOOK_COLORS.gold, fontSize: 12, fontWeight: '700' },
   paragraph: { color: MEMBER_BOOK_COLORS.ink, fontSize: 14, lineHeight: 20 },
+  historyLine: { color: MEMBER_BOOK_COLORS.ink, fontSize: 14, lineHeight: 20 },
   feedback: { padding: theme.space[8] },
   feedbackText: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 13, textAlign: 'center' },
   listLink: { alignSelf: 'center', padding: theme.space[12] },

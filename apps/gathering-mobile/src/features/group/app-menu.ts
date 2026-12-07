@@ -30,6 +30,7 @@ export function compactHeaderTitle(input: { groupName?: string | null; routeTitl
 
 export function routeHeaderTitle(pathname: string) {
   if (pathname.includes('/local/presidents')) return '역대회장';
+  if (pathname.includes('/local/members/roster')) return '연도별 명부';
   if (pathname.includes('/local/members/')) return '회원수첩';
   if (pathname.includes('/local/members')) return '회원수첩';
   if (pathname.includes('/local')) return '내 로컬';
@@ -94,6 +95,7 @@ export function hardwareBackDestination(pathname: string, canGoBack: boolean): s
   }
   if (canGoBack) return null;
   if (pathname === '/account-delete') return '/(app)/profile';
+  if (pathname === '/local/members/roster' || pathname === '/local/members/roster/') return '/(app)/local/members';
   if (pathname.match(/^\/local\/members\/[^/]+/)) return '/(app)/local/members';
   if (pathname === '/local/members' || pathname === '/local/members/') return '/(app)/local';
   if (pathname === '/local/presidents' || pathname === '/local/presidents/') return '/(app)/local';

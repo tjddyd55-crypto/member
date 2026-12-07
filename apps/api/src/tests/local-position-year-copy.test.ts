@@ -293,6 +293,41 @@ describe('로컬 직책 연도 복사·이력(P4-04)', () => {
     expect(second.json()).toMatchObject({ slotsCreated: 0, slotsSkipped: 2 });
   });
 
+  it('toYear 비활성 슬롯 직책은 includeAssignments 복사 시 배정 없이 slotsSkipped 되고 다른 직책은 복사된다', async () => {
+    const inactiveSlotYear = 2055;
+    const preservedCapacity = 7;
+    await call('PUT', `/years/${inactiveSlotYear}/slots`, {
+      slots: [{ positionId: chairId, capacity: preservedCapacity, sortOrder: 10, isActive: false }],
+    });
+
+    const res = await call('POST', `/years/${inactiveSlotYear}/copy-from/${fromYear}`, { includeAssignments: true });
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    expect(body).toMatchObject({
+      fromYear,
+      toYear: inactiveSlotYear,
+      slotsSkipped: 1,
+      slotsCreated: 1,
+      assignmentsCreated: 2,
+    });
+
+    const chairSlot = await prisma.positionYearSlot.findFirstOrThrow({
+      where: { localId, year: inactiveSlotYear, positionMasterId: chairId },
+    });
+    expect(chairSlot).toMatchObject({ isActive: false, capacity: preservedCapacity });
+
+    expect(
+      await prisma.memberPositionHistory.count({
+        where: { localId, year: inactiveSlotYear, positionMasterId: chairId },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.memberPositionHistory.count({
+        where: { localId, year: inactiveSlotYear, positionMasterId: viceId },
+      }),
+    ).toBe(2);
+  });
+
   it('includeAssignments 시 활성 회원만 복사하고 정원·중복·비활성·삭제는 건너뛴다', async () => {
     const assignYear = 2044;
     const res = await call('POST', `/years/${assignYear}/copy-from/${fromYear}`, { includeAssignments: true });

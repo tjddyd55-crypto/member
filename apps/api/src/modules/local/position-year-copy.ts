@@ -246,15 +246,19 @@ async function copyPositionYear(
 
     const existingToSlots = await tx.positionYearSlot.findMany({
       where: { localId, year: toYear },
-      select: { positionMasterId: true, capacity: true },
+      select: { positionMasterId: true, capacity: true, isActive: true },
     });
-    const toSlotByPosition = new Map(existingToSlots.map((s) => [s.positionMasterId, s]));
+    // Slots that already exist for toYear are never overwritten; inactive ones also cannot take assignments.
+    const existingToPositionIds = new Set(existingToSlots.map((s) => s.positionMasterId));
+    const toSlotByPosition = new Map(
+      existingToSlots.filter((s) => s.isActive).map((s) => [s.positionMasterId, s]),
+    );
 
     let slotsCreated = 0;
     let slotsSkipped = 0;
 
     for (const source of sourceSlots) {
-      if (toSlotByPosition.has(source.positionMasterId)) {
+      if (existingToPositionIds.has(source.positionMasterId)) {
         slotsSkipped += 1;
         continue;
       }

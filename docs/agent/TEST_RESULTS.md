@@ -10,8 +10,10 @@
 | 2026-12-07 | #150 P4-03 | verify-wt(api 99 files/842 tests) + Actions | PASS (head `5e03956`, run 47817092506) | Codex P2 2건(lock 후 재조회, 개명 직전회장) 수정·회귀 테스트 추가. 병합 `6d0ab10` |
 | 2026-12-07 | #151 P4-04 | verify-wt(api 100 files/854 tests) + Actions | PASS (head `b69c3c8`, run 47820982785) | Codex P2 2건(이력 필터 교체 전 회원 매칭, 스캔 상한 cursor) 수정·회귀 테스트 추가. 병합 `7d053c8` |
 | 2026-12-07 | #152 P4-05 | verify-wt(api 101 files/867 tests, `local-presidents.test.ts`·`local-presidents-ui.test.ts`·`local-position-assignments.test.ts` 포함) + Actions | PASS (head `17513f9`, run 47824753839) | Codex P2(모바일 `sortByTerm` 대수·연도 혼합 비교) 수정·회귀 테스트 추가, 회장 교체 시 대수 초기화 수정. 병합 `1363de6`. Dev `api` 배포 `cf1f51ee` SUCCESS, 마이그레이션 `20261209000000_position_assignment_term_number` 적용 로그 확인, `/health` 200 |
+| 2026-12-07 | #154 P4-06 | verify-wt + Actions `verify` | PASS (head `66bf676`, run 47830803607) | 병합 `3a3a2a2`. 마이그레이션 없음, Dev 배포 SUCCESS, `/health` 200 |
+| 2026-12-07 | #155 P4-07 | verify-wt(lint PASS·typecheck PASS·test: 패키지 19 files/281 tests, api 104 files/894 tests, `local-admin-positions-ui.test.ts` 포함) + Actions `verify` | PASS (head `aeb762d`, run 47837306365) | Codex P2 3건(연도 변경 시 폼 초기화, 회원 교체 시 대수 미승계, 마스터 기준 회장 판별) 수정·회귀 테스트 추가. 병합 `6a59d50`. 마이그레이션 없음. Dev 두 서비스(api·gathering-admin) 배포 SUCCESS(`9b41f067`·`af593777`), `/health` 200(2026-12-07 23:10 KST), 운영 미적용 |
 
-Bugbot: #149~#152 `SKIPPED(수동 정책, 사용자 승인 없이 실행하지 않음 — P4-05 는 nullable 컬럼 1개 추가형, 해당 승인 없음)`. dev 인증 호출·S25 실기기·Figma 픽셀 대조는 모두 NOT_RUN.
+Bugbot: #149~#152·#154·#155 `SKIPPED(수동 정책, 사용자 승인 없이 실행하지 않음 — P4-05 는 nullable 컬럼 1개 추가형, 해당 승인 없음)`. #154·#155 는 저위험 UI·읽기 전용/모바일 변경으로 SKIPPED. dev 인증 호출(직책·역대회장·명부)·S25 실기기·Figma 픽셀 대조·모바일 시각 확인은 모두 NOT_RUN.
 
 ## Bugbot 기록 규칙 (D-21)
 

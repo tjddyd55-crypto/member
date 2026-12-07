@@ -365,15 +365,30 @@ async function patchAssignment(
     const current = await loadAssignmentOrThrow(localId, year, assignmentId, tx);
     const nextMemberId = body.memberProfileId ?? current.memberProfileId;
     const positionId = current.positionMasterId!;
+    const memberChanging =
+      body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId;
 
     if (body.termNumber !== undefined) {
       await assertTermNumberAllowed(tx, localId, positionId, body.termNumber);
     }
 
+    let termNumberUpdate: number | null | undefined;
+    if (body.termNumber !== undefined) {
+      termNumberUpdate = body.termNumber;
+    } else if (memberChanging) {
+      const position = await tx.positionMaster.findFirst({
+        where: { id: positionId, localId },
+        select: { name: true, category: true, sortOrder: true },
+      });
+      if (position && isPresidentPosition(position)) {
+        termNumberUpdate = null;
+      }
+    }
+
     const changed =
-      (body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId) ||
+      memberChanging ||
       (body.note !== undefined && body.note !== current.note) ||
-      (body.termNumber !== undefined && body.termNumber !== current.termNumber);
+      (termNumberUpdate !== undefined && termNumberUpdate !== current.termNumber);
     if (!changed) {
       const nameRow = await tx.memberProfile.findUnique({
         where: { id: current.memberProfileId },
@@ -385,10 +400,10 @@ async function patchAssignment(
     await assertActiveSlot(tx, localId, year, positionId);
 
     let memberName: string | null = null;
-    if (body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId) {
-      const member = await assertMemberInLocal(tx, localId, body.memberProfileId);
+    if (memberChanging) {
+      const member = await assertMemberInLocal(tx, localId, body.memberProfileId!);
       memberName = member.name;
-      await assertNoDuplicate(tx, localId, year, positionId, body.memberProfileId, assignmentId);
+      await assertNoDuplicate(tx, localId, year, positionId, body.memberProfileId!, assignmentId);
     } else {
       const member = await assertMemberInLocal(tx, localId, nextMemberId);
       memberName = member.name;
@@ -399,7 +414,7 @@ async function patchAssignment(
       data: {
         ...(body.memberProfileId !== undefined ? { memberProfileId: body.memberProfileId } : {}),
         ...(body.note !== undefined ? { note: body.note } : {}),
-        ...(body.termNumber !== undefined ? { termNumber: body.termNumber } : {}),
+        ...(termNumberUpdate !== undefined ? { termNumber: termNumberUpdate } : {}),
       },
       select: assignmentSelect,
     });
@@ -416,11 +431,9 @@ async function patchAssignment(
           positionId,
           memberProfileId: row.memberProfileId,
           year,
-          ...(body.memberProfileId !== undefined && body.memberProfileId !== current.memberProfileId
-            ? { previousMemberProfileId: current.memberProfileId }
-            : {}),
-          ...(body.termNumber !== undefined && body.termNumber !== current.termNumber
-            ? { termNumber: body.termNumber }
+          ...(memberChanging ? { previousMemberProfileId: current.memberProfileId } : {}),
+          ...(termNumberUpdate !== undefined && termNumberUpdate !== current.termNumber
+            ? { termNumber: termNumberUpdate }
             : {}),
         }),
       },

@@ -617,6 +617,47 @@ describe('로컬 직책 배정(P4-03)', () => {
     );
   });
 
+  it('대수가 있는 회장 배정에서 회원 교체 시 termNumber 미지정이면 null로 초기화하고 함께 보내면 그 값 유지', async () => {
+    const swapYear = 2036;
+    await call('PUT', `/years/${swapYear}/slots`, {
+      slots: [{ positionId: chairId, capacity: 1 }],
+    });
+    const created = await call('POST', `/years/${swapYear}/assignments`, {
+      positionId: chairId,
+      memberProfileId,
+      termNumber: 5,
+    });
+    expect(created.statusCode).toBe(201);
+    const assignmentId = created.json().assignment.assignmentId as string;
+
+    const swapped = await call('PATCH', `/years/${swapYear}/assignments/${assignmentId}`, {
+      memberProfileId: memberBProfileId,
+    });
+    expect(swapped.statusCode).toBe(200);
+    expect(swapped.json().assignment.memberProfileId).toBe(memberBProfileId);
+    expect(swapped.json().assignment.termNumber).toBeNull();
+
+    const resetLog = await prisma.auditLog.findFirst({
+      where: {
+        localId,
+        action: 'LOCAL_POSITION_ASSIGNMENT_UPDATED',
+        targetId: assignmentId,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(resetLog?.metaJson).toBeTruthy();
+    const resetMeta = JSON.parse(resetLog!.metaJson!) as { termNumber: number | null };
+    expect(resetMeta.termNumber).toBeNull();
+
+    const withExplicitTerm = await call('PATCH', `/years/${swapYear}/assignments/${assignmentId}`, {
+      memberProfileId: adminProfileId,
+      termNumber: 9,
+    });
+    expect(withExplicitTerm.statusCode).toBe(200);
+    expect(withExplicitTerm.json().assignment.memberProfileId).toBe(adminProfileId);
+    expect(withExplicitTerm.json().assignment.termNumber).toBe(9);
+  });
+
   it('감사 로그 메타에 이름 문자열이 없다', async () => {
     const logs = await prisma.auditLog.findMany({
       where: {

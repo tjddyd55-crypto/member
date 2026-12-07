@@ -18,7 +18,7 @@
 | 09 | 로컬 PHASE 2(회원수첩·내 정보) | P2-01~P2-13 | DONE(코드·CI) · S25·dev 인증 관리자 경로 NOT_RUN |
 | 10 | 로컬 PHASE 3(디자인·화면) | P3-01~P3-06 | DONE(코드·CI) · Figma 픽셀 대조·S25 NOT_RUN |
 | 11 | 로컬 PHASE 4(직책·역대회장) | P4-01~P4-07, PR #147·#149~#152·#154·#155 | DONE(코드·CI·dev 배포, 2026-12-07) · dev 인증 호출·모바일 시각·S25 NOT_RUN |
-| 12 | 로컬 PHASE 5(인계) | P5-01~P5-05 | IN_PROGRESS — P5-01~P5-03 완료, P5-04 이 PR. **다음 작업: P5-05 실패·취소 시 권한 보존·비상 인계** |
+| 12 | 로컬 PHASE 5(인계) | P5-01~P5-06 | IN_PROGRESS — P5-01~P5-04 서버 완료, P5-05 이 PR. **다음 작업: P5-06 인계 모바일 화면** |
 | 13 | 로컬 PHASE 6 | P6 | TODO |
 | 14 | GLOBAL INVITATION 연동 | INV-C/D/E/F/GI | TODO |
 | 15 | 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합 | — | TODO |
@@ -105,8 +105,9 @@
 | P5-01 | 권한 부여 기록 테이블(권한 키, 부여자, 기간) | DONE(develop #157 `99f1027`, CI PASS, 추가형 마이그레이션 `20261210000000_local_permission_grant` dev 적용·/health 200 확인, API만·모바일 UI 없음, LOCAL_ADMIN 전체 권한은 전환기 유지→P5-04, dev 인증 호출 NOT_RUN) |
 | P5-02 | 차기 회장 지정→수락→차기 회장단 사전 구성 | DONE(develop #158 `559ac05`, CI PASS(head `af93997`, run 47848094341), 추가형 마이그레이션 `20261211000000_local_successor_plan` dev 적용(`88c1e315`)·/health 200(2026-12-08 00:03 KST), 권한·역할 전환 없음, 모바일 UI·dev 인증 호출 NOT_RUN) |
 | P5-03 | 사무국장 지정, 명부 확정(확정 권한 설정 가능: D-OPEN-1) | DONE(develop #159 `6eea7e5`, CI PASS(head `0d67338`, run 47852640966), 추가형 마이그레이션 `20261212000000_local_secretary_roster` dev 적용(`e6da055c`)·/health 200(2026-12-08 00:25 KST), 역할 전환 없음, 모바일 UI·dev 인증 호출 NOT_RUN) |
-| P5-04 | 효력일 기준 권한 전환·이전 권한 종료(스케줄/요청 시 평가) | REVIEW(이 PR, CI 후 병합 → DONE(서버 API만); 마이그레이션 `20261213000000_local_handover_apply`, LOCAL_OWNER 이전은 ACTIVE plan만, 모바일 UI·dev 인증 호출 NOT_RUN) |
-| P5-05 | 실패·취소 시 기존 권한 보존, 비상 인계(본사 승인·감사로그) | TODO |
+| P5-04 | 효력일 기준 권한 전환·이전 권한 종료(스케줄/요청 시 평가) | DONE(develop #160 `189f0e1`, CI PASS(head `601cb93`, run 146762342099), 추가형 마이그레이션 `20261213000000_local_handover_apply` dev 적용(`682b0142`)·/health 200(2026-12-08 00:47 KST), LOCAL_OWNER 이전은 ACTIVE plan만, 모바일 UI·dev 인증 호출 NOT_RUN) |
+| P5-05 | 실패·취소 시 기존 권한 보존, 비상 인계(본사 승인·감사로그) | REVIEW(이 PR, CI 후 병합 → DONE(서버 API만); 마이그레이션 `20261214000000_local_emergency_handover`, 본사 승인은 기존 SUPER_ADMIN, 모바일 UI는 P5-06, dev 인증 호출 NOT_RUN) |
+| P5-06 | 인계 모바일 화면(차기 회장 지정·수락, 차기 회장단 미리보기, 사무국장 지정·명부 확정, 인계 적용, 권한 부여 관리). 로컬 영역만, 모임 '차기 협의회장 인계' 화면과 분리 | TODO |
 
 ## PHASE 6 — 정관·소통
 | ID | 작업 | 상태 |

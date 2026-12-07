@@ -1,12 +1,12 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP12 진행 (2026-12-08 KST)
-- develop 병합: #157(P5-01 `99f1027`), #158(P5-02 `559ac05`, Dev `api` `88c1e315`·마이그레이션 `20261211000000_local_successor_plan`·`/health` 200, 2026-12-08 00:03 KST). #159(P5-03 `6eea7e5`, CI verify PASS head `0d67338` run 47852640966). #159 병합 후 Dev `api` 배포 `e6da055c`·gathering-admin `873d7292` SUCCESS, 마이그레이션 `20261212000000_local_secretary_roster` 적용 로그 확인, `/health` 200(2026-12-08 00:25 KST). 운영 미적용.
-- 이 PR: P5-04 효력일 권한 전환 API(서버만). 마이그레이션 `20261213000000_local_handover_apply`(plan 상태 APPLIED, Local.`permissionGrantsEnforced` 기본 false). LOCAL_OWNER 이전은 organization=ACTIVE 인 ACCEPTED plan 만(특우 plan 은 소유권 불변). 평가는 요청 시(`apply`/`evaluate`), 효력일 전·실패 시 역할 불변(트랜잭션 롤백). 적용 후 LOCAL_ADMIN 일괄 권한 종료, 기존 LOCAL_ADMIN 은 grantable 키 그랜트 보완. `admin.grant` 는 소유자만.
-- 설계 요점: 권한은 직책과 분리된 `LocalPermissionGrant`. 효력일 `effectiveDate` 는 관리자 입력만(D-OPEN-3). 명부 확정 권한은 `rosterConfirmRequires`(D-OPEN-1).
-- **다음 작업: P5-05 실패·취소 시 권한 보존·비상 인계**(본사 승인·감사로그). Bugbot 은 크레딧 절약으로 사용하지 않음.
-- NOT_RUN: P5-01~04 모바일 UI, dev 인증 호출, S25. TASK_QUEUE 의 STEP 12(P5-01~05)는 서버 API 로만 적혀 있고, 인계 모바일 화면 항목은 PHASE 6~8 에도 아직 없음.
-- 병합 완료 worktree `jci-wt-p501`·`p502`·`p503` 재사용 금지(`p504` 는 이 PR 병합 후 재사용 금지).
+- develop 병합: #157~#159(P5-01~03). #160(P5-04 `189f0e1`, CI verify PASS head `601cb93` run 146762342099). #160 병합 후 Dev `api` 배포 `682b0142`·gathering-admin `36756265` SUCCESS, 마이그레이션 `20261213000000_local_handover_apply` 적용 로그 확인, `/health` 200(2026-12-08 00:47 KST). 운영 미적용.
+- 이 PR: P5-05 권한 보존·비상 인계 API(서버만). 마이그레이션 `20261214000000_local_emergency_handover`. 일반 인계 실패·취소는 역할·권한 불변. 비상 인계는 소유자 또는 본사 SUPER_ADMIN 요청 후 **기존 SUPER_ADMIN+CSRF 승인**으로만 적용(새 본사 역할 없음, `appointLocalOwner` 미사용). 거절·취소는 권한 불변.
+- TASK_QUEUE STEP 12에 **P5-06 인계 모바일 화면**을 추가함(사용자 결정, 2026-12-08). 범위: 차기 회장 지정·수락, 차기 회장단 미리보기, 사무국장 지정·명부 확정, 인계 적용, 권한 부여 관리. 로컬 영역에만 두고 모임 '차기 협의회장 인계'와 분리.
+- **다음 작업: P5-06 인계 모바일 화면**. Bugbot 은 크레딧 절약으로 사용하지 않음.
+- NOT_RUN: P5-01~05 모바일 UI(→P5-06), dev 인증 호출, S25.
+- 병합 완료 worktree `jci-wt-p501`~`p504` 재사용 금지(`p505` 는 이 PR 병합 후 재사용 금지).
 
 ## STEP11 완료 → STEP12 시작 (2026-12-07 KST)
 - develop 병합: #154(P4-06 `3a3a2a2`), #155(P4-07 `6a59d50`) — 모두 CI verify PASS, 마이그레이션 없음(서버·스키마 변경 없음). Dev 두 서비스(api·gathering-admin) 배포 SUCCESS(`9b41f067`·`af593777`), `/health` 200(2026-12-07 23:10 KST), 운영 미적용. 운영 미적용.

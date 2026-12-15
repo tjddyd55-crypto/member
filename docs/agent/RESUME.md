@@ -1,6 +1,14 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP13 진행 (2026-12-15 KST)
+- develop 최신: #170(P6-05 로컬 일정 `8f6db9d`). #170 병합 후 Dev `api` 배포 `5e568428`·gathering-admin `7b4cb3bf` SUCCESS, 마이그레이션 `20261218000000` 적용, `/health` 200(2026-12-15 19:24 KST). 운영 미적용.
+- 이 PR: STEP13 / P6-06 로컬 자료실(폴더·파일, audience ALL|YB|OB, 권한 다운로드 presignGet) + 정관 원본 PDF 업로드·'원본 PDF 보기'. 추가형 마이그레이션 `20261219000000_local_library`. 관리 권한 `documents.manage`.
+- **다음 작업: P6-07** 문자(대상·미리보기·이력·비용 안내, mock/비활성 어댑터, 실발송 없음).
+- **NOT_RUN**: dev 인증 호출, 실제 dev R2 업로드, Figma 픽셀 대조, Bugbot, 운영/OTA.
+- **DEFERRED_TO_FINAL_QA**: 모바일 시각 QA, S25 실기기 테스트.
+- 병합 완료 worktree `p601`~`p605` 및 이 PR 병합 후 `p606` 재사용 금지.
+
+## STEP13 진행 (2026-12-15 KST)
 - develop 최신: #169(P6-04 로컬 공지 `f10027e`, CI verify PASS head `5d2c5ea` run 49512714675). #169 병합 후 Dev `api` 배포 `a19f1527`·gathering-admin `df7c3fa2` SUCCESS, 마이그레이션 `20261217000000_local_notice_audience` 적용, `/health` 200(2026-12-15 19:02 KST). 운영 미적용.
 - **STEP12(PHASE 5 인계) 코드 DONE**: P5-01~P5-06(#157~#165).
 - 이 PR: STEP13 / P6-05 로컬 일정 + 전체 일정 통합. 기존 `Event`에 추가형 `description`(마이그레이션 `20261218000000_local_event_description`). API `/api/local/:localId/events` 목록·상세·등록·수정·삭제(soft), 관리 권한은 `notices.manage`. `GET /api/local/:localId/schedule`은 로컬 일정 + 내가 ACTIVE 멤버인 모임 일정(`listMyEvents`)을 시작순으로 합침(읽기 전용 통합, 원본 데이터 변경 없음). 모바일 `/(app)/local/schedule`: 전체/로컬 탭, 공지 이동, 관리자 등록·수정·삭제. 홈 '일정 · 공지' 타일을 이 화면으로 연결.

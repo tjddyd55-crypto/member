@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
+import { assertGatheringStorageConfigured, currentObjectStorage } from '../gathering/storage/r2.js';
 import { localMemberGuard } from './access.js';
 
 type LocalParams = { Params: { localId: string } };
@@ -52,7 +54,7 @@ function buildTree(rows: ArticleRow[]): ArticleNode[] {
 }
 
 /** 게시되고 현행인 정관 버전만 (회원·관리자 공통, 전자 정관 열람용) */
-async function findPublishedBylaw(localId: string, organization: 'ACTIVE' | 'OB') {
+export async function findPublishedBylaw(localId: string, organization: 'ACTIVE' | 'OB') {
   const document = await prisma.document.findFirst({
     where: {
       localId,
@@ -178,5 +180,27 @@ export const localBylawReadRoutes: FastifyPluginAsync = async (app) => {
       if (items.length >= SEARCH_LIMIT) break;
     }
     return { document: documentSummary(found), q, items };
+  });
+
+  app.get<LocalParams>(base + '/original', member, async (request) => {
+    const { localId } = request.localAccess!;
+    const { organization } = currentQuerySchema.parse(request.query);
+    const found = await findPublishedBylaw(localId, organization);
+    if (!found?.version.fileId) {
+      throw new AppError(404, 'BYLAW_ORIGINAL_NOT_FOUND', '등록된 정관 원본 PDF가 없습니다.');
+    }
+    const file = await prisma.fileObject.findFirst({
+      where: { id: found.version.fileId, status: 'READY', deletedAt: null },
+      select: { storageKey: true },
+    });
+    if (!file) {
+      throw new AppError(404, 'BYLAW_ORIGINAL_NOT_FOUND', '등록된 정관 원본 PDF가 없습니다.');
+    }
+    assertGatheringStorageConfigured();
+    const target = await currentObjectStorage().presignGet({
+      key: file.storageKey,
+      expiresInSeconds: 120,
+    });
+    return { url: target.url, expiresAt: target.expiresAt };
   });
 };

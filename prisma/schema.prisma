@@ -120,6 +120,8 @@ model Local {
   fileObjects          FileObject[]
   events               Event[]
   notices              Notice[]
+  libraryFolders       LocalLibraryFolder[]
+  libraryFiles         LocalLibraryFile[]
   documents            Document[]
   documentVersions     DocumentVersion[]
   documentArticles     DocumentArticle[]
@@ -778,6 +780,8 @@ model FileObject {
 
   local   Local? @relation(fields: [localId], references: [id])
   creator User?  @relation("FileCreator", fields: [createdByUserId], references: [id])
+  libraryFiles LocalLibraryFile[]
+  documentVersions DocumentVersion[]
 
   @@index([localId])
   @@index([storageKey])
@@ -826,6 +830,44 @@ enum NoticeAudience {
   ALL
   YB
   OB
+}
+
+model LocalLibraryFolder {
+  id              String         @id @default(cuid())
+  localId         String
+  parentId        String?
+  name            String
+  audience        NoticeAudience @default(ALL)
+  createdByUserId String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  local    Local                @relation(fields: [localId], references: [id])
+  parent   LocalLibraryFolder?  @relation("LocalLibraryFolderTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children LocalLibraryFolder[] @relation("LocalLibraryFolderTree")
+  files    LocalLibraryFile[]
+
+  @@index([localId, parentId, deletedAt])
+}
+
+model LocalLibraryFile {
+  id               String         @id @default(cuid())
+  localId          String
+  folderId         String?
+  fileObjectId     String
+  name             String
+  audience         NoticeAudience @default(ALL)
+  uploadedByUserId String?
+  createdAt        DateTime       @default(now())
+  deletedAt        DateTime?
+
+  local      Local               @relation(fields: [localId], references: [id])
+  folder     LocalLibraryFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  fileObject FileObject          @relation(fields: [fileObjectId], references: [id])
+
+  @@index([localId, folderId, deletedAt])
+  @@index([fileObjectId])
 }
 
 enum DocumentKind {
@@ -886,6 +928,7 @@ model DocumentVersion {
 
   local           Local                   @relation(fields: [localId], references: [id])
   document        Document                @relation(fields: [documentId], references: [id])
+  fileObject      FileObject?             @relation(fields: [fileId], references: [id], onDelete: SetNull)
   articles        DocumentArticle[]
   effectiveDates  DocumentEffectiveDate[]
   processingJobs  DocumentProcessingJob[]

@@ -56,7 +56,7 @@ export default function GroupInvitationsScreen() {
     try {
       const launch = await api.launchGroupInvitation(groupId, launchBody);
       setInvitationLaunch(launch);
-      router.push(`/(app)/groups/${groupId}/invitations/editor`);
+      router.push({ pathname: '/(app)/groups/[groupId]/invitations/editor', params: eventId ? { groupId, eventId } : { groupId } });
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) {
         setStatus('forbidden');

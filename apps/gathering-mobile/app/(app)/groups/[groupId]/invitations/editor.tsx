@@ -12,7 +12,8 @@ import { theme } from '../../../../../src/theme';
 const PAYMENT_NOTICE = 'JCI 초대장은 무료입니다';
 
 export default function InvitationEditorScreen() {
-  const params = useLocalSearchParams<{ groupId: string }>();
+  const params = useLocalSearchParams<{ groupId: string; eventId?: string }>();
+  const eventId = typeof params.eventId === 'string' && params.eventId ? params.eventId : undefined;
   const groupId = typeof params.groupId === 'string' ? params.groupId : '';
   const webRef = useRef<WebView>(null);
   const [entryUrl, setEntryUrl] = useState<string | null>(null);
@@ -39,12 +40,12 @@ export default function InvitationEditorScreen() {
     (refresh = true) => {
       clearInvitationLaunch();
       if (refresh) {
-        router.replace(`/(app)/groups/${groupId}/invitations`);
+        router.replace({ pathname: '/(app)/groups/[groupId]/invitations', params: eventId ? { groupId, eventId } : { groupId } });
         return;
       }
       router.back();
     },
-    [groupId],
+    [groupId, eventId],
   );
 
   const handleBack = useCallback(() => {

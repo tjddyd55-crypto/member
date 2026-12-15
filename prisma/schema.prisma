@@ -125,6 +125,7 @@ model Local {
   documentArticles     DocumentArticle[]
   documentEffectiveDates DocumentEffectiveDate[]
   documentJobs         DocumentProcessingJob[]
+  documentExtractedPages DocumentExtractedPage[]
   printJobs            PrintExportJob[]
   auditLogs            AuditLog[]
   permissionGrants       LocalPermissionGrant[]
@@ -875,6 +876,8 @@ model DocumentVersion {
   document        Document                @relation(fields: [documentId], references: [id])
   articles        DocumentArticle[]
   effectiveDates  DocumentEffectiveDate[]
+  processingJobs  DocumentProcessingJob[]
+  extractedPages  DocumentExtractedPage[]
 
   @@index([localId, documentId])
   @@index([documentId, isCurrent])
@@ -928,6 +931,10 @@ model DocumentProcessingJob {
   id         String    @id @default(cuid())
   localId    String
   documentId String?
+  versionId  String?
+  pageFrom   Int?
+  pageTo     Int?
+  fileName   String?
   status     JobStatus @default(QUEUED)
   progress   Int       @default(0)
   errorMessage String?
@@ -938,8 +945,30 @@ model DocumentProcessingJob {
 
   local    Local     @relation(fields: [localId], references: [id])
   document Document? @relation(fields: [documentId], references: [id])
+  version  DocumentVersion? @relation(fields: [versionId], references: [id])
+  extractedPages DocumentExtractedPage[]
 
   @@index([localId, status])
+  @@index([versionId])
+}
+
+model DocumentExtractedPage {
+  id         String   @id @default(cuid())
+  localId    String
+  documentId String
+  versionId  String
+  jobId      String
+  pageNo     Int
+  text       String   @db.Text
+  createdAt  DateTime @default(now())
+
+  local    Local                 @relation(fields: [localId], references: [id])
+  version  DocumentVersion       @relation(fields: [versionId], references: [id])
+  job      DocumentProcessingJob @relation(fields: [jobId], references: [id])
+
+  @@unique([versionId, pageNo])
+  @@index([localId, versionId])
+  @@index([jobId])
 }
 
 model PrintExportJob {

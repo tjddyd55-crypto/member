@@ -4,6 +4,12 @@
 
 PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` / `SKIPPED(사유)` / `NOT_RUN`으로 남긴다(D-21).
 
+## STEP13 / PHASE 6 정관·소통 (2026-12-08 KST)
+| 날짜(KST) | 항목 | 증빙 |
+|---|---|---|
+| 2026-12-08 | P6-01 정관 장·조·항·호 구조, 버전, 시행일 API. 기존 Document* 추가형 확장. 회원은 게시된 현행 버전만 조회. 2016 정관 본문 미수록 | #166 병합 `b1d83e1`, CI run 47881812025, Dev api `6787d787`·admin `11de48ad`, 마이그레이션 `20261215000000_local_bylaw_structure` 적용, `/health` 200(02:51 KST) |
+| 2026-12-08 | P6-02 PDF 텍스트 추출→검수 대기→게시. 지정 페이지만 추출, 원문 페이지 대조, 성공 시 PENDING_REVIEW. 수첩 PDF·2016 본문 미수록 | 이 PR(P6-02) |
+
 ## STEP11 / PHASE 4 직책·역대회장 (2026-12-07 KST)
 | 날짜(KST) | 항목 | 증빙 |
 |---|---|---|
@@ -26,7 +32,6 @@ PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` /
 | 2026-12-08 | P5-06 인계 모바일(2): 권한 부여 관리 화면 `/(app)/local/handover/permissions`. 검색 응답에 ACTIVE `membershipId` 추가. 소유자만 부여·철회 | PR #163 → develop `a918c29`, CI verify PASS(head `81ac395`, run 47869099778). Dev `api` 배포 `450dd1bc`·gathering-admin `5bb721db` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 01:47 KST). 운영 미적용 |
 | 2026-12-08 | P5-06 인계 모바일(3): 사무국장 지정·명부 확정 화면 `/(app)/local/handover/secretary` | PR #164 → develop `3aeba78`, CI verify PASS(head `58b7bf0`, run 47874179743). Dev `api` 배포 `9bd86a71`·gathering-admin `699c3211` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 02:11 KST). 운영 미적용 |
 | 2026-12-08 | P5-06 인계 모바일(4)·STEP12 코드 완료: 인계 적용·비상 인계 요청 화면 `/(app)/local/handover/apply`. 본사 승인은 gathering-admin만 | PR #165 → develop `1448516`, CI verify PASS(head `ce4f5c3`, run 47877587457). Dev `api` 배포 `c4bf6ff4`·gathering-admin `ca0763ee` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 02:26 KST). 운영 미적용 |
-| 2026-12-08 | P6-01 정관 장·조·항·호 구조, 버전, 시행일 API. 기존 Document* 추가형 확장. 회원은 게시된 현행 버전만 조회. 2016 정관 본문 미수록. PDF·05 화면은 다음 | 이 PR(P6-01) |
 
 
 

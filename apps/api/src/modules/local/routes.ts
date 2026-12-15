@@ -22,6 +22,7 @@ import { localHandoverApplyRoutes } from './handover-apply.js';
 import { localEmergencyHandoverRoutes } from './emergency-handover.js';
 import { localSecretaryRosterRoutes } from './secretary-roster.js';
 import { localDocumentRoutes } from './documents.js';
+import { localDocumentExtractRoutes } from './document-extract.js';
 import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
 type LocalRoute = { Params: { localId: string } };
@@ -59,6 +60,7 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
   await app.register(localEmergencyHandoverRoutes);
   await app.register(localSecretaryRosterRoutes);
   await app.register(localDocumentRoutes);
+  await app.register(localDocumentExtractRoutes);
 
   const auth = { preHandler: [app.authenticateGathering] };
   const joinLimiter = new SlidingWindowLimiter(30, 60_000);

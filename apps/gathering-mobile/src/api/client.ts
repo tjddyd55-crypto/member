@@ -1475,6 +1475,47 @@ export const api = {
   localNoticeDelete(localId: string, noticeId: string) {
     return request<{ ok: true }>(`/api/local/${localId}/notices/${noticeId}`, { method: 'DELETE' });
   },
+  localSchedule(localId: string, range?: { from: string; to: string }) {
+    const q = range ? `?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : '';
+    return request<{ items: import('../features/local/SchedulePane').ScheduleItem[] }>(`/api/local/${localId}/schedule${q}`);
+  },
+  localEvents(localId: string, range?: { from: string; to: string }) {
+    const q = range ? `?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : '';
+    return request<{
+      items: {
+        id: string;
+        title: string;
+        startsAt: string | null;
+        endsAt: string | null;
+        place: string | null;
+        description: string | null;
+        status: string;
+      }[];
+      canManage: boolean;
+    }>(`/api/local/${localId}/events${q}`);
+  },
+  localEventCreate(
+    localId: string,
+    payload: { title: string; startsAt: string; endsAt: string | null; place: string | null; description: string | null },
+  ) {
+    return request<{ event: { id: string } }>(`/api/local/${localId}/events`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  localEventUpdate(
+    localId: string,
+    eventId: string,
+    payload: { title: string; startsAt: string; endsAt: string | null; place: string | null; description: string | null },
+  ) {
+    return request<{ event: { id: string } }>(`/api/local/${localId}/events/${eventId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+  localEventDelete(localId: string, eventId: string) {
+    return request<{ ok: true }>(`/api/local/${localId}/events/${eventId}`, { method: 'DELETE' });
+  },
   localPresidents(localId: string, kind: 'active' | 'ob') {
     return request<{
       kind: 'active' | 'ob';

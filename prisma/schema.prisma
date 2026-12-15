@@ -791,6 +791,7 @@ model Event {
   startsAt  DateTime?
   endsAt    DateTime?
   place     String?
+  description String?
   status    String    @default("SCHEDULED")
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

@@ -17,7 +17,7 @@ const TILE_ROUTE_BY_ID: Record<LocalHomeGridTileId, string | 'coming-soon'> = {
   handbook: '/(app)/local/members',
   presidents: '/(app)/local/presidents',
   bylaws: '/(app)/local/bylaws',
-  schedule: '/(app)/local/notices',
+  schedule: '/(app)/local/schedule',
   documents: 'coming-soon',
   about: 'coming-soon',
 };

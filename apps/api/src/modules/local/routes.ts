@@ -24,6 +24,7 @@ import { localSecretaryRosterRoutes } from './secretary-roster.js';
 import { localDocumentRoutes } from './documents.js';
 import { localDocumentExtractRoutes } from './document-extract.js';
 import { localBylawReadRoutes } from './bylaw-read.js';
+import { localNoticeRoutes } from './notices.js';
 import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
 type LocalRoute = { Params: { localId: string } };
@@ -63,6 +64,7 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
   await app.register(localDocumentRoutes);
   await app.register(localDocumentExtractRoutes);
   await app.register(localBylawReadRoutes);
+  await app.register(localNoticeRoutes);
 
   const auth = { preHandler: [app.authenticateGathering] };
   const joinLimiter = new SlidingWindowLimiter(30, 60_000);

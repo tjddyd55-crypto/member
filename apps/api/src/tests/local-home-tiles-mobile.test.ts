@@ -43,7 +43,7 @@ describe('local-home-tiles · 승인 홈 그리드', () => {
     expect(ids).not.toContain('my-info');
   });
 
-  it('회원수첩·역대회장·정관은 경로, 그 외는 준비 중', () => {
+  it('회원수첩·역대회장·정관·공지는 경로, 그 외는 준비 중', () => {
     expect(resolveLocalHomeTileTarget('handbook')).toEqual({
       kind: 'route',
       href: '/(app)/local/members',
@@ -56,7 +56,11 @@ describe('local-home-tiles · 승인 홈 그리드', () => {
       kind: 'route',
       href: '/(app)/local/bylaws',
     });
-    const comingSoon: LocalHomeGridTileId[] = ['schedule', 'documents', 'about'];
+    expect(resolveLocalHomeTileTarget('schedule')).toEqual({
+      kind: 'route',
+      href: '/(app)/local/notices',
+    });
+    const comingSoon: LocalHomeGridTileId[] = ['documents', 'about'];
     for (const id of comingSoon) {
       expect(resolveLocalHomeTileTarget(id)).toEqual({ kind: 'coming-soon' });
     }

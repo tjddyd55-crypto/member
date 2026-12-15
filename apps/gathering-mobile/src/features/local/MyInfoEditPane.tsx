@@ -23,6 +23,7 @@ import { keyboardAvoidingBehavior } from '../forms/values';
 import { formatKoreanDateTime } from '../forms/values';
 import { AddressSearchField, type AddressFieldValue } from './AddressSearchField';
 import { MemberPhotoEditor } from './MemberPhotoEditor';
+import { MyInfoSmsConsentSection } from './MyInfoSmsConsentSection';
 import { MEMBER_BOOK_COLORS, formatDisplayName, formatMemberBookPhoneDisplay, memberClassLabel } from './member-book';
 import {
   MY_INFO_ADDRESS_KINDS,
@@ -878,6 +879,10 @@ export function MyInfoEditPane({
           ))}
           <SectionFeedback notice={privacyNotice} />
           <Button label="공개 설정 저장" loading={privacySaving} onPress={() => void savePrivacy()} />
+        </SectionCard>
+
+        <SectionCard title="문자 수신">
+          <MyInfoSmsConsentSection localId={localId} />
         </SectionCard>
 
         <SectionCard title="변경 이력">

@@ -1,6 +1,17 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP13 진행 (2026-12-15 KST)
+- #171(P6-06 로컬 자료실 `18b8bb6`) develop 병합, CI verify PASS(head `3c845f8`). Codex P1(폴더 audience 상속)·P2(staging 키 분리) 반영.
+- #171 병합 후 Dev `api` 배포 `d9ed13ed`·gathering-admin `324fd2d2` SUCCESS, 마이그레이션 `20261219000000_local_library` dev 적용, `/health` 200(2026-12-15 20:18 KST). 운영 미적용.
+- 이 PR: STEP13 / P6-07 로컬 문자. 추가형 마이그레이션 `20261220000000_local_sms`(LocalSmsConsent·LocalSmsBatch·LocalSmsRecipient). API `/api/local/:localId/sms` preview·batches(이력)·consents, 본인 `my-consent`. 권한 `sms.manage`/LOCAL_OWNER. 어댑터는 기본 비활성, `LOCAL_SMS_PROVIDER=mock`일 때만 mock(기록만). 실제 SMS 발송·업체 연동 없음. 모바일 관리자 '문자 보내기' 화면, 내 정보 수신동의 토글. 예약(scheduledAt)은 기록만, 스케줄러 없음.
+- **STEP13(로컬 PHASE 6) 코드 DONE**: P6-01~P6-07(#166~#171 및 이 PR).
+- **BLOCKED(메모)**: 실제 문자 발송은 SMS 업체 선정·발신번호 승인·단가 확정·별도 승인 필요(B-003, B-010).
+- **다음 작업: STEP 14** GLOBAL INVITATION 연동(INV-C/D/E/F/GI).
+- **NOT_RUN**: dev 인증 호출, 실제 dev R2 업로드, Figma 픽셀 대조, Bugbot, 운영/OTA.
+- **DEFERRED_TO_FINAL_QA**: 모바일 시각 QA, S25 실기기 테스트.
+- 병합 완료 worktree `p601`~`p606` 및 이 PR 병합 후 `p607` 재사용 금지.
+
+## STEP13 진행 (2026-12-15 KST)
 - develop 최신: #170(P6-05 로컬 일정 `8f6db9d`). #170 병합 후 Dev `api` 배포 `5e568428`·gathering-admin `7b4cb3bf` SUCCESS, 마이그레이션 `20261218000000` 적용, `/health` 200(2026-12-15 19:24 KST). 운영 미적용.
 - 이 PR: STEP13 / P6-06 로컬 자료실(폴더·파일, audience ALL|YB|OB, 권한 다운로드 presignGet) + 정관 원본 PDF 업로드·'원본 PDF 보기'. 추가형 마이그레이션 `20261219000000_local_library`. 관리 권한 `documents.manage`.
 - **다음 작업: P6-07** 문자(대상·미리보기·이력·비용 안내, mock/비활성 어댑터, 실발송 없음).

@@ -122,6 +122,8 @@ model Local {
   notices              Notice[]
   libraryFolders       LocalLibraryFolder[]
   libraryFiles         LocalLibraryFile[]
+  smsConsents          LocalSmsConsent[]
+  smsBatches           LocalSmsBatch[]
   documents            Document[]
   documentVersions     DocumentVersion[]
   documentArticles     DocumentArticle[]
@@ -271,6 +273,8 @@ model User {
   rosterConfirmationsConfirmed            LocalRosterConfirmation[]        @relation("RosterConfirmedBy")
   rosterConfirmationsRevoked              LocalRosterConfirmation[]        @relation("RosterRevokedBy")
   emergencyHandoversRequested             LocalEmergencyHandover[]         @relation("EmergencyHandoverRequestedByUser")
+  localSmsConsentsUpdated                 LocalSmsConsent[]                @relation("LocalSmsConsentUpdater")
+  localSmsBatchesCreated                  LocalSmsBatch[]                  @relation("LocalSmsBatchCreator")
 }
 
 model LocalMembership {
@@ -591,6 +595,8 @@ model MemberProfile {
   profileLinks       LocalMemberProfileLink[]
   successorPlanNominations LocalSuccessorPlan[] @relation("SuccessorNomineeProfile")
   privacySettings    PrivacySetting[]
+  smsConsents        LocalSmsConsent[]
+  smsRecipients      LocalSmsRecipient[]
 
   @@index([localId, deletedAt])
   @@index([localId, name])
@@ -868,6 +874,74 @@ model LocalLibraryFile {
 
   @@index([localId, folderId, deletedAt])
   @@index([fileObjectId])
+}
+
+enum LocalSmsTargetType {
+  ALL
+  YB
+  OB
+  SELECTED
+}
+
+enum LocalSmsBatchStatus {
+  MOCK_RECORDED
+  DISABLED
+}
+
+enum LocalSmsRecipientStatus {
+  MOCK_SENT
+  SKIPPED_NO_CONSENT
+  SKIPPED_NO_PHONE
+}
+
+model LocalSmsConsent {
+  id              String   @id @default(cuid())
+  localId         String
+  memberProfileId String
+  consented       Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+  updatedByUserId String?
+
+  local         Local         @relation(fields: [localId], references: [id])
+  memberProfile MemberProfile @relation(fields: [memberProfileId], references: [id])
+  updatedBy     User?         @relation("LocalSmsConsentUpdater", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([localId, memberProfileId])
+  @@index([localId])
+}
+
+model LocalSmsBatch {
+  id                    String              @id @default(cuid())
+  localId               String
+  createdByUserId       String
+  body                  String
+  targetType            LocalSmsTargetType
+  status                LocalSmsBatchStatus
+  recipientCount        Int
+  excludedNoConsentCount Int
+  excludedNoPhoneCount  Int
+  estimatedCostKrw      Int?
+  scheduledAt           DateTime?
+  createdAt             DateTime            @default(now())
+
+  local      Local               @relation(fields: [localId], references: [id])
+  createdBy  User                @relation("LocalSmsBatchCreator", fields: [createdByUserId], references: [id])
+  recipients LocalSmsRecipient[]
+
+  @@index([localId, createdAt])
+}
+
+model LocalSmsRecipient {
+  id              String                  @id @default(cuid())
+  batchId         String
+  memberProfileId String
+  status          LocalSmsRecipientStatus
+  createdAt       DateTime                @default(now())
+
+  batch         LocalSmsBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  memberProfile MemberProfile @relation(fields: [memberProfileId], references: [id])
+
+  @@index([batchId])
 }
 
 enum DocumentKind {

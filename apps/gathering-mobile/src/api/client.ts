@@ -111,6 +111,54 @@ export type LocalMemberSearchResponse = {
   nextCursor: string | null;
 };
 
+export type LocalSmsPreview = {
+  targetCount: number;
+  consentedCount: number;
+  excludedNoConsentCount: number;
+  excludedNoPhoneCount: number;
+  deliverableCount: number;
+  estimatedCostKrw: number | null;
+  costNote: string;
+  charCount: number;
+  byteCount: number;
+  messageKind: 'SMS' | 'LMS';
+  providerStatus: 'disabled' | 'mock';
+};
+
+export type LocalSmsBatchSummary = {
+  id: string;
+  body: string;
+  targetType: string;
+  status: string;
+  recipientCount: number;
+  excludedNoConsentCount: number;
+  excludedNoPhoneCount: number;
+  estimatedCostKrw: number | null;
+  scheduledAt: string | null;
+  createdAt: string;
+};
+
+export type LocalSmsBatchCreateResponse = {
+  batch: {
+    id: string;
+    status: string;
+    createdAt: string;
+    recipientCount: number;
+    excludedNoConsentCount: number;
+    excludedNoPhoneCount: number;
+    estimatedCostKrw: number | null;
+    costNote: string;
+    messageKind: 'SMS' | 'LMS';
+    providerStatus: 'disabled' | 'mock';
+  };
+  deliveryDisabledNotice: string;
+};
+
+export type LocalSmsMyConsent = {
+  consented: boolean;
+  updatedAt: string | null;
+};
+
 export type LocalMemberSearchField =
   | 'all'
   | 'name'
@@ -1543,6 +1591,41 @@ export const api = {
   },
   localNoticeDelete(localId: string, noticeId: string) {
     return request<{ ok: true }>(`/api/local/${localId}/notices/${noticeId}`, { method: 'DELETE' });
+  },
+  localSmsPreview(
+    localId: string,
+    payload: { body: string; targetType: 'ALL' | 'YB' | 'OB' | 'SELECTED'; memberProfileIds?: string[] },
+  ) {
+    return request<LocalSmsPreview>(`/api/local/${localId}/sms/preview`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  localSmsBatchCreate(
+    localId: string,
+    payload: {
+      body: string;
+      targetType: 'ALL' | 'YB' | 'OB' | 'SELECTED';
+      memberProfileIds?: string[];
+      scheduledAt?: string;
+    },
+  ) {
+    return request<LocalSmsBatchCreateResponse>(`/api/local/${localId}/sms/batches`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  localSmsBatches(localId: string) {
+    return request<{ items: LocalSmsBatchSummary[] }>(`/api/local/${localId}/sms/batches`);
+  },
+  localSmsMyConsentGet(localId: string) {
+    return request<LocalSmsMyConsent>(`/api/local/${localId}/sms/my-consent`);
+  },
+  localSmsMyConsentPut(localId: string, consented: boolean) {
+    return request<LocalSmsMyConsent>(`/api/local/${localId}/sms/my-consent`, {
+      method: 'PUT',
+      body: JSON.stringify({ consented }),
+    });
   },
   localSchedule(localId: string, range?: { from: string; to: string }) {
     const q = range ? `?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : '';

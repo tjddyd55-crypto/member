@@ -1,12 +1,17 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
-## STEP12 진행 (2026-12-08 KST)
-- develop 최신: #165(P5-06 인계 적용 `1448516`, CI verify PASS head `ce4f5c3` run 47877587457). #165 병합 후 Dev `api` 배포 `c4bf6ff4`·gathering-admin `ca0763ee` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 02:26 KST). 운영 미적용.
+## STEP13 진행 (2026-12-08 KST)
+- develop 최신: #166(P6-01 정관 구조 `b1d83e1`, CI verify PASS head `b7cc406` run 47881812025). #166 병합 후 Dev `api` 배포 `6787d787`(02:50:42 KST)·gathering-admin `11de48ad`(02:50:08 KST) SUCCESS, 마이그레이션 `20261215000000_local_bylaw_structure` 적용(02:50:23 KST), `/health` 200(2026-12-08 02:51 KST). 운영 미적용.
 - **STEP12(PHASE 5 인계) 코드 DONE**: P5-01~P5-06(#157~#165).
-- 이 PR: STEP13 / P6-01 정관 장·조·항 구조·시행일·버전 API. 추가형 마이그레이션 `20261215000000_local_bylaw_structure`. 2016 정관 본문 미수록, 게시+현행 버전만 회원 공개. PDF 추출(P6-02)·05 화면(P6-03)은 다음.
-- **다음 작업: P6-02** PDF 텍스트 추출→검수 대기→게시(원본 대조, 정관 구간만, 저장소에 수첩 PDF 내용 금지). Bugbot 미사용.
-- **NOT_RUN**: P6-02~P6-07, dev 인증 호출, 모바일 시각 QA, Figma 픽셀 대조, S25, Bugbot, 운영/OTA.
-- 병합 완료 worktree `jci-wt-p501`~`p506d` 및 이 PR 병합 후 `p601` 재사용 금지.
+- 이 PR: STEP13 / P6-02 PDF 텍스트 추출→검수 대기→게시. 추가형 마이그레이션 `20261216000000_local_bylaw_extract`. 정관 페이지만 `pageFrom`~`pageTo`로 추출, 원문 페이지 대조, 성공 시 `PENDING_REVIEW`. 2016 정관 본문·수첩 PDF 미수록. 가상 픽스처만.
+- **다음 작업: P6-03** 조항 검색 + 05 화면. Bugbot 미사용.
+- **NOT_RUN**: P6-03~P6-07, dev 인증 호출, Figma 픽셀 대조, Bugbot, 운영/OTA.
+- **DEFERRED_TO_FINAL_QA**: 모바일 시각 QA, S25 실기기 테스트. 개발이 모두 끝난 뒤 QA STEP에서 한 번에 진행. 이 PR에서 실기기 확인 시도 없음.
+- 병합 완료 worktree `jci-wt-p501`~`p506d`·`p601` 및 이 PR 병합 후 `p602` 재사용 금지.
+
+## STEP12 진행 (2026-12-08 KST)
+- develop 최신(당시): #165(P5-06 인계 적용 `1448516`, CI verify PASS head `ce4f5c3` run 47877587457). #165 병합 후 Dev `api` 배포 `c4bf6ff4`·gathering-admin `ca0763ee` SUCCESS, 신규 마이그레이션 없음, `/health` 200(2026-12-08 02:26 KST). 운영 미적용.
+- **STEP12(PHASE 5 인계) 코드 DONE**: P5-01~P5-06(#157~#165).
 
 ## STEP11 완료 → STEP12 시작 (2026-12-07 KST)
 - develop 병합: #154(P4-06 `3a3a2a2`), #155(P4-07 `6a59d50`) — 모두 CI verify PASS, 마이그레이션 없음(서버·스키마 변경 없음). Dev 두 서비스(api·gathering-admin) 배포 SUCCESS(`9b41f067`·`af593777`), `/health` 200(2026-12-07 23:10 KST), 운영 미적용. 운영 미적용.

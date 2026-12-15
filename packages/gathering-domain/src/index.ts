@@ -46,6 +46,7 @@ export {
   buildGatheringFolderObjectKey,
   buildGatheringObjectKey,
   buildGatheringSponsorshipKey,
+  buildLocalLibraryObjectKey,
   buildLocalMemberPhotoKey,
   buildMemberBookProfileKey,
   ObjectKeyError,

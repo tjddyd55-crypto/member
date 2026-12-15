@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { ApiError, api } from '../../api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../design/ui';
@@ -288,13 +288,22 @@ export function BylawsPane() {
         <View style={styles.footer}>
           <Pressable
             accessibilityRole="button"
-            onPress={() =>
-              setNotice(
-                current?.document?.version.hasOriginalFile
-                  ? '원본 PDF 보기는 자료실 기능(P6-06) 이후 제공됩니다.'
-                  : '등록된 원본 PDF가 없습니다.',
-              )
-            }
+            onPress={() => {
+              if (!localId) return;
+              void (async () => {
+                if (!current?.document?.version.hasOriginalFile) {
+                  setNotice('원본 PDF가 등록되지 않았습니다.');
+                  return;
+                }
+                setNotice('');
+                try {
+                  const { url } = await api.localBylawOriginal(localId, organization);
+                  await Linking.openURL(url);
+                } catch (error) {
+                  setNotice(errorMessage(error));
+                }
+              })();
+            }}
           >
             <Text style={styles.linkLabel}>원본 PDF 보기</Text>
           </Pressable>

@@ -75,6 +75,17 @@ export function buildLocalMemberPhotoKey(input: {
   return `${input.prefixEnv}/local/${input.localId}/member-photos/${input.memberProfileId}/${input.objectId}`;
 }
 
+export function buildLocalLibraryObjectKey(input: {
+  prefixEnv: string;
+  localId: string;
+  objectId: string;
+}) {
+  requirePrefix(input.prefixEnv);
+  requirePart(input.localId);
+  requirePart(input.objectId);
+  return `${input.prefixEnv}/local/${input.localId}/library/${input.objectId}`;
+}
+
 export function buildGatheringFinanceReceiptKey(input: {
   prefixEnv: string;
   groupId: string;

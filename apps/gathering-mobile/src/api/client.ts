@@ -1438,6 +1438,75 @@ export const api = {
       `/api/local/${localId}/bylaws/search?organization=${organization}&q=${encodeURIComponent(q)}`,
     );
   },
+  localBylawOriginal(localId: string, organization: 'ACTIVE' | 'OB') {
+    return request<{ url: string; expiresAt: string }>(
+      `/api/local/${localId}/bylaws/original?organization=${organization}`,
+    );
+  },
+  localLibraryFolders(localId: string, query: { parentId?: string } = {}) {
+    const q = query.parentId ? `?parentId=${encodeURIComponent(query.parentId)}` : '';
+    return request<{ items: import('../features/local/LibraryPane').LibraryFolder[]; canManage: boolean }>(
+      `/api/local/${localId}/library/folders${q}`,
+    );
+  },
+  localLibraryFolderCreate(
+    localId: string,
+    payload: { name: string; audience: 'ALL' | 'YB' | 'OB'; parentId?: string | null },
+  ) {
+    return request<{ folder: import('../features/local/LibraryPane').LibraryFolder }>(
+      `/api/local/${localId}/library/folders`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    );
+  },
+  localLibraryFolderDelete(localId: string, folderId: string) {
+    return request<{ ok: true }>(`/api/local/${localId}/library/folders/${folderId}`, { method: 'DELETE' });
+  },
+  localLibraryFiles(localId: string, query: { folderId?: string } = {}) {
+    const q = query.folderId ? `?folderId=${encodeURIComponent(query.folderId)}` : '';
+    return request<{ items: import('../features/local/LibraryPane').LibraryFile[]; canManage: boolean }>(
+      `/api/local/${localId}/library/files${q}`,
+    );
+  },
+  localLibraryUploadUrl(
+    localId: string,
+    payload: {
+      name: string;
+      mimeType?: string;
+      sizeBytes: number;
+      folderId?: string | null;
+      audience?: 'ALL' | 'YB' | 'OB';
+    },
+  ) {
+    return request<{
+      fileObjectId: string;
+      uploadUrl: string;
+      expiresAt: string;
+      headers: Record<string, string>;
+      folderId: string | null;
+      audience: 'ALL' | 'YB' | 'OB';
+      name: string;
+    }>(`/api/local/${localId}/library/files/upload-url`, { method: 'POST', body: JSON.stringify(payload) });
+  },
+  localLibraryConfirm(
+    localId: string,
+    payload: {
+      fileObjectId: string;
+      name: string;
+      folderId?: string | null;
+      audience?: 'ALL' | 'YB' | 'OB';
+    },
+  ) {
+    return request<{ file: import('../features/local/LibraryPane').LibraryFile }>(
+      `/api/local/${localId}/library/files/confirm`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    );
+  },
+  localLibraryFileDelete(localId: string, fileId: string) {
+    return request<{ ok: true }>(`/api/local/${localId}/library/files/${fileId}`, { method: 'DELETE' });
+  },
+  localLibraryFileDownload(localId: string, fileId: string) {
+    return request<{ url: string; expiresAt: string }>(`/api/local/${localId}/library/files/${fileId}/download`);
+  },
   localNotices(localId: string) {
     return request<{ items: import('../features/local/NoticesPane').LocalNotice[]; canManage: boolean }>(`/api/local/${localId}/notices`);
   },

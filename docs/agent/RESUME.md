@@ -1,5 +1,13 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
+## STEP14 진행 (2026-12-15 KST)
+- #172(P6-07 로컬 문자 `38c8ae0`) develop 병합. #172 병합 후 Dev `api` 배포 `ad03a79e`·gathering-admin `b73b2021` SUCCESS, 마이그레이션 `20261220000000_local_sms` dev 적용, `/health` 200(2026-12-15 20:36 KST). 운영 미적용.
+- 이 PR: STEP14 / INV-C1 JCI API 파트너 launch 토큰. 추가형 마이그레이션 `20261221000000_gathering_invitation`(GatheringInvitation·GatheringInvitationLaunch). `POST /api/gathering/groups/:groupId/invitations/launch`(INVITE_MANAGE·이용권 확인, 5분 HS256 토큰, 템플릿 ORGANIZATION_02_JCI, free=true, 행사 프리필), 목록·상세, GI 서버용 1회용 교환 `POST /api/integrations/global-invitation/launch/consume`. `GI_PARTNER_LAUNCH_SECRET`(32자 이상) 없으면 503 비활성. 앱 출석과 무관.
+- **STEP14 PR 계획**: (1) INV-C1 launch API·매핑 ← 이 PR (2) INV-C2 모바일 초대장 화면·웹뷰·결제 화면 차단 (3) INV-GI GI 저장소 dev 브랜치: 파트너 SSO·무료 entitlement·템플릿 직행 (4) INV-D 발송 대상·링크 복사/공유, 문자 mock (5) INV-E 초대장 RSVP 별도 저장·조회(앱 출석과 나란히, 덮어쓰기 금지) (6) INV-F 14개 시나리오 자동 테스트.
+- **BLOCKED(메모)**: GI 파트너 비밀·dev base URL 설정은 환경변수로만(저장소 기록 금지). GI production 변경은 별도 승인.
+- **DEFERRED_TO_FINAL_QA**: 모바일 시각 QA, S25 실기기, 웹뷰 실기기(시나리오 13).
+- 병합 후 worktree `s14a` 재사용 금지.
+
 ## STEP13 진행 (2026-12-15 KST)
 - #171(P6-06 로컬 자료실 `18b8bb6`) develop 병합, CI verify PASS(head `3c845f8`). Codex P1(폴더 audience 상속)·P2(staging 키 분리) 반영.
 - #171 병합 후 Dev `api` 배포 `d9ed13ed`·gathering-admin `324fd2d2` SUCCESS, 마이그레이션 `20261219000000_local_library` dev 적용, `/health` 200(2026-12-15 20:18 KST). 운영 미적용.

@@ -16,7 +16,7 @@ export const LOCAL_MY_INFO_EDIT_ROUTE = '/(app)/local/me/edit' as const;
 const TILE_ROUTE_BY_ID: Record<LocalHomeGridTileId, string | 'coming-soon'> = {
   handbook: '/(app)/local/members',
   presidents: '/(app)/local/presidents',
-  bylaws: 'coming-soon',
+  bylaws: '/(app)/local/bylaws',
   schedule: 'coming-soon',
   documents: 'coming-soon',
   about: 'coming-soon',

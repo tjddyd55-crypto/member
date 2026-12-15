@@ -7,6 +7,7 @@ import { DIRECTORY_CONSENT } from '../../src/copy';
 import { BirthDateField, SexField } from '../../src/features/forms/demographics';
 import { JcOrgPicker, jcPickerValue } from '../../src/features/forms/JcOrgPicker';
 import { Body, Button, FormError, Notice, Screen, TextField, Title } from '../../src/design/ui';
+import { ProfileIntegrationSummary } from '../../src/features/profile/ProfileIntegrationSummary';
 
 export default function ProfileScreen() {
   const { profile, completeProfile, logout } = useAuth();
@@ -62,6 +63,7 @@ export default function ProfileScreen() {
       ) : (
         <Body>모임에 보일 이름, 소속 로컬, 생년월일, 성별을 등록합니다.</Body>
       )}
+      <ProfileIntegrationSummary />
       <Notice>{DIRECTORY_CONSENT}</Notice>
       <TextField label="이름" value={name} onChangeText={setName} />
       {profile?.affiliationNeedsReselect ? (

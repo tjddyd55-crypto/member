@@ -1,3 +1,8 @@
+## STEP16 2차 (2026-12-16 KST)
+- #181(STEP16 P7-01) develop 병합 `3a0c981`. 전역 하단 탭 로컬·모임·전체 일정·내 정보 추가. #181 병합 후 Dev api 배포 `412a1cc7`·gathering-admin `4f3e01d8` SUCCESS, `/health` 200 (2026-12-16 01:12 KST). 운영 미적용.
+- 이 PR (STEP16 / P7-02): 모바일 '내 정보'에 통합 요약(로컬 소속·회원 상태, 내 로컬 정보 수정 링크, 가입 모임 목록·내 역할) 추가. 로컬·모임 권한 충돌 테스트 `apps/api/src/tests/local-gathering-permission-conflict-s16.test.ts`(로컬 관리자≠모임 관리, 모임 회장·총무≠로컬 관리, 교차 접근 거부, 한쪽 자격 상실이 다른 쪽에 영향 없음). 마이그레이션 없음.
+- **STEP16 남은 항목**: P7-03(Android/iOS 빌드 검증, EAS 한도·승인 필요), P8-01 전체 회귀·권한·개인정보 테스트, P8-02 운영 마이그레이션 리허설(복제 DB), P8-04 배포 준비 보고서. P8-03 실기기 QA는 DEFERRED_TO_FINAL_QA. P8-05 휴대폰 본인 확인 BLOCKED(B-003).
+
 ## STEP16 진행 (2026-12-16 KST)
 - #180(STEP15-2 `0cb96cb`) develop 병합. #180 병합 후 Dev api 배포 `1a7afbd8`·gathering-admin `bd065588` SUCCESS, `/health` 200 (2026-12-16 00:54 KST). 운영 미적용.
 - #179 마이그레이션 `20261223000000_local_subscription`: #179 dev api 배포 `a2059fc8` 로그에서 적용 확인, #180 배포 `1a7afbd8` 로그는 "No pending migrations".

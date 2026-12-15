@@ -65,3 +65,26 @@ export function localJoinRequestLabel(rejected: boolean) {
 export function localDisplayName(payload: LocalMeResponse) {
   return payload.affiliation?.local?.name ?? payload.affiliation?.localJcName ?? '';
 }
+
+/** 프로필·요약 화면용 로컬 회원 상태 문구 (서버 state·membership 기준). */
+export function localMembershipStatusLabel(payload: LocalMeResponse): string {
+  const view = resolveLocalScreenView(payload);
+  switch (view.phase) {
+    case 'D':
+      return '승인';
+    case 'C':
+      return '승인 대기';
+    case 'suspended':
+      return '이용 제한';
+    case 'no_affiliation':
+      return '소속 없음';
+    case 'local_not_linked':
+      return '로컬 미연결';
+    case 'A':
+      return '서비스 미개시';
+    case 'B':
+      return view.rejected ? '가입 거절' : '미가입';
+    default:
+      return payload.state || '확인 필요';
+  }
+}

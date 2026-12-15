@@ -5,6 +5,7 @@ import { ApiError, api } from '../../../../src/api/client';
 import { ErrorState, LoadingState, Screen } from '../../../../src/design/ui';
 import { isLocalAdminRole } from '../../../../src/features/local/admin-member-form';
 import { MEMBER_BOOK_COLORS } from '../../../../src/features/local/member-book';
+import { canManageLocalSms } from '../../../../src/features/local/local-sms-access';
 import { resolveLocalScreenView } from '../../../../src/features/local/state';
 
 const NAVY = MEMBER_BOOK_COLORS.navy;
@@ -32,9 +33,17 @@ const MENU = [
   },
 ] as const;
 
+const SMS_MENU = {
+  id: 'sms',
+  title: '문자 보내기',
+  subtitle: '대상 선택·미리보기·이력 기록',
+  href: '/(app)/local/admin/sms' as const,
+};
+
 export default function LocalAdminHubScreen() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
+  const [showSmsMenu, setShowSmsMenu] = useState(false);
 
   const load = useCallback(async () => {
     setStatus('loading');
@@ -52,6 +61,8 @@ export default function LocalAdminHubScreen() {
         setStatus('error');
         return;
       }
+      const localId = me.affiliation.local.id;
+      setShowSmsMenu(await canManageLocalSms(localId, me));
       setStatus('ready');
     } catch (error) {
       setMessage(
@@ -108,7 +119,7 @@ export default function LocalAdminHubScreen() {
   return (
     <Screen header={header} scroll={false}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {MENU.map((item) => (
+        {[...(showSmsMenu ? [SMS_MENU] : []), ...MENU].map((item) => (
           <Pressable
             key={item.id}
             accessibilityRole="button"

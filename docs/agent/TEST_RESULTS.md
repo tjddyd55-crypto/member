@@ -20,6 +20,7 @@
 |---|---|---|---|---|
 | 2026-12-08 | #166 P6-01 | verify-wt + Actions | PASS (head `b7cc406`, run 47881812025) | Codex P2 2건·tsc TS7022 수정 후 병합 `b1d83e1`. Dev `api` `6787d787`·admin `11de48ad` SUCCESS, 마이그레이션 `20261215000000_local_bylaw_structure` 적용, `/health` 200(2026-12-08 02:51 KST) |
 | 2026-12-15 | #167 P6-02 PDF 추출 | verify-wt + Actions | PASS (head `a0a0490`, run 49503499410) | Codex P2 2건 수정 후 병합 `d842ff3`. Dev `api` `920c79ca`·admin `78515072` SUCCESS, 마이그레이션 `20261216000000_local_bylaw_extract` 적용, `/health` 200(18:12 KST). 이전 기록: 마이그레이션 `20261216000000_local_bylaw_extract`, 가상 PDF만, 2016 본문 미수록 |
+| 2026-12-15 | P6-07 로컬 문자 | verify-wt + Actions | verify-wt PASS(lint·typecheck·test 281+1013) | Bugbot SKIPPED(t154u). 모바일 시각 QA·S25 DEFERRED_TO_FINAL_QA |
 
 
 Bugbot: STEP12 전체 NOT_RUN(사용자 지시). NOT_RUN: dev 인증 API 호출, 모바일 시각 QA, Figma 픽셀 대조, S25 실기기, 운영/production·OTA.

@@ -27,6 +27,7 @@ import { localBylawReadRoutes } from './bylaw-read.js';
 import { localNoticeRoutes } from './notices.js';
 import { localEventRoutes } from './events.js';
 import { localLibraryRoutes } from './local-library.js';
+import { localSmsRoutes } from './sms.js';
 import { localDocumentVersionFileRoutes } from './document-version-file.js';
 import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
@@ -70,6 +71,7 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
   await app.register(localNoticeRoutes);
   await app.register(localEventRoutes);
   await app.register(localLibraryRoutes);
+  await app.register(localSmsRoutes);
   await app.register(localDocumentVersionFileRoutes);
 
   const auth = { preHandler: [app.authenticateGathering] };

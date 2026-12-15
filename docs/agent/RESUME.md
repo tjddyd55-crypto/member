@@ -1,3 +1,8 @@
+## STEP19–20 (2026-12-16 KST)
+- #185(STEP18 오류·갭 보고서 `6d6274c`) develop 병합 `1d1d3aa`. #185 병합 후 Dev api 배포 `53a68855`·gathering-admin `a745a75d` SUCCESS, `/health` 200. 운영 미적용.
+- 이 PR (STEP19–20): 문서 정정 G-10(docs/gathering/20 P6-05 표기), G-11(TASK_QUEUE STEP02/#103 상태). 코드 결함 수정 없음. 재검증 lint·typecheck·전체 테스트(281+1044) PASS.
+- 보류: G-09 의존성 취약점(별도 판단), G-08 회계연도 기준(B-012 사용자 확인), 승인 대기 G-01·G-03~G-05, 최종 QA G-02. 다음: STEP 21.
+
 ## STEP18 (2026-12-16 KST)
 - #184(STEP16 P8-02·P8-04) develop 병합 `bd863c8`. #184 병합 후 Dev api 배포 `fc53993d`·gathering-admin `1f9e8da7` SUCCESS, `/health` 200 (01:54 KST). 운영 미적용.
 - 이 PR (STEP18): 오류·갭 보고서 `docs/gathering/step18-error-gap-report.md`. 기준선 lint·typecheck·전체 테스트(281+1044) PASS, 코드 기능 결함 없음. 남은 항목은 승인 대기·최종 QA·문서 정리·의존성 취약점(G-09).

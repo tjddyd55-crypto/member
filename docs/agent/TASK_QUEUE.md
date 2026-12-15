@@ -23,7 +23,7 @@
 | 14 | GLOBAL INVITATION 연동 | INV-C/D/E/F/GI | DONE(코드·CI·dev 배포) — #173~#177 및 INV-F PR, GI #8·#9·#10. 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA |
 | 15 | 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합 | #179, #180 | DONE(코드·CI·dev 배포) — 실제 결제 BLOCKED(별도 승인) · 실기기 DEFERRED_TO_FINAL_QA |
 | 16–17 | 로컬 PHASE 7–8 통합·QA | P7, P8 | IN_PROGRESS — P7-01 #181, P7-02 #182, P8-01 #183, P8-02·P8-04 이 PR. P7-03 BLOCKED(유료 EAS 승인), P8-03 DEFERRED_TO_FINAL_QA, P8-05 BLOCKED(B-003) |
-| 18–20 | 오류 보고서·수정·재검증 | — | TODO |
+| 18–20 | 오류 보고서·수정·재검증 | STEP18 #185, STEP19–20 이 PR | DONE(코드 결함 없음, 문서 G-10·G-11 정정, 재검증 PASS) — 보고서 docs/gathering/step18-error-gap-report.md. 의존성 취약점 G-09 보류, 승인 대기·최종 QA 항목 유지 |
 | 21–26 | main·운영 반영, Android/iOS 정식 빌드, 스토어 심사·출시, 최종 보고 | REL | TODO (각 단계 별도 승인) |
 기타: PR #109/#107 스모크 문서는 선행조건 아님(미병합 유지). PR #11/#22/#23은 오래된 기반 브랜치 대상이라 현재 develop과 무관 — 병합·삭제하지 않음.
 규칙: 한 번에 하나만 IN_PROGRESS. DONE은 PR·CI·테스트 증빙(`PROGRESS.md`, `TEST_RESULTS.md`)이 있을 때만.
@@ -166,7 +166,7 @@
 | HA-13 | STEP 7 테스트 묶음(설계 §4.9) + 모임 회귀 + preview 360/390/430 캡처·Figma 대조 + Android/iOS 실기기(불가 시 BLOCKED) | DONE | `test/home-accounting-suite` → PR #92 `7450862` | 공용 픽스처·커버리지 31. preview/실기기 NOT_RUN/BLOCKED. Composer 2.5 + executor 검토 |
 | HA-14 | Dev 배포·Dev DB 마이그레이션 확인 후 사용자 보고. Production·운영 DB는 사용자 승인 후 | DONE | develop `7545061` 자동 배포(수동 배포 없음) | 2026-12-01. api·gathering-admin SUCCESS. `20261204090000_gathering_sponsorship_carry_over` 이미 적용(최초 #78 배포 2026-11-30 22:27 KST). `/health` 200. 인증 GET 스모크는 Dev 테스트 계정 자격증명 부재로 BLOCKED. D-13 |
 | REL | 출시: `release/gathering-ha` → `main` 승격 PR(merge commit) · Production 배포/HA 추가형 마이그레이션 운영 DB 적용 · vc17 AAB · Play 업로드 — **각 단계 사용자 승인**, 운영 데이터 무변경, EAS Update(#58) **포함**, 출시 전 실기기 OTA 검증 | TODO | `release/gathering-ha` | 박스 `/workspace/jci-codex/prompts/release.md` |
-| STEP02/#103 | 모임 탭·상세 뒤로가기 검증·보완 (PR #104) | REVIEW | `fix/issue-103-gathering-tab-back` | 588 tests PASS; Android 실기기 PENDING, iOS NOT_RUN |
+| STEP02/#103 | 모임 탭·상세 뒤로가기 검증·보완 (PR #104) | DONE(develop `37d9b31`) · 실기기 NOT_RUN | `fix/issue-103-gathering-tab-back` | 588 tests PASS; Android 실기기 PENDING, iOS NOT_RUN |
 
 ## 초대장 연동 (JCI-7, 별도 워크스트림)
 기준: 사용자 지시문 t135u·t138u (2026-11-30) · 설계 `docs/gathering/20-invitation-integration-plan.md` · 결정 D-20, INV-D1~INV-D12, INV-OPEN-1·4·5.

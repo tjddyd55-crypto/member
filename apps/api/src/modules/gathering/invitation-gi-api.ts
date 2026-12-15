@@ -84,3 +84,17 @@ export async function giGroupStorage(cfg: GiPartnerApiConfig, groupId: string) {
     `/api/partner/jci/groups/${encodeURIComponent(groupId)}/storage`,
   );
 }
+export type GiPublicLink = {
+  jciInvitationId: string;
+  giInvitationId: string;
+  published: boolean;
+  shareSlug: string | null;
+  sharePath: string | null;
+};
+
+export async function giGetPublicLink(cfg: GiPartnerApiConfig, jciInvitationId: string) {
+  return giFetch<GiPublicLink>(
+    cfg,
+    '/api/partner/jci/invitations/' + encodeURIComponent(jciInvitationId) + '/public-link',
+  );
+}

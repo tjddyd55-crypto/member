@@ -46,22 +46,33 @@ export async function loadSmsTargetProfiles(
     }
     const rows = await prisma.memberProfile.findMany({
       where: { ...activeMemberWhere(localId), id: { in: ids } },
-      select: { id: true, name: true, phone: true, memberClass: true },
+      select: { id: true, name: true, phone: true, memberClass: true, membership: { select: { memberClass: true } } },
     });
     if (rows.length !== ids.length) {
       throw new AppError(400, 'SMS_TARGET_INVALID', '선택한 회원 중 일부를 찾을 수 없습니다.');
     }
-    return rows;
+    return rows.map(({ membership, ...row }) => ({ ...row, memberClass: membership?.memberClass ?? row.memberClass ?? null }));
   }
 
-  const classFilter =
-    targetType === 'YB' ? { memberClass: 'YB' as const } : targetType === 'OB' ? { memberClass: 'OB' as const } : {};
+  // 권위 값은 LocalMembership.memberClass(변경 시 여기만 갱신), 없으면 프로필 값
+  const cls = targetType === 'YB' ? ('YB' as const) : ('OB' as const);
+  const classFilter: Prisma.MemberProfileWhereInput =
+    targetType === 'YB' || targetType === 'OB'
+      ? {
+          OR: [
+            { membership: { is: { memberClass: cls } } },
+            { membership: { is: { memberClass: null } }, memberClass: cls },
+            { membership: { is: null }, memberClass: cls },
+          ],
+        }
+      : {};
 
-  return prisma.memberProfile.findMany({
+  const rows = await prisma.memberProfile.findMany({
     where: { ...activeMemberWhere(localId), ...classFilter },
-    select: { id: true, name: true, phone: true, memberClass: true },
+    select: { id: true, name: true, phone: true, memberClass: true, membership: { select: { memberClass: true } } },
     orderBy: { name: 'asc' },
   });
+  return rows.map(({ membership, ...row }) => ({ ...row, memberClass: membership?.memberClass ?? row.memberClass ?? null }));
 }
 
 export async function loadConsentMap(localId: string, profileIds: string[]): Promise<Map<string, boolean>> {

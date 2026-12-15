@@ -1,6 +1,10 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP14 진행 (2026-12-15 KST)
+- #174(STEP14 INV-C2) develop 병합 `150c9ff`. #174 병합 후 Dev api 배포 `9eaa4244`·gathering-admin `4d513358` SUCCESS, `/health` 200 (2026-12-15 22:51 KST). 운영 미적용.
+- GI #8 (INV-GI 1차, `chore/cleanup-legacy` 병합 `a57fd50`): JCI 파트너 SSO·무료 entitlement·템플릿 ORGANIZATION_02_JCI 직행·launch consume.
+- GI #9 (INV-GI 2차, 병합 `1570482`): 수신자 토큰·RSVP 웹훅·단체 storage 보고 API. GI dev Backend `649e4a49`·Frontend `81daaa02` SUCCESS.
+- 이 PR (STEP14 / INV-D): 발송 대상·수신자 GI 링크(reissue)·공개 링크 복사/공유·`public-url` 저장·문자 mock(`INVITATION_SMS_PROVIDER`)·RSVP 웹훅 수신·RSVP 요약(출석과 분리)·GI storage refresh→50GB `otherBytes` 합산. 마이그레이션 `20261222000000_gathering_invitation_send_rsvp`. 모바일 발송 화면 `invitations/[invitationId]/send.tsx`.
 - #173(STEP14 INV-C1 launch API·소유 매핑) develop 병합 `0dc5a31`. #173 병합 후 Dev `api` 배포 `becabfdf`·gathering-admin `28a30ca7` SUCCESS, 추가형 마이그레이션 `20261221000000_gathering_invitation`, `/health` 200(2026-12-15 21:33 KST). 운영 미적용.
 - 이 PR: STEP14 / INV-C2 모임 초대장 모바일 화면. 목록·만들기·편집(`app/(app)/groups/[groupId]/invitations/`), launch 결과는 메모리에만 보관하고 토큰은 URL fragment(#token=)로만 전달, 결제 경로 차단(`isPaymentUrl`), Android 뒤로가기·닫기 시 목록 복귀, 행사 상세 「초대장」 버튼(INVITE_MANAGE만). launchUrl 없으면 '준비 중' 안내. 앱 출석·RSVP 데이터 무관. 웹뷰 실기기 DEFERRED_TO_FINAL_QA.
 - #172(P6-07 로컬 문자 `38c8ae0`) develop 병합. #172 병합 후 Dev `api` 배포 `ad03a79e`·gathering-admin `b73b2021` SUCCESS, 마이그레이션 `20261220000000_local_sms` dev 적용, `/health` 200(2026-12-15 20:36 KST). 운영 미적용.

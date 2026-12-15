@@ -277,6 +277,8 @@ model User {
   localSmsBatchesCreated                  LocalSmsBatch[]                  @relation("LocalSmsBatchCreator")
   gatheringInvitationsAuthored          GatheringInvitation[]            @relation("GatheringInvitationAuthor")
   gatheringInvitationLaunches           GatheringInvitationLaunch[]      @relation("GatheringInvitationLaunchUser")
+  gatheringInvitationRecipientsCreated  GatheringInvitationRecipient[]   @relation("GatheringInvitationRecipientCreator")
+  gatheringInvitationSendLogs           GatheringInvitationSendLog[]     @relation("GatheringInvitationSendLogCreator")
 }
 
 model LocalMembership {
@@ -1345,8 +1347,12 @@ model GatheringGroup {
   @@index([scopeLocalId])
   @@index([createdByUserId])
   @@map("gathering_groups")
-  invitations        GatheringInvitation[]
-  invitationLaunches GatheringInvitationLaunch[]
+  invitations                 GatheringInvitation[]
+  invitationLaunches          GatheringInvitationLaunch[]
+  invitationRecipients        GatheringInvitationRecipient[]
+  invitationRsvps             GatheringInvitationRsvp[]
+  invitationSendLogs          GatheringInvitationSendLog[]
+  invitationStorageReport     GatheringInvitationStorageReport?
 }
 
 model GatheringMembership {
@@ -1380,6 +1386,7 @@ model GatheringMembership {
   roles          GatheringRoleAssignment[]
   sponsorshipsProvided GatheringSponsorship[] @relation("GatheringSponsorshipProvider")
   transactionsRelated  GatheringFinanceTransaction[] @relation("GatheringTransactionRelatedMember")
+  invitationRecipients GatheringInvitationRecipient[]
 
   manualLocal Local? @relation(fields: [manualLocalId], references: [id], onDelete: Restrict)
 
@@ -2266,10 +2273,127 @@ model GatheringInvitation {
 
   group  GatheringGroup  @relation(fields: [groupId], references: [id])
   event  GatheringEvent? @relation(fields: [eventId], references: [id])
-  author User            @relation("GatheringInvitationAuthor", fields: [authorUserId], references: [id])
+  author     User                           @relation("GatheringInvitationAuthor", fields: [authorUserId], references: [id])
+  recipients GatheringInvitationRecipient[]
+  rsvps      GatheringInvitationRsvp[]
+  sendLogs   GatheringInvitationSendLog[]
 
   @@index([groupId, createdAt])
   @@index([eventId])
+}
+
+enum GatheringInvitationRecipientKind {
+  MEMBER
+  EXTERNAL
+}
+
+enum GatheringInvitationRsvpSource {
+  recipient
+  public
+}
+
+enum GatheringInvitationAttendance {
+  yes
+  no
+  maybe
+}
+
+enum GatheringInvitationSendChannel {
+  LINK
+  SMS_MOCK
+}
+
+enum GatheringInvitationSendLogStatus {
+  RECORDED
+  MOCK_SENT
+}
+
+model GatheringInvitationRecipient {
+  id              String                           @id @default(cuid())
+  invitationId    String
+  groupId         String
+  membershipId    String?
+  externalName    String?
+  kind            GatheringInvitationRecipientKind
+  giRecipientId   String?
+  tokenIssuedAt   DateTime?
+  revokedAt       DateTime?
+  createdByUserId String
+  createdAt       DateTime                         @default(now())
+
+  invitation GatheringInvitation  @relation(fields: [invitationId], references: [id])
+  group      GatheringGroup       @relation(fields: [groupId], references: [id])
+  membership GatheringMembership? @relation(fields: [membershipId], references: [id])
+  creator    User                 @relation("GatheringInvitationRecipientCreator", fields: [createdByUserId], references: [id])
+  rsvps      GatheringInvitationRsvp[]
+
+  @@unique([invitationId, membershipId])
+  @@index([invitationId, createdAt])
+  @@index([groupId])
+  @@map("gathering_invitation_recipients")
+}
+
+model GatheringInvitationRsvp {
+  id           String                        @id @default(cuid())
+  invitationId String
+  groupId      String
+  eventId      String?
+  giRsvpId     String                        @unique
+  recipientId  String?
+  source       GatheringInvitationRsvpSource
+  attendance   GatheringInvitationAttendance
+  guestCount   Int                           @default(0)
+  revision     Int
+  occurredAt   DateTime
+  updatedAt    DateTime                      @updatedAt
+
+  invitation GatheringInvitation           @relation(fields: [invitationId], references: [id])
+  group      GatheringGroup                  @relation(fields: [groupId], references: [id])
+  recipient  GatheringInvitationRecipient?   @relation(fields: [recipientId], references: [id])
+
+  @@index([invitationId])
+  @@index([groupId, eventId])
+  @@map("gathering_invitation_rsvps")
+}
+
+model GatheringInvitationRsvpEvent {
+  id             String   @id @default(cuid())
+  idempotencyKey String   @unique
+  giRsvpId       String
+  revision       Int
+  createdAt      DateTime @default(now())
+
+  @@index([giRsvpId])
+  @@map("gathering_invitation_rsvp_events")
+}
+
+model GatheringInvitationSendLog {
+  id              String                           @id @default(cuid())
+  invitationId    String
+  groupId         String
+  channel         GatheringInvitationSendChannel
+  recipientCount  Int
+  status          GatheringInvitationSendLogStatus
+  createdByUserId String
+  createdAt       DateTime                         @default(now())
+
+  invitation GatheringInvitation @relation(fields: [invitationId], references: [id])
+  group      GatheringGroup        @relation(fields: [groupId], references: [id])
+  creator    User                  @relation("GatheringInvitationSendLogCreator", fields: [createdByUserId], references: [id])
+
+  @@index([invitationId, createdAt])
+  @@map("gathering_invitation_send_logs")
+}
+
+model GatheringInvitationStorageReport {
+  groupId    String   @id
+  bytes      BigInt
+  fileCount  Int
+  reportedAt DateTime
+
+  group GatheringGroup @relation(fields: [groupId], references: [id])
+
+  @@map("gathering_invitation_storage_reports")
 }
 
 model GatheringInvitationLaunch {

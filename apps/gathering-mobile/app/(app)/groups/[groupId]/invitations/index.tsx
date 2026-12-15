@@ -104,7 +104,26 @@ export default function GroupInvitationsScreen() {
                 <Text style={styles.meta}>상태 · {invitationStatusLabel(item.status)}</Text>
                 <Text style={styles.meta}>{invitationEventLink(item.eventId)}</Text>
                 <Text style={styles.meta}>{formatInvitationDate(item.updatedAt)}</Text>
-                <Text style={styles.action}>{archived ? '편집 불가' : '편집'}</Text>
+                {!archived ? (
+                  <View style={styles.actions}>
+                    <Text style={styles.action}>편집</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      hitSlop={8}
+                      onPress={(event) => {
+                        event.stopPropagation();
+                        router.push({
+                          pathname: '/(app)/groups/[groupId]/invitations/[invitationId]/send',
+                          params: { groupId, invitationId: item.id },
+                        });
+                      }}
+                    >
+                      <Text style={styles.action}>발송</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Text style={styles.action}>편집 불가</Text>
+                )}
               </Pressable>
             );
           })}
@@ -127,5 +146,6 @@ const styles = StyleSheet.create({
   cardDisabled: { opacity: 0.65 },
   cardTitle: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
   meta: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
-  action: { marginTop: 4, fontSize: 14, fontWeight: '600', color: theme.colors.primary.default },
+  actions: { marginTop: 4, flexDirection: 'row', gap: 16 },
+  action: { fontSize: 14, fontWeight: '600', color: theme.colors.primary.default },
 });

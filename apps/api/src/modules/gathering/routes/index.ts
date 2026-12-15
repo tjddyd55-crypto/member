@@ -9,6 +9,8 @@ import { gatheringFinanceRoutes } from './finance.js';
 import { gatheringHandoverRoutes } from './handover.js';
 import { gatheringGroupRoutes } from './groups.js';
 import { gatheringInvitationRoutes } from '../invitation-partner.js';
+import { gatheringInvitationSendRoutes } from '../invitation-send.js';
+import { gatheringInvitationRsvpWebhookRoute } from '../invitation-rsvp-webhook-route.js';
 import { gatheringMediaRoutes } from './media.js';
 import { gatheringScheduleRoutes } from './schedule.js';
 import { gatheringSubscriptionRoutes } from './subscription.js';
@@ -33,6 +35,8 @@ export const gatheringRoutes: FastifyPluginAsync = async (app) => {
   await app.register(gatheringAccountRoutes);
   await app.register(gatheringGroupRoutes);
   await app.register(gatheringInvitationRoutes);
+  await app.register(gatheringInvitationRsvpWebhookRoute);
+  await app.register(gatheringInvitationSendRoutes);
   await app.register(gatheringScheduleRoutes);
   await app.register(gatheringMediaRoutes);
   await app.register(gatheringDocumentRoutes);

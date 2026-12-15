@@ -275,6 +275,8 @@ model User {
   emergencyHandoversRequested             LocalEmergencyHandover[]         @relation("EmergencyHandoverRequestedByUser")
   localSmsConsentsUpdated                 LocalSmsConsent[]                @relation("LocalSmsConsentUpdater")
   localSmsBatchesCreated                  LocalSmsBatch[]                  @relation("LocalSmsBatchCreator")
+  gatheringInvitationsAuthored          GatheringInvitation[]            @relation("GatheringInvitationAuthor")
+  gatheringInvitationLaunches           GatheringInvitationLaunch[]      @relation("GatheringInvitationLaunchUser")
 }
 
 model LocalMembership {
@@ -1343,6 +1345,8 @@ model GatheringGroup {
   @@index([scopeLocalId])
   @@index([createdByUserId])
   @@map("gathering_groups")
+  invitations        GatheringInvitation[]
+  invitationLaunches GatheringInvitationLaunch[]
 }
 
 model GatheringMembership {
@@ -1479,6 +1483,7 @@ model GatheringEvent {
   @@index([groupId, startsAt])
   @@index([groupId, deletedAt])
   @@map("gathering_events")
+  invitations GatheringInvitation[]
 }
 
 model GatheringEventAttendance {
@@ -2236,4 +2241,51 @@ model GatheringDocument {
   @@index([groupId, eventId, folderId, status, createdAt, id])
   @@index([cleanedAt, status, createdAt])
   @@map("gathering_documents")
+}
+
+// STEP14 INV-C: GLOBAL INVITATION 초대장 소유·매핑(추가형). 앱 출석(GatheringEventAttendance)과 무관.
+enum GatheringInvitationStatus {
+  DRAFT
+  LINKED
+  PUBLISHED
+  ARCHIVED
+}
+
+model GatheringInvitation {
+  id             String                    @id @default(cuid())
+  groupId        String
+  eventId        String?
+  authorUserId   String
+  giInvitationId String?                   @unique
+  title          String?
+  publicUrl      String?
+  status         GatheringInvitationStatus @default(DRAFT)
+  operatingYear  Int?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  group  GatheringGroup  @relation(fields: [groupId], references: [id])
+  event  GatheringEvent? @relation(fields: [eventId], references: [id])
+  author User            @relation("GatheringInvitationAuthor", fields: [authorUserId], references: [id])
+
+  @@index([groupId, createdAt])
+  @@index([eventId])
+}
+
+model GatheringInvitationLaunch {
+  id           String    @id @default(cuid())
+  jti          String    @unique
+  groupId      String
+  eventId      String?
+  userId       String
+  invitationId String?
+  scope        String
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  group GatheringGroup @relation(fields: [groupId], references: [id])
+  user  User           @relation("GatheringInvitationLaunchUser", fields: [userId], references: [id])
+
+  @@index([groupId, createdAt])
 }

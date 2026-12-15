@@ -78,6 +78,40 @@ export type LocalMeResponse = {
   membership: LocalMeMembership | null;
 };
 
+export type GatheringInvitationView = {
+  id: string;
+  groupId: string;
+  eventId: string | null;
+  authorUserId: string;
+  giInvitationId: string | null;
+  title: string | null;
+  publicUrl: string | null;
+  status: 'DRAFT' | 'LINKED' | 'PUBLISHED' | 'ARCHIVED';
+  operatingYear: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GatheringInvitationLaunchPrefill = {
+  groupName: string;
+  title: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  place: string | null;
+  description: string | null;
+};
+
+export type GatheringInvitationLaunch = {
+  token: string;
+  expiresAt: string;
+  launchUrl: string | null;
+  templateId: string;
+  invitationId: string;
+  scope: 'invitation:create' | 'invitation:edit';
+  prefill: GatheringInvitationLaunchPrefill;
+  free: true;
+};
+
 export type AddressSearchItem = {
   postalCode: string;
   roadAddress: string;
@@ -927,6 +961,26 @@ export const api = {
       `/api/gathering/invites/${encodeURIComponent(token)}`,
       {},
       false,
+    );
+  },
+  listGroupInvitations(groupId: string, eventId?: string) {
+    const query = eventId ? `?eventId=${encodeURIComponent(eventId)}` : '';
+    return request<{ items: GatheringInvitationView[] }>(
+      `/api/gathering/groups/${groupId}/invitations${query}`,
+    );
+  },
+  getGroupInvitation(groupId: string, invitationId: string) {
+    return request<{ invitation: GatheringInvitationView }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}`,
+    );
+  },
+  launchGroupInvitation(
+    groupId: string,
+    body: { eventId?: string; invitationId?: string } = {},
+  ) {
+    return request<GatheringInvitationLaunch>(
+      `/api/gathering/groups/${groupId}/invitations/launch`,
+      { method: 'POST', body: JSON.stringify(body) },
     );
   },
   events(

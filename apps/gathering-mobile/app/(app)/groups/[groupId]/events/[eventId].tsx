@@ -328,6 +328,18 @@ function EventDetail({
               <Text style={styles.endedLabel}>종료된 일정</Text>
             ) : null}
             <Body>{attendanceSummary(event.counts)}</Body>
+            {actions.invitations ? (
+              <Button
+                label="초대장"
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(app)/groups/[groupId]/invitations',
+                    params: { groupId, eventId },
+                  })
+                }
+              />
+            ) : null}
             {event.status === 'SCHEDULED' && !ended ? (
               <View style={styles.attendance}>
                 {ATTENDANCE_OPTIONS.map((item) => (

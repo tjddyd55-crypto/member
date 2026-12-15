@@ -294,3 +294,7 @@ API(기존 `apps/api/src/tests` 방식, 테스트 DB):
 
 ## 진행 상태 메모
 - 2026-12-15 STEP 13(로컬 PHASE 6 정관·소통, P6-01~P6-07) 코드 DONE(#166~#171 및 P6-07 PR). 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA. 다음: STEP 14 GLOBAL INVITATION 연동.
+
+
+## STEP16 상태 (2026-12-16 KST)
+- P8-01 전체 회귀·권한·개인정보 테스트 DONE(#183). P8-02 마이그레이션 리허설·P8-04 배포 준비 보고서: [p802](./p802-migration-rehearsal.md), [p804](./p804-release-readiness.md). P7-03 BLOCKED(유료 EAS 승인), P8-03 DEFERRED_TO_FINAL_QA, P8-05 BLOCKED(B-003).

@@ -22,7 +22,7 @@
 | 13 | 로컬 PHASE 6(정관·소통) | P6-01~P6-07 | DONE(코드) — #166~#171 및 P6-07 PR. 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA |
 | 14 | GLOBAL INVITATION 연동 | INV-C/D/E/F/GI | DONE(코드·CI·dev 배포) — #173~#177 및 INV-F PR, GI #8·#9·#10. 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA |
 | 15 | 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합 | #179, #180 | DONE(코드·CI·dev 배포) — 실제 결제 BLOCKED(별도 승인) · 실기기 DEFERRED_TO_FINAL_QA |
-| 16–17 | 로컬 PHASE 7–8 통합·QA | P7, P8 | IN_PROGRESS — P7-01 #181, P7-02 이 PR. 남은 항목: P7-03, P8-01~P8-04 (P8-05 BLOCKED) |
+| 16–17 | 로컬 PHASE 7–8 통합·QA | P7, P8 | IN_PROGRESS — P7-01 #181, P7-02 #182, P8-01 #183, P8-02·P8-04 이 PR. P7-03 BLOCKED(유료 EAS 승인), P8-03 DEFERRED_TO_FINAL_QA, P8-05 BLOCKED(B-003) |
 | 18–20 | 오류 보고서·수정·재검증 | — | TODO |
 | 21–26 | main·운영 반영, Android/iOS 정식 빌드, 스토어 심사·출시, 최종 보고 | REL | TODO (각 단계 별도 승인) |
 기타: PR #109/#107 스모크 문서는 선행조건 아님(미병합 유지). PR #11/#22/#23은 오래된 기반 브랜치 대상이라 현재 develop과 무관 — 병합·삭제하지 않음.
@@ -125,15 +125,15 @@
 |---|---|---|
 | P7-01 | 하단 탭 로컬/모임/전체 일정/내 정보 재구성(모임 기능 무변경) | DONE(#181) — 모임 내부 화면은 기존 모임 하단 탭 유지 · 실기기 DEFERRED_TO_FINAL_QA |
 | P7-02 | 통합 내 정보, 로컬·모임 권한 충돌 테스트 | DONE(이 PR) — 실기기 DEFERRED_TO_FINAL_QA |
-| P7-03 | Android/iOS 빌드 검증(EAS 한도·승인 필요) | TODO |
+| P7-03 | Android/iOS 빌드 검증(EAS 한도·승인 필요) | BLOCKED (유료 EAS 빌드 별도 승인 필요) |
 
 ## PHASE 8 — 검증·출시 준비
 | ID | 작업 | 상태 |
 |---|---|---|
-| P8-01 | 전체 회귀·권한·개인정보 테스트 | TODO |
-| P8-02 | 운영 마이그레이션 리허설(복제 DB, 추가형 확인) | TODO |
-| P8-03 | Android·iOS 실기기 QA | TODO |
-| P8-04 | 배포 준비 보고서 (출시는 사용자 승인) | TODO |
+| P8-01 | 전체 회귀·권한·개인정보 테스트 | DONE(#183) |
+| P8-02 | 운영 마이그레이션 리허설(복제 DB, 추가형 확인) | DONE(이 PR, 로컬 임시 DB 리허설 — docs/gathering/p802-migration-rehearsal.md) |
+| P8-03 | Android·iOS 실기기 QA | DEFERRED_TO_FINAL_QA |
+| P8-04 | 배포 준비 보고서 (출시는 사용자 승인) | DONE(이 PR — docs/gathering/p804-release-readiness.md) |
 | P8-05 | 휴대폰 본인 확인(최종 요구사항, 유료 문자/인증 서비스 별도 승인 후 연동; 그 전에는 mock/미구현으로 명시) | BLOCKED (사용자 승인 필요, B-003) |
 
 ## 별도 트랙 (기존 약속, 이 큐와 독립)

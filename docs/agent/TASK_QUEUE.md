@@ -20,7 +20,7 @@
 | 11 | 로컬 PHASE 4(직책·역대회장) | P4-01~P4-07, PR #147·#149~#152·#154·#155 | DONE(코드·CI·dev 배포, 2026-12-07) · dev 인증 호출·모바일 시각·S25 NOT_RUN |
 | 12 | 로컬 PHASE 5(인계) | P5-01~P5-06 | DONE(코드·CI·dev 배포, 2026-12-08) · dev 인증 호출·모바일 시각·S25·Figma 픽셀 대조·Bugbot NOT_RUN |
 | 13 | 로컬 PHASE 6(정관·소통) | P6-01~P6-07 | DONE(코드) — #166~#171 및 P6-07 PR. 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA |
-| 14 | GLOBAL INVITATION 연동 | INV-C/D/E/F/GI | IN_PROGRESS — 이 PR=INV-C1 launch API·매핑 |
+| 14 | GLOBAL INVITATION 연동 | INV-C/D/E/F/GI | DONE(코드·CI·dev 배포) — #173~#177 및 INV-F PR, GI #8·#9·#10. 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA |
 | 15 | 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합 | — | TODO |
 | 16–17 | 로컬 PHASE 7–8 통합·QA | P7, P8 | TODO |
 | 18–20 | 오류 보고서·수정·재검증 | — | TODO |
@@ -178,7 +178,7 @@
 | INV-A | PHASE A: GI·JCI 최신 코드/브랜치 분석(템플릿, 제작·저장·링크, RSVP, 인증, 결제, 업로드, 행사 API, 권한, 문자, 용량, 화면) | DONE | PR #76 | 코드 변경 없음. GI는 읽기만 |
 | INV-B | PHASE B: 연동 설계(서명 토큰 SSO, 프리필, 소유, 수신자 토큰, RSVP 멱등, 문자 어댑터, 용량 분리 집계, 웹뷰, 14개 테스트) | DONE | PR #76 | `docs/gathering/20-invitation-integration-plan.md` |
 | INV-C | 앱·JCI API 연동: launch 토큰, 초대장 만들기/관리 화면, 웹뷰로 JCI 템플릿 직행, 행사 프리필, 결제 화면 차단 | DONE(C1/C2 develop) | `feat/invitation-app` | HA/REL 이후. INV-GI와 맞출 것 |
-| INV-D | 발송: 전체/선택 회원, 외부인, 링크 복사·OS 공유. 문자는 mock 어댑터·연동 대기 표시. 실발송은 P6-07 이후 | REVIEW(이 PR `feat/invitation-d-send`) | `feat/invitation-send` | 실문자·대량 발송 테스트 금지 |
+| INV-D | 발송: 전체/선택 회원, 외부인, 링크 복사·OS 공유. 문자는 mock 어댑터·연동 대기 표시. 실발송은 P6-07 이후 | DONE(코드·dev)  | `feat/invitation-send` | 실문자·대량 발송 테스트 금지 |
 | INV-E | 초대장 RSVP를 JCI에서 조회·표시(웹훅 우선, 폴링 백업). 앱 출석과 별도 기록으로 나란히 표시, 상호 덮어쓰기·동기화 금지(INV-D11). 공개 링크는 신원 추정 금지 | PARTIAL(웹훅·요약 이 PR, 폴링 백업·행사 UI 나란히 표시 후속) | `feat/invitation-rsvp` | |
-| INV-F | 지시문 14개 시나리오. 자동 테스트와 실기기를 분리 보고 | TODO | 각 PR | 시나리오 13은 실기기, 불가 시 BLOCKED |
+| INV-F | 지시문 14개 시나리오. 자동 테스트와 실기기를 분리 보고 | DONE(코드·dev)  | 각 PR | 시나리오 13은 실기기, 불가 시 BLOCKED |
 | INV-GI | GI 저장소: 파트너 SSO·무료 entitlement·템플릿 직행·수신자 토큰·RSVP 웹훅·용량 보고. 일반 이용자 결제 정책 유지 | DONE(dev #8·#9) | GI 별도 브랜치/PR | member 쪽 소비 API·웹훅은 이 PR |

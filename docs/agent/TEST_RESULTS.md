@@ -3,6 +3,11 @@
 형식: 날짜(KST) · 대상 · 명령/방법 · 결과(PASS/FAIL/NOT_RUN) · 증빙.
 실기기 QA는 실제 기기에서 확인한 경우만 PASS. 에뮬레이터·정적 검사는 별도 표기.
 
+## STEP14 / INV-F 시나리오 (2026-12-16 KST)
+- 자동: `gathering-invitation-invf.test.ts` 시나리오 1·3·4·5·6·7·8·9·10·11 PASS(전체 `npm test` 포함). 기존 launch·웹훅 서명·모바일 결제 차단 테스트 PASS.
+- GI 쪽: 시나리오 2·12는 GI 로컬 partner 테스트로 확인(GI CI는 main에서만 실행).
+- 실기기: 시나리오 13 및 화면 QA DEFERRED_TO_FINAL_QA. 실발송·실결제 없음.
+
 ## STEP12 / PHASE 5 (2026-12-07 KST)
 | 날짜(KST) | PR | 방법 | 결과 | 비고 |
 |---|---|---|---|---|

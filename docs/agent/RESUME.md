@@ -1,6 +1,10 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
-## STEP14 진행 (2026-12-15 KST)
+## STEP14 진행 (2026-12-16 KST)
+- #177(STEP14 INV-E `203fe93`) develop 병합. #177 병합 후 Dev api 배포 `6f3a7f72`·gathering-admin `fce3db85` SUCCESS, `/health` 200 (2026-12-16 00:21 KST). 운영 미적용. 행사 상세에 초대장 응답·앱 출석 나란히 표시.
+- 이 PR (STEP14 / INV-F): 자동 시나리오 테스트 `apps/api/src/tests/gathering-invitation-invf.test.ts`(시나리오 1·3·4·5·6·7·8·9·10·11, 공개 링크 자동 전달 포함). 시나리오 2·12는 GI 쪽, 13은 실기기(DEFERRED_TO_FINAL_QA).
+- **STEP14 코드 DONE**: INV-C1 #173, C2 #174, D #175, 공개 링크 자동 전달 #176, E #177, GI #8·#9·#10, F 이 PR. 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA.
+- **다음 작업: STEP 15** 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합.
 - #176(STEP14 공개 링크 자동 전달 `a953bf4`) develop 병합. #176 병합 후 Dev api 배포 `fd3fd388`·gathering-admin `f970590b` SUCCESS, `/health` 200 (2026-12-16 00:07 KST). GI #10 (`chore/cleanup-legacy` `7fc7ee2`) GI dev Backend `cea88252`·Frontend `f023cde3` SUCCESS. 운영 미적용.
 - 이 PR (STEP14 / INV-E): 행사 상세에 초대장 응답(RSVP 요약)과 앱 출석을 나란히 표시(`EventInvitationRsvpPane`, INVITE_MANAGE만). 초대장 RSVP 저장소만 읽고 앱 출석 데이터는 읽기 표시만 하며 통합·덮어쓰기 없음. 마이그레이션 없음.
 - #175(STEP14 INV-D `f8080b0`) develop 병합. #175 병합 후 Dev api 배포 `c396cf13`·gathering-admin `51b9656b` SUCCESS, `/health` 200 (2026-12-15 23:51 KST). 운영 미적용.

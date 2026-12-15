@@ -1,3 +1,9 @@
+## STEP16 진행 (2026-12-16 KST)
+- #180(STEP15-2 `0cb96cb`) develop 병합. #180 병합 후 Dev api 배포 `1a7afbd8`·gathering-admin `bd065588` SUCCESS, `/health` 200 (2026-12-16 00:54 KST). 운영 미적용.
+- #179 마이그레이션 `20261223000000_local_subscription`: #179 dev api 배포 `a2059fc8` 로그에서 적용 확인, #180 배포 `1a7afbd8` 로그는 "No pending migrations".
+- 이 PR (STEP16 / P7-01): gathering-mobile 전역 하단 탭(로컬·모임·전체 일정·내 정보, 활성 탭 상단 3px 바) 추가. 특정 모임 내부 화면은 기존 모임 하단 탭 유지(전역 탭 숨김). 드로어 전역 메뉴 유지. 마이그레이션 없음.
+- **DEFERRED_TO_FINAL_QA**: 실기기·모바일 시각 QA.
+
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP15 2차 (2026-12-16 KST)

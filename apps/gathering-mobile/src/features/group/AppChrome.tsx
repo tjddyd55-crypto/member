@@ -30,6 +30,8 @@ import {
   routeHeaderTitle,
   visibleGroupName,
 } from './app-menu';
+import { GlobalBottomTabBar } from './GlobalBottomTabBar';
+import { shouldShowGlobalBottomTab } from './global-bottom-tab';
 
 const ChromeContext = createContext(false);
 
@@ -55,6 +57,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     groupName: visibleGroupName(namedGroup, groupId),
     routeTitle: routeHeaderTitle(pathname),
   });
+  const showGlobalBottomTab = shouldShowGlobalBottomTab(pathname);
   const groupVersion = useSyncExternalStore(subscribeInvalidation, () =>
     groupId ? dataVersion(groupId, 'group') : 0,
   );
@@ -152,6 +155,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
           </View>
         )}
         <View style={styles.body}>{children}</View>
+        {showGlobalBottomTab ? (
+          <GlobalBottomTabBar pathname={pathname} bottomInset={insets.bottom} onSelect={go} />
+        ) : null}
         <Modal
           transparent
           visible={open}

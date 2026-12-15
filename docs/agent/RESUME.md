@@ -1,6 +1,8 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP14 진행 (2026-12-15 KST)
+- #173(STEP14 INV-C1 launch API·소유 매핑) develop 병합 `0dc5a31`. #173 병합 후 Dev `api` 배포 `becabfdf`·gathering-admin `28a30ca7` SUCCESS, 추가형 마이그레이션 `20261221000000_gathering_invitation`, `/health` 200(2026-12-15 21:33 KST). 운영 미적용.
+- 이 PR: STEP14 / INV-C2 모임 초대장 모바일 화면. 목록·만들기·편집(`app/(app)/groups/[groupId]/invitations/`), launch 결과는 메모리에만 보관하고 토큰은 URL fragment(#token=)로만 전달, 결제 경로 차단(`isPaymentUrl`), Android 뒤로가기·닫기 시 목록 복귀, 행사 상세 「초대장」 버튼(INVITE_MANAGE만). launchUrl 없으면 '준비 중' 안내. 앱 출석·RSVP 데이터 무관. 웹뷰 실기기 DEFERRED_TO_FINAL_QA.
 - #172(P6-07 로컬 문자 `38c8ae0`) develop 병합. #172 병합 후 Dev `api` 배포 `ad03a79e`·gathering-admin `b73b2021` SUCCESS, 마이그레이션 `20261220000000_local_sms` dev 적용, `/health` 200(2026-12-15 20:36 KST). 운영 미적용.
 - 이 PR: STEP14 / INV-C1 JCI API 파트너 launch 토큰. 추가형 마이그레이션 `20261221000000_gathering_invitation`(GatheringInvitation·GatheringInvitationLaunch). `POST /api/gathering/groups/:groupId/invitations/launch`(INVITE_MANAGE·이용권 확인, 5분 HS256 토큰, 템플릿 ORGANIZATION_02_JCI, free=true, 행사 프리필), 목록·상세, GI 서버용 1회용 교환 `POST /api/integrations/global-invitation/launch/consume`. `GI_PARTNER_LAUNCH_SECRET`(32자 이상) 없으면 503 비활성. 앱 출석과 무관.
 - **STEP14 PR 계획**: (1) INV-C1 launch API·매핑 ← 이 PR (2) INV-C2 모바일 초대장 화면·웹뷰·결제 화면 차단 (3) INV-GI GI 저장소 dev 브랜치: 파트너 SSO·무료 entitlement·템플릿 직행 (4) INV-D 발송 대상·링크 복사/공유, 문자 mock (5) INV-E 초대장 RSVP 별도 저장·조회(앱 출석과 나란히, 덮어쓰기 금지) (6) INV-F 14개 시나리오 자동 테스트.

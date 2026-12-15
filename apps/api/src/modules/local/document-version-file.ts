@@ -33,6 +33,8 @@ function libraryKeyPrefix(prefixEnv: string, localId: string) {
   return `${prefixEnv}/local/${localId}/library/`;
 }
 
+const pendingStorageKey = (finalKey: string) => finalKey + '-pending';
+
 async function loadVersion(localId: string, documentId: string, versionId: string) {
   const version = await prisma.documentVersion.findFirst({
     where: { id: versionId, localId, documentId },
@@ -74,7 +76,7 @@ export const localDocumentVersionFileRoutes: FastifyPluginAsync = async (app) =>
       },
     });
     const target = await storage.presignPut({
-      key: storageKey,
+      key: pendingStorageKey(storageKey),
       contentType: 'application/pdf',
       sizeBytes: body.sizeBytes,
       expiresInSeconds: 15 * 60,
@@ -99,13 +101,28 @@ export const localDocumentVersionFileRoutes: FastifyPluginAsync = async (app) =>
 
     assertGatheringStorageConfigured();
     const storage = currentObjectStorage();
+    const finalKey = pending.storageKey;
     const prefix = libraryKeyPrefix(storage.prefixEnv, localId);
-    if (!pending.storageKey.startsWith(prefix)) {
+    if (!finalKey.startsWith(prefix)) {
       throw new AppError(403, 'LOCAL_FORBIDDEN', '로컬 자료실 경로만 사용할 수 있습니다.');
     }
 
+    let head = await storage.head(finalKey);
+    if (!head) {
+      const staged = await storage.head(pendingStorageKey(finalKey));
+      if (!staged) throw new AppError(409, 'OBJECT_MISSING', '업로드된 파일을 찾지 못했습니다.');
+      if (staged.sizeBytes !== pending.size) {
+        await prisma.fileObject.updateMany({
+          where: { id: pending.id, status: 'PENDING' },
+          data: { status: 'FAILED' },
+        });
+        throw new AppError(409, 'SIZE_MISMATCH', '저장소의 파일 크기가 일치하지 않습니다.');
+      }
+      await storage.relocate(pendingStorageKey(finalKey), finalKey);
+    }
+
     await assertStoredObject({
-      storageKey: pending.storageKey,
+      storageKey: finalKey,
       mimeType: 'application/pdf',
       sizeBytes: pending.size,
       fail: async () => {
@@ -116,7 +133,7 @@ export const localDocumentVersionFileRoutes: FastifyPluginAsync = async (app) =>
       },
     });
 
-    const raw = await storage.readPrefix(pending.storageKey, pending.size);
+    const raw = await storage.readPrefix(finalKey, pending.size);
     const bytes = Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength);
     if (bytes.length !== pending.size || !(await matchesDocument('pdf', bytes))) {
       await prisma.fileObject.updateMany({

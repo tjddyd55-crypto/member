@@ -95,14 +95,14 @@ async function uploadText(actor: Account, name: string, content: string, audienc
     audience: 'ALL' | 'YB' | 'OB';
   };
   const pending = await prisma.fileObject.findUniqueOrThrow({ where: { id: body.fileObjectId } });
-  (storage as MemoryObjectStorage).put(pending.storageKey, fakeText(content));
+  (storage as MemoryObjectStorage).put(pending.storageKey + '-pending', fakeText(content));
   const confirmed = await lib('POST', '/files/confirm', actor, {
     fileObjectId: body.fileObjectId,
     name: body.name,
     folderId: body.folderId,
     audience: body.audience,
   });
-   expect(confirmed.statusCode).toBe(200);
+  expect(confirmed.statusCode).toBe(200);
   return confirmed.json().file as { id: string };
 }
 
@@ -227,7 +227,7 @@ describe('P6-06 로컬 자료실', () => {
     expect(upload.statusCode).toBe(200);
     const uploadBody = upload.json() as { fileObjectId: string };
     const pending = await prisma.fileObject.findUniqueOrThrow({ where: { id: uploadBody.fileObjectId } });
-    (storage as MemoryObjectStorage).put(pending.storageKey, pdfBytes);
+    (storage as MemoryObjectStorage).put(pending.storageKey + '-pending', pdfBytes);
     const confirm = await app.inject({
       method: 'POST',
       url: `/api/local/${localId}/documents/${document.id}/versions/${version.id}/original-file/confirm`,
@@ -244,5 +244,57 @@ describe('P6-06 로컬 자료실', () => {
     expect(original.statusCode).toBe(200);
     expect(original.json().url).toContain('https://storage.test/get/');
     expect(original.json().url).not.toContain(pending.storageKey);
+  });
+
+  it('폴더 audience 상속: YB 폴더 내 ALL 파일도 OB는 목록·다운로드 불가, 하위 폴더 조회 404', async () => {
+    const created = await lib('POST', '/folders', admin, { name: '가상 현역 폴더', audience: 'YB' });
+    expect(created.statusCode).toBe(200);
+    const ybFolderId = (created.json() as { folder: { id: string } }).folder.id;
+
+    const content = '가상 현역 폴더 ALL 파일';
+    const sizeBytes = Buffer.byteLength(content, 'utf-8');
+    const reserved = await lib('POST', '/files/upload-url', admin, {
+      name: 'virtual-yb-folder-all.txt',
+      sizeBytes,
+      audience: 'ALL',
+      folderId: ybFolderId,
+    });
+    expect(reserved.statusCode).toBe(200);
+    const uploadBody = reserved.json() as {
+      fileObjectId: string;
+      name: string;
+      folderId: string;
+      audience: 'ALL';
+    };
+    const pendingRow = await prisma.fileObject.findUniqueOrThrow({ where: { id: uploadBody.fileObjectId } });
+    (storage as MemoryObjectStorage).put(pendingRow.storageKey + '-pending', fakeText(content));
+    const confirmed = await lib('POST', '/files/confirm', admin, {
+      fileObjectId: uploadBody.fileObjectId,
+      name: uploadBody.name,
+      folderId: uploadBody.folderId,
+      audience: uploadBody.audience,
+    });
+    expect(confirmed.statusCode).toBe(200);
+    const folderAllFileId = (confirmed.json() as { file: { id: string } }).file.id;
+
+    expect((await lib('GET', '/files?folderId=' + ybFolderId, ob)).statusCode).toBe(404);
+    expect((await lib('GET', '/folders?parentId=' + ybFolderId, ob)).statusCode).toBe(404);
+    expect((await lib('GET', '/files/' + folderAllFileId + '/download', ob)).statusCode).toBe(404);
+
+    const ybFiles = (await lib('GET', '/files?folderId=' + ybFolderId, yb)).json().items as { id: string }[];
+    expect(ybFiles.map((f) => f.id)).toContain(folderAllFileId);
+  });
+
+  it('upload-url은 staging 키(-pending)로 presign 한다', async () => {
+    const reserved = await lib('POST', '/files/upload-url', admin, {
+      name: 'virtual-staging.txt',
+      sizeBytes: 4,
+      audience: 'ALL',
+    });
+    expect(reserved.statusCode).toBe(200);
+    const body = reserved.json() as { fileObjectId: string; uploadUrl: string };
+    const row = await prisma.fileObject.findUniqueOrThrow({ where: { id: body.fileObjectId } });
+    expect(body.uploadUrl).toContain('-pending');
+    expect(body.uploadUrl).toContain(encodeURIComponent(row.storageKey + '-pending'));
   });
 });

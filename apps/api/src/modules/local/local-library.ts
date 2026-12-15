@@ -103,6 +103,32 @@ function visibleAudiences(memberClass: 'YB' | 'OB' | null): NoticeAudience[] {
   return memberClass ? ['ALL', memberClass] : ['ALL'];
 }
 
+function audienceVisibleToMember(audience: NoticeAudience, memberClass: 'YB' | 'OB' | null) {
+  return visibleAudiences(memberClass).includes(audience);
+}
+
+const pendingStorageKey = (finalKey: string) => finalKey + '-pending';
+
+async function assertFolderChainVisibleToMember(
+  localId: string,
+  folderId: string,
+  memberClass: 'YB' | 'OB' | null,
+) {
+  let currentId: string | null = folderId;
+  const visited = new Set<string>();
+  while (currentId) {
+    if (visited.has(currentId)) throw folderNotFound();
+    visited.add(currentId);
+    const row: { audience: NoticeAudience; parentId: string | null } | null =
+      await prisma.localLibraryFolder.findFirst({
+        where: { id: currentId, localId, deletedAt: null },
+        select: { id: true, audience: true, parentId: true },
+      });
+    if (!row || !audienceVisibleToMember(row.audience, memberClass)) throw folderNotFound();
+    currentId = row.parentId;
+  }
+}
+
 function parseParentId(raw: string | undefined): string | null {
   if (raw === undefined) return null;
   return raw;
@@ -209,7 +235,9 @@ export const localLibraryRoutes: FastifyPluginAsync = async (app) => {
       parentId,
     };
     if (!manager) {
-      where.audience = { in: visibleAudiences(await viewerMemberClass(access)) };
+      const memberClass = await viewerMemberClass(access);
+      if (parentId !== null) await assertFolderChainVisibleToMember(access.localId, parentId, memberClass);
+      where.audience = { in: visibleAudiences(memberClass) };
     }
     const items = await prisma.localLibraryFolder.findMany({
       where,
@@ -281,7 +309,9 @@ export const localLibraryRoutes: FastifyPluginAsync = async (app) => {
       fileObject: { status: 'READY', deletedAt: null },
     };
     if (!manager) {
-      where.audience = { in: visibleAudiences(await viewerMemberClass(access)) };
+      const memberClass = await viewerMemberClass(access);
+      if (folderId !== null) await assertFolderChainVisibleToMember(access.localId, folderId, memberClass);
+      where.audience = { in: visibleAudiences(memberClass) };
     }
     const rows = await prisma.localLibraryFile.findMany({
       where,
@@ -326,7 +356,7 @@ export const localLibraryRoutes: FastifyPluginAsync = async (app) => {
       },
     });
     const target = await storage.presignPut({
-      key: storageKey,
+      key: pendingStorageKey(storageKey),
       contentType: format.mimeType,
       sizeBytes: body.sizeBytes,
       expiresInSeconds: 15 * 60,
@@ -354,22 +384,27 @@ export const localLibraryRoutes: FastifyPluginAsync = async (app) => {
 
     assertGatheringStorageConfigured();
     const storage = currentObjectStorage();
-    assertLibraryObjectKey(pending.storageKey, storage.prefixEnv, localId);
+    const finalKey = pending.storageKey;
+    assertLibraryObjectKey(finalKey, storage.prefixEnv, localId);
     await assertFolderLocation(localId, folderId);
 
     const format = documentFormat(body.name, pending.mimeType);
-    const storedHead = await storage.head(pending.storageKey);
-    if (!storedHead) throw new AppError(409, 'OBJECT_MISSING', '업로드된 파일을 찾지 못했습니다.');
-    if (storedHead.sizeBytes !== pending.size) {
+    let head = await storage.head(finalKey);
+    if (!head) {
+      const staged = await storage.head(pendingStorageKey(finalKey));
+      if (!staged) throw new AppError(409, 'OBJECT_MISSING', '업로드된 파일을 찾지 못했습니다.');
+      if (staged.sizeBytes !== pending.size) {
+        await prisma.fileObject.updateMany({ where: { id: pending.id, status: 'PENDING' }, data: { status: 'FAILED' } });
+        throw new AppError(409, 'SIZE_MISMATCH', '저장소의 파일 크기가 일치하지 않습니다.');
+      }
+      await storage.relocate(pendingStorageKey(finalKey), finalKey);
+      head = await storage.head(finalKey);
+    }
+    if (!head || head.sizeBytes !== pending.size) {
       await prisma.fileObject.updateMany({ where: { id: pending.id, status: 'PENDING' }, data: { status: 'FAILED' } });
       throw new AppError(409, 'SIZE_MISMATCH', '저장소의 파일 크기가 일치하지 않습니다.');
     }
-
-    const head = await storage.head(pending.storageKey);
-    if (!head || head.sizeBytes !== pending.size) {
-      throw new AppError(409, 'SIZE_MISMATCH', '저장소의 파일 크기가 일치하지 않습니다.');
-    }
-    const raw = await storage.readPrefix(pending.storageKey, pending.size);
+    const raw = await storage.readPrefix(finalKey, pending.size);
     const bytes = Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength);
     if (bytes.length !== pending.size || !(await matchesDocument(format.extension, bytes))) {
       await prisma.fileObject.updateMany({
@@ -474,13 +509,16 @@ export const localLibraryRoutes: FastifyPluginAsync = async (app) => {
       select: {
         id: true,
         audience: true,
+        folderId: true,
         fileObject: { select: { storageKey: true } },
       },
     });
     if (!row) throw fileNotFound();
     const manager = await canManageLibrary(access);
-    if (!manager && !visibleAudiences(await viewerMemberClass(access)).includes(row.audience)) {
-      throw fileNotFound();
+    if (!manager) {
+      const memberClass = await viewerMemberClass(access);
+      if (!audienceVisibleToMember(row.audience, memberClass)) throw fileNotFound();
+      if (row.folderId) await assertFolderChainVisibleToMember(access.localId, row.folderId, memberClass);
     }
     assertGatheringStorageConfigured();
     const target = await currentObjectStorage().presignGet({

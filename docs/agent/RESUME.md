@@ -1,6 +1,8 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP14 진행 (2026-12-15 KST)
+- #176(STEP14 공개 링크 자동 전달 `a953bf4`) develop 병합. #176 병합 후 Dev api 배포 `fd3fd388`·gathering-admin `f970590b` SUCCESS, `/health` 200 (2026-12-16 00:07 KST). GI #10 (`chore/cleanup-legacy` `7fc7ee2`) GI dev Backend `cea88252`·Frontend `f023cde3` SUCCESS. 운영 미적용.
+- 이 PR (STEP14 / INV-E): 행사 상세에 초대장 응답(RSVP 요약)과 앱 출석을 나란히 표시(`EventInvitationRsvpPane`, INVITE_MANAGE만). 초대장 RSVP 저장소만 읽고 앱 출석 데이터는 읽기 표시만 하며 통합·덮어쓰기 없음. 마이그레이션 없음.
 - #175(STEP14 INV-D `f8080b0`) develop 병합. #175 병합 후 Dev api 배포 `c396cf13`·gathering-admin `51b9656b` SUCCESS, `/health` 200 (2026-12-15 23:51 KST). 운영 미적용.
 - GI #10 (`chore/cleanup-legacy` 병합 `7fc7ee2`): 파트너 초대장 공개 링크 조회 `GET /api/partner/jci/invitations/:jciInvitationId/public-link`(서버 시크릿, 읽기 전용, 마이그레이션 없음).
 - 이 PR: 공개 링크 자동 전달. 공유 조회·수신자 링크 생성 시 publicUrl이 비어 있으면 GI 공개 링크를 조회해 자동 저장(기존 수동 값은 덮어쓰지 않음). `POST .../public-url/sync` 추가. 수동 붙여넣기(`PUT .../public-url`)는 대체 수단으로 유지. 마이그레이션 없음.

@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { api, ApiError } from '../../../../../src/api/client';
+import { EventInvitationRsvpPane } from '../../../../../src/features/invitations/EventInvitationRsvpPane';
 import { DocumentsPane } from '../../../../../src/features/documents/DocumentsPane';
 import { EventFinancePane } from '../../../../../src/features/finance/FinancePanes';
 import { MediaPane } from '../../../../../src/features/media/MediaPane';
@@ -328,6 +329,9 @@ function EventDetail({
               <Text style={styles.endedLabel}>종료된 일정</Text>
             ) : null}
             <Body>{attendanceSummary(event.counts)}</Body>
+            {actions.invitations ? (
+              <EventInvitationRsvpPane groupId={groupId} eventId={eventId} appCounts={event.counts} />
+            ) : null}
             {actions.invitations ? (
               <Button
                 label="초대장"

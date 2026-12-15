@@ -1438,6 +1438,43 @@ export const api = {
       `/api/local/${localId}/bylaws/search?organization=${organization}&q=${encodeURIComponent(q)}`,
     );
   },
+  localNotices(localId: string) {
+    return request<{ items: import('../features/local/NoticesPane').LocalNotice[]; canManage: boolean }>(`/api/local/${localId}/notices`);
+  },
+  localNoticeCreate(
+    localId: string,
+    payload: { title: string; body: string | null; audience: 'ALL' | 'YB' | 'OB'; pinned: boolean },
+  ) {
+    return request<{ notice: import('../features/local/NoticesPane').LocalNotice }>(`/api/local/${localId}/notices`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  localNoticeUpdate(
+    localId: string,
+    noticeId: string,
+    payload: { title: string; body: string | null; audience: 'ALL' | 'YB' | 'OB'; pinned: boolean },
+  ) {
+    return request<{ notice: import('../features/local/NoticesPane').LocalNotice }>(`/api/local/${localId}/notices/${noticeId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  },
+  localNoticePublish(localId: string, noticeId: string) {
+    return request<{ notice: import('../features/local/NoticesPane').LocalNotice }>(`/api/local/${localId}/notices/${noticeId}/publish`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+  localNoticeUnpublish(localId: string, noticeId: string) {
+    return request<{ notice: import('../features/local/NoticesPane').LocalNotice }>(`/api/local/${localId}/notices/${noticeId}/unpublish`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+  localNoticeDelete(localId: string, noticeId: string) {
+    return request<{ ok: true }>(`/api/local/${localId}/notices/${noticeId}`, { method: 'DELETE' });
+  },
   localPresidents(localId: string, kind: 'active' | 'ob') {
     return request<{
       kind: 'active' | 'ob';

@@ -807,6 +807,10 @@ model Notice {
   title     String
   body      String?
   status    String    @default("DRAFT")
+  audience  NoticeAudience @default(ALL)
+  pinned    Boolean   @default(false)
+  publishedAt DateTime?
+  authorUserId String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -814,6 +818,13 @@ model Notice {
   local Local @relation(fields: [localId], references: [id])
 
   @@index([localId, deletedAt])
+  @@index([localId, status, publishedAt])
+}
+
+enum NoticeAudience {
+  ALL
+  YB
+  OB
 }
 
 enum DocumentKind {

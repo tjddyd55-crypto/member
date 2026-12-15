@@ -1,3 +1,8 @@
+## STEP18 (2026-12-16 KST)
+- #184(STEP16 P8-02·P8-04) develop 병합 `bd863c8`. #184 병합 후 Dev api 배포 `fc53993d`·gathering-admin `1f9e8da7` SUCCESS, `/health` 200 (01:54 KST). 운영 미적용.
+- 이 PR (STEP18): 오류·갭 보고서 `docs/gathering/step18-error-gap-report.md`. 기준선 lint·typecheck·전체 테스트(281+1044) PASS, 코드 기능 결함 없음. 남은 항목은 승인 대기·최종 QA·문서 정리·의존성 취약점(G-09).
+- STEP16–17 남은 항목: P7-03 BLOCKED(유료 EAS), P8-03 DEFERRED_TO_FINAL_QA, P8-05 BLOCKED(B-003).
+
 ## STEP16 4차 (2026-12-16 KST)
 - #183(STEP16 P8-01 `0d20e9f`) develop 병합 `790b7be`. #183 병합 후 Dev api 배포 `d03696ba`·gathering-admin `4ba23b71` SUCCESS, `/health` 200 (01:48 KST). 운영 미적용.
 - 이 PR (STEP16 / P8-02·P8-04): 운영 마이그레이션 리허설 문서 `docs/gathering/p802-migration-rehearsal.md`(로컬 임시 DB, 운영 DB 미접속, 24개 모두 추가형, 백업 복구 확인)와 배포 준비 보고서 `docs/gathering/p804-release-readiness.md`(승인 목록·체크리스트).

@@ -1,3 +1,8 @@
+## STEP16 3차 (2026-12-16 KST)
+- #182(STEP16 P7-02 `56d626e`) develop 병합 `2bb6dd4`. #182 병합 후 Dev api 배포 `3e163a04`·gathering-admin `0ddcb2a1` SUCCESS, `/health` 200 (2026-12-16 01:30 KST). 운영 미적용.
+- 이 PR (STEP16 / P8-01): 전체 회귀·권한·개인정보 점검. 합성 데이터 테스트 `apps/api/src/tests/regression-privacy-permission-p801.test.ts` 추가(비로그인·타 로컬·대기/정지 회원 거부, 일반 회원 관리자 기능 거부, 결혼기념일·배우자 생일 미저장, 배우자 생일 컬럼 미추가, 초대장 RSVP·앱 출석 별도 테이블). 마이그레이션 없음.
+- P7-03 Android/iOS 빌드 검증: BLOCKED(유료 EAS 빌드 별도 승인 필요).
+
 ## STEP16 2차 (2026-12-16 KST)
 - #181(STEP16 P7-01) develop 병합 `3a0c981`. 전역 하단 탭 로컬·모임·전체 일정·내 정보 추가. #181 병합 후 Dev api 배포 `412a1cc7`·gathering-admin `4f3e01d8` SUCCESS, `/health` 200 (2026-12-16 01:12 KST). 운영 미적용.
 - 이 PR (STEP16 / P7-02): 모바일 '내 정보'에 통합 요약(로컬 소속·회원 상태, 내 로컬 정보 수정 링크, 가입 모임 목록·내 역할) 추가. 로컬·모임 권한 충돌 테스트 `apps/api/src/tests/local-gathering-permission-conflict-s16.test.ts`(로컬 관리자≠모임 관리, 모임 회장·총무≠로컬 관리, 교차 접근 거부, 한쪽 자격 상실이 다른 쪽에 영향 없음). 마이그레이션 없음.

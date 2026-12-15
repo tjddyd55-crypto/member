@@ -19,7 +19,7 @@
 | 날짜(KST) | PR | 방법 | 결과 | 비고 |
 |---|---|---|---|---|
 | 2026-12-08 | #166 P6-01 | verify-wt + Actions | PASS (head `b7cc406`, run 47881812025) | Codex P2 2건·tsc TS7022 수정 후 병합 `b1d83e1`. Dev `api` `6787d787`·admin `11de48ad` SUCCESS, 마이그레이션 `20261215000000_local_bylaw_structure` 적용, `/health` 200(2026-12-08 02:51 KST) |
-| 2026-12-08 | P6-02 PDF 추출 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 마이그레이션 `20261216000000_local_bylaw_extract`, 가상 PDF만, 2016 본문 미수록 |
+| 2026-12-15 | #167 P6-02 PDF 추출 | verify-wt + Actions | PASS (head `a0a0490`, run 49503499410) | Codex P2 2건 수정 후 병합 `d842ff3`. Dev `api` `920c79ca`·admin `78515072` SUCCESS, 마이그레이션 `20261216000000_local_bylaw_extract` 적용, `/health` 200(18:12 KST). 이전 기록: 마이그레이션 `20261216000000_local_bylaw_extract`, 가상 PDF만, 2016 본문 미수록 |
 
 
 Bugbot: STEP12 전체 NOT_RUN(사용자 지시). NOT_RUN: dev 인증 API 호출, 모바일 시각 QA, Figma 픽셀 대조, S25 실기기, 운영/production·OTA.
@@ -844,3 +844,4 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - Railway jci-korea development `api` 배포 `7183acef`(develop `f200f77`) SUCCESS. 배포 로그: dev Postgres에 34개 마이그레이션 중 신규 1건 적용 완료. `GET https://api-development-46a6.up.railway.app/health` → 200 `{"ok":true}`.
 - production 환경·운영 DB는 건드리지 않음(운영 적용은 별도 승인·백업 후).
 - NOT_RUN: dev 서버 인증 호출(직책 API), 모바일 UI.
+| 2026-12-15 | P6-03 조항 검색·05 화면 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 마이그레이션 없음, 가상 데이터만 |

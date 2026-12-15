@@ -1,5 +1,14 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
+## STEP13 진행 (2026-12-15 KST)
+- develop 최신: #167(P6-02 PDF 추출 `d842ff3`, CI verify PASS head `a0a0490` run 49503499410). #167 병합 후 Dev `api` 배포 `920c79ca`·gathering-admin `78515072` SUCCESS, 마이그레이션 `20261216000000_local_bylaw_extract` 적용, `/health` 200(2026-12-15 18:12 KST). 운영 미적용.
+- **STEP12(PHASE 5 인계) 코드 DONE**: P5-01~P5-06(#157~#165).
+- 이 PR: STEP13 / P6-03 조항 검색 + 05 전자 정관 화면. 회원용 `GET /api/local/:localId/bylaws/current`·`/bylaws/search`(게시·현행 정관만, organization=ACTIVE|OB). 모바일 `/(app)/local/bylaws`: 현역/특우 탭, 조항 검색, 장 카드, 개정 이력(현행 버전·시행일). 홈 '정관 · 규정' 타일 연결. 마이그레이션 없음. 원본 PDF 보기는 P6-06 이후.
+- **다음 작업: P6-04** 로컬 공지. Bugbot 미사용.
+- **NOT_RUN**: P6-04~P6-07, dev 인증 호출, Figma 픽셀 대조, Bugbot, 운영/OTA.
+- **DEFERRED_TO_FINAL_QA**: 모바일 시각 QA, S25 실기기 테스트. 개발이 모두 끝난 뒤 QA STEP에서 한 번에 진행.
+- 병합 완료 worktree `p601`·`p602`·`p602b` 및 이 PR 병합 후 `p603` 재사용 금지.
+
 ## STEP13 진행 (2026-12-08 KST)
 - develop 최신: #166(P6-01 정관 구조 `b1d83e1`, CI verify PASS head `b7cc406` run 47881812025). #166 병합 후 Dev `api` 배포 `6787d787`(02:50:42 KST)·gathering-admin `11de48ad`(02:50:08 KST) SUCCESS, 마이그레이션 `20261215000000_local_bylaw_structure` 적용(02:50:23 KST), `/health` 200(2026-12-08 02:51 KST). 운영 미적용.
 - **STEP12(PHASE 5 인계) 코드 DONE**: P5-01~P5-06(#157~#165).

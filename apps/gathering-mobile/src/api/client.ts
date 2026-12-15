@@ -1428,6 +1428,16 @@ export const api = {
   localMe() {
     return request<LocalMeResponse>('/api/local/me');
   },
+  localBylawCurrent(localId: string, organization: 'ACTIVE' | 'OB') {
+    return request<import('../features/local/bylaws').BylawCurrent>(
+      `/api/local/${localId}/bylaws/current?organization=${organization}`,
+    );
+  },
+  localBylawSearch(localId: string, organization: 'ACTIVE' | 'OB', q: string) {
+    return request<import('../features/local/bylaws').BylawSearchResult>(
+      `/api/local/${localId}/bylaws/search?organization=${organization}&q=${encodeURIComponent(q)}`,
+    );
+  },
   localPresidents(localId: string, kind: 'active' | 'ob') {
     return request<{
       kind: 'active' | 'ob';

@@ -4,6 +4,9 @@
 
 PR마다 Bugbot 결과는 `TEST_RESULTS.md` 「Bugbot 기록」에 `RUN(once)` / `SKIPPED(사유)` / `NOT_RUN`으로 남긴다(D-21).
 
+## STEP14 / GLOBAL INVITATION 연동 (2026-12-16 KST)
+- #173~#177 및 INV-F PR develop 병합, GI #8·#9·#10 `chore/cleanup-legacy` 병합. STEP14 코드 DONE. 실기기 DEFERRED_TO_FINAL_QA.
+
 ## STEP13 / PHASE 6 정관·소통 (2026-12-08 KST)
 | 날짜(KST) | 항목 | 증빙 |
 |---|---|---|

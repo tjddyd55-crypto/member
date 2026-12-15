@@ -120,12 +120,24 @@ export const localNoticeRoutes: FastifyPluginAsync = async (app) => {
       where.status = 'PUBLISHED';
       where.audience = { in: visibleAudiences(await viewerMemberClass(access)) };
     }
-    const items = await prisma.notice.findMany({
-      where,
-      orderBy: [{ pinned: 'desc' }, { publishedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
-      take: query.limit,
-      select: noticeSelect,
-    });
+    const orderBy: Prisma.NoticeOrderByWithRelationInput[] = [
+      { pinned: 'desc' },
+      { publishedAt: { sort: 'desc', nulls: 'last' } },
+      { createdAt: 'desc' },
+    ];
+    if (canManage && !query.status) {
+      // 초안이 게시 공지 뒤로 밀려 limit 밖으로 사라지지 않도록 초안을 먼저 모두 준다.
+      const [drafts, published] = await Promise.all([
+        prisma.notice.findMany({
+          where: { ...where, status: 'DRAFT' },
+          orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }],
+          select: noticeSelect,
+        }),
+        prisma.notice.findMany({ where: { ...where, status: 'PUBLISHED' }, orderBy, take: query.limit, select: noticeSelect }),
+      ]);
+      return { items: [...drafts, ...published], canManage };
+    }
+    const items = await prisma.notice.findMany({ where, orderBy, take: query.limit, select: noticeSelect });
     return { items, canManage };
   });
 

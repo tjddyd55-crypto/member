@@ -1,5 +1,11 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
+## STEP15 2차 (2026-12-16 KST)
+- #179(STEP15-1 `616981f`) develop 병합. #179 병합 후 Dev api 배포 `a2059fc8`·gathering-admin `9526b5bc` SUCCESS, `/health` 200 (2026-12-16 00:43 KST). 운영 미적용. 추가형 마이그레이션 `20261223000000_local_subscription` dev 적용(자동 배포).
+- 이 PR (STEP15-2): 로컬 자료실·회원 사진·정관 PDF 새 업로드 시 이용권 만료/정지·50GB 초과면 409(기록 없는 기존 로컬은 기간으로 막지 않음, 읽기·삭제 유지). 모임 이용권 응답·관리자 모임 상세에 공통 정책(연 60,000원·50GB·초대장 무료·문자 별도) 추가, 관리자 모임 상세에 정책 문구. 모바일: 로컬 관리 '이용권·저장공간' 화면, 모임 설정 하단 이용권·저장공간 요약. 마이그레이션 없음.
+- **STEP15 코드 완료(develop)**. 실제 결제(PG·실결제·인앱결제 상품)는 BLOCKED(별도 승인). 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA.
+- **다음 작업: STEP 16–17** 로컬 PHASE 7–8 통합·QA.
+
 ## STEP15 진행 (2026-12-16 KST)
 - #178(STEP14 INV-F `ff958d1`) develop 병합. #178 병합 후 Dev api 배포 `e62c6746`·gathering-admin `c7b265e6` SUCCESS, `/health` 200 (2026-12-16 00:29 KST). 운영 미적용. STEP14 완료.
 - 이 PR (STEP15-1): 로컬 단체 이용권·저장공간 상태 API. 추가형 마이그레이션 `20261223000000_local_subscription`(`local_subscriptions`). `GET /api/local/:localId/subscription`(로컬 회원): 상태 UNSET/SCHEDULED/ACTIVE/EXPIRED/REVOKED, 만료, 사용량(로컬 FileObject 합산)·50GB 한도·초과 여부, 공통 정책(연 60,000원, 50GB, 초대장 무료, 문자 별도). 기록이 없는 기존 로컬은 UNSET으로 제한하지 않음. `POST /api/local/admin/:localId/subscription`: 운영자 비밀 수동 부여(1년, 멱등). 실제 결제 연동 없음.

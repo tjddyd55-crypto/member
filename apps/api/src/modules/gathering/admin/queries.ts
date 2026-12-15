@@ -1,4 +1,4 @@
-import { STORAGE_QUOTA_BYTES, type AdminCapability } from '@member/gathering-domain';
+import { ORGANIZATION_PLAN_POLICY, STORAGE_QUOTA_BYTES, type AdminCapability } from '@member/gathering-domain';
 import { AppError } from '../../../lib/errors.js';
 import { prisma } from '../../../lib/prisma.js';
 import { loadBillableUsage } from '../storage/usage.js';
@@ -152,6 +152,7 @@ async function presentGroup(groupId: string, showContact: boolean) {
     },
     usedBytes: usage.mediaBytes + usage.receiptBytes + usage.otherBytes,
     quotaBytes: subscription ? Number(subscription.storageQuotaBytes) : STORAGE_QUOTA_BYTES,
+    policy: ORGANIZATION_PLAN_POLICY,
     lastActivityAt: later(group.updatedAt, latestAudit?.createdAt ?? null).toISOString(),
   };
 }

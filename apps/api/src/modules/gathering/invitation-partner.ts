@@ -108,8 +108,15 @@ export async function createInvitationLaunch(actorId: string, groupId: string, r
     });
     if (!existing) throw new AppError(404, 'INVITATION_NOT_FOUND', '초대장을 찾을 수 없습니다.');
     if (existing.status === 'ARCHIVED') throw new AppError(409, 'INVITATION_ARCHIVED', '보관된 초대장입니다.');
+    if (body.eventId && existing.eventId && body.eventId !== existing.eventId) {
+      throw new AppError(409, 'INVITATION_EVENT_MISMATCH', '초대장이 다른 행사에 연결되어 있습니다.');
+    }
     invitationId = existing.id;
     eventId = body.eventId ?? existing.eventId;
+    if (body.eventId && !existing.eventId) {
+      await buildPrefill(groupId, body.eventId);
+      await prisma.gatheringInvitation.update({ where: { id: existing.id }, data: { eventId: body.eventId } });
+    }
     scope = 'invitation:edit';
   } else {
     invitationId = '';
@@ -189,7 +196,7 @@ export async function consumeInvitationLaunch(partnerHeader: string | undefined,
   if (!partnerHeader || !safeEqual(partnerHeader, cfg.secret)) {
     throw new AppError(401, 'GI_PARTNER_UNAUTHORIZED', '파트너 인증에 실패했습니다.');
   }
-  const { token } = z.object({ token: z.string().min(20).max(8000) }).strict().parse(rawBody ?? {});
+  const { token } = z.object({ token: z.string().min(20).max(32000) }).strict().parse(rawBody ?? {});
   let claims: LaunchClaims;
   try {
     claims = jwt.verify(token, cfg.secret, {

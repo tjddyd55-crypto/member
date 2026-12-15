@@ -112,6 +112,45 @@ export type GatheringInvitationLaunch = {
   free: true;
 };
 
+export type GatheringInvitationRecipientCandidate = {
+  membershipId: string;
+  displayName: string;
+  phoneMasked: string | null;
+  hasPhone: boolean;
+};
+
+export type GatheringInvitationRecipientView = {
+  id: string;
+  kind: 'MEMBER' | 'EXTERNAL';
+  displayName: string;
+  membershipId: string | null;
+  giRecipientId: string | null;
+  revokedAt: string | null;
+  tokenIssuedAt: string | null;
+  hasResponded: boolean;
+  attendance: 'yes' | 'no' | 'maybe' | null;
+  guestCount: number | null;
+  createdAt: string;
+};
+
+export type GatheringInvitationRsvpSummary = {
+  yes: number;
+  no: number;
+  maybe: number;
+  invitedResponded: number;
+  invitedPending: number;
+  publicResponded: number;
+  updatedAt: string | null;
+};
+
+export type GatheringInvitationSmsQuote = {
+  billableCount: number;
+  excluded: Array<{ recipientId: string; reason: string }>;
+  estimatedCost: number | null;
+  costNote: string;
+  provider: 'mock' | 'disabled';
+};
+
 export type AddressSearchItem = {
   postalCode: string;
   roadAddress: string;
@@ -981,6 +1020,72 @@ export const api = {
     return request<GatheringInvitationLaunch>(
       `/api/gathering/groups/${groupId}/invitations/launch`,
       { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  listInvitationRecipientCandidates(groupId: string, invitationId: string) {
+    return request<{ items: GatheringInvitationRecipientCandidate[] }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/recipients/candidates`,
+    );
+  },
+  addInvitationRecipients(
+    groupId: string,
+    invitationId: string,
+    body: { all?: true; membershipIds?: string[]; externals?: Array<{ name: string }> },
+  ) {
+    return request<{ createdCount: number; createdIds: string[] }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/recipients`,
+      { method: 'POST', body: JSON.stringify(body) },
+    );
+  },
+  listInvitationRecipients(groupId: string, invitationId: string) {
+    return request<{ items: GatheringInvitationRecipientView[] }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/recipients`,
+    );
+  },
+  createInvitationRecipientLinks(groupId: string, invitationId: string) {
+    return request<{ items: Array<{ recipientId: string; link: string | null; skipped: string | null }> }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/recipients/links`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+  },
+  revokeInvitationRecipient(groupId: string, invitationId: string, recipientId: string) {
+    return request<{ ok: true }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/recipients/${recipientId}/revoke`,
+      { method: 'POST', body: JSON.stringify({}) },
+    );
+  },
+  getInvitationShare(groupId: string, invitationId: string) {
+    return request<{ publicUrl: string | null; shareText: string }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/share`,
+    );
+  },
+  logInvitationShare(groupId: string, invitationId: string) {
+    return request<{ ok: true }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/share/log`,
+      { method: 'POST', body: JSON.stringify({ channel: 'LINK' }) },
+    );
+  },
+  putInvitationPublicUrl(groupId: string, invitationId: string, publicUrl: string) {
+    return request<{ publicUrl: string }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/public-url`,
+      { method: 'PUT', body: JSON.stringify({ publicUrl }) },
+    );
+  },
+  quoteInvitationSms(groupId: string, invitationId: string, recipientIds: string[]) {
+    return request<GatheringInvitationSmsQuote>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/sms/quote`,
+      { method: 'POST', body: JSON.stringify({ recipientIds }) },
+    );
+  },
+  sendInvitationSms(groupId: string, invitationId: string, recipientIds: string[]) {
+    return request<{ status: 'MOCK_SENT'; billableCount: number; provider: string }>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/sms/send`,
+      { method: 'POST', body: JSON.stringify({ recipientIds, confirmed: true }) },
+    );
+  },
+  getInvitationRsvpSummary(groupId: string, invitationId: string) {
+    return request<GatheringInvitationRsvpSummary>(
+      `/api/gathering/groups/${groupId}/invitations/${invitationId}/rsvp-summary`,
     );
   },
   events(

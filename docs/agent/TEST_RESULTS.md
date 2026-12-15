@@ -845,4 +845,5 @@ GitHub Actions `ci`(테스트·타입 검사·린트·빌드)는 기존대로 �
 - production 환경·운영 DB는 건드리지 않음(운영 적용은 별도 승인·백업 후).
 - NOT_RUN: dev 서버 인증 호출(직책 API), 모바일 UI.
 | 2026-12-15 | #168 P6-03 조항 검색·05 화면 | verify-wt + Actions | PASS (head `79909db`, run 49508424168) | Codex P2 2건 수정 후 병합 `c0d255d`. Dev `api` `a508bb93`·admin `e6377564` SUCCESS, 신규 마이그레이션 없음, `/health` 200(18:40 KST) |
-| 2026-12-15 | P6-04 로컬 공지 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 마이그레이션 `20261217000000_local_notice_audience`, 가상 데이터만 |
+| 2026-12-15 | #169 P6-04 로컬 공지 | verify-wt + Actions | PASS (head `5d2c5ea`, run 49512714675) | Codex P2 1건 수정 후 병합 `f10027e`. Dev `api` `a19f1527`·admin `df7c3fa2` SUCCESS, 마이그레이션 `20261217000000_local_notice_audience` 적용, `/health` 200(19:02 KST) |
+| 2026-12-15 | P6-05 로컬 일정·전체 일정 | verify-wt + Actions | 이 PR 검증·병합 후 기록 | 마이그레이션 `20261218000000_local_event_description`, 가상 데이터만 |

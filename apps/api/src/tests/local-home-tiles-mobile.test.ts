@@ -58,7 +58,7 @@ describe('local-home-tiles · 승인 홈 그리드', () => {
     });
     expect(resolveLocalHomeTileTarget('schedule')).toEqual({
       kind: 'route',
-      href: '/(app)/local/notices',
+      href: '/(app)/local/schedule',
     });
     const comingSoon: LocalHomeGridTileId[] = ['documents', 'about'];
     for (const id of comingSoon) {

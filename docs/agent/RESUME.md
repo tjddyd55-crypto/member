@@ -1,3 +1,9 @@
+## STEP16 4차 (2026-12-16 KST)
+- #183(STEP16 P8-01 `0d20e9f`) develop 병합 `790b7be`. #183 병합 후 Dev api 배포 `d03696ba`·gathering-admin `4ba23b71` SUCCESS, `/health` 200 (01:48 KST). 운영 미적용.
+- 이 PR (STEP16 / P8-02·P8-04): 운영 마이그레이션 리허설 문서 `docs/gathering/p802-migration-rehearsal.md`(로컬 임시 DB, 운영 DB 미접속, 24개 모두 추가형, 백업 복구 확인)와 배포 준비 보고서 `docs/gathering/p804-release-readiness.md`(승인 목록·체크리스트).
+- P7-03 BLOCKED(유료 EAS 빌드 승인 필요). P8-03 DEFERRED_TO_FINAL_QA. P8-05 BLOCKED(B-003).
+- **STEP16 남은 항목**: P7-03(승인 대기), P8-03(최종 QA 때), P8-05(B-003). 다음: STEP 17.
+
 ## STEP16 3차 (2026-12-16 KST)
 - #182(STEP16 P7-02 `56d626e`) develop 병합 `2bb6dd4`. #182 병합 후 Dev api 배포 `3e163a04`·gathering-admin `0ddcb2a1` SUCCESS, `/health` 200 (2026-12-16 01:30 KST). 운영 미적용.
 - 이 PR (STEP16 / P8-01): 전체 회귀·권한·개인정보 점검. 합성 데이터 테스트 `apps/api/src/tests/regression-privacy-permission-p801.test.ts` 추가(비로그인·타 로컬·대기/정지 회원 거부, 일반 회원 관리자 기능 거부, 결혼기념일·배우자 생일 미저장, 배우자 생일 컬럼 미추가, 초대장 RSVP·앱 출석 별도 테이블). 마이그레이션 없음.

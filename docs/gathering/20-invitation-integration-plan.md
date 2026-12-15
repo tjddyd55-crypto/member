@@ -405,3 +405,7 @@ t138u로 해소된 항목: INV-OPEN-3 → INV-D11(별도 기록·나란히 표�
 - P7-01 (#181): gathering-mobile 전역 하단 탭 로컬·모임·전체 일정·내 정보. 특정 모임 내부 화면은 기존 모임 하단 탭 유지.
 - P7-02: '내 정보' 통합 요약(로컬 소속·상태, 가입 모임·역할). 로컬·모임 권한은 독립이며 충돌 테스트로 확인. 초대장 RSVP·앱 출석 데이터는 변경 없음.
 - 남은 항목: P7-03, P8-01·P8-02·P8-04. 실기기·시각 QA는 DEFERRED_TO_FINAL_QA.
+
+
+## STEP16 상태 (2026-12-16 KST)
+- P8-01 전체 회귀·권한·개인정보 테스트 DONE(#183). P8-02 마이그레이션 리허설·P8-04 배포 준비 보고서: [p802](./p802-migration-rehearsal.md), [p804](./p804-release-readiness.md). P7-03 BLOCKED(유료 EAS 승인), P8-03 DEFERRED_TO_FINAL_QA, P8-05 BLOCKED(B-003).

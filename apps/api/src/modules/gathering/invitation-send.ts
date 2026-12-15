@@ -8,7 +8,9 @@ import { assertGatheringWritable } from './entitlement.js';
 import { requireGatheringUserId } from './http.js';
 import { partnerConfig } from './invitation-partner.js';
 import {
+  giGetPublicLink,
   giGroupStorage,
+  giPartnerApiConfig,
   giRegisterRecipients,
   giRevokeRecipient,
   requireGiPartnerApi,
@@ -57,6 +59,36 @@ function assertInviteManage(access: GroupAccess) {
 function assertInviteManageOrGroupSettings(access: GroupAccess) {
   if (access.permissions.includes('INVITE_MANAGE') || access.permissions.includes('GROUP_SETTINGS')) return;
   throw new AppError(403, 'FORBIDDEN', '이 모임에서 해당 작업을 할 권한이 없습니다.');
+}
+
+/// STEP14: GI 파트너 공개 링크 조회로 publicUrl이 비어 있으면 자동 저장한다. 기존(수동) 값은 덮어쓰지 않는다.
+async function autoSyncPublicUrl<T extends { id: string; publicUrl: string | null; status: string }>(invitation: T): Promise<T> {
+  if (invitation.publicUrl?.trim()) return invitation;
+  const cfg = giPartnerApiConfig();
+  if (!cfg?.publicBaseUrl) return invitation;
+  let link;
+  try {
+    link = await giGetPublicLink(cfg, invitation.id);
+  } catch {
+    return invitation;
+  }
+  if (!link?.published || !link.sharePath) return invitation;
+  let candidate: string;
+  try {
+    candidate = validatePublicUrlInput(cfg.publicBaseUrl + link.sharePath);
+  } catch {
+    return invitation;
+  }
+  const publish = invitation.status === 'DRAFT' || invitation.status === 'LINKED';
+  const res = await prisma.gatheringInvitation.updateMany({
+    where: { id: invitation.id, OR: [{ publicUrl: null }, { publicUrl: '' }] },
+    data: { publicUrl: candidate, ...(publish ? { status: 'PUBLISHED' as const } : {}) },
+  });
+  if (res.count === 0) {
+    const fresh = await prisma.gatheringInvitation.findUnique({ where: { id: invitation.id } });
+    return (fresh as unknown as T) ?? invitation;
+  }
+  return { ...invitation, publicUrl: candidate, status: publish ? 'PUBLISHED' : invitation.status };
 }
 
 function appendTokenToPublicUrl(publicUrl: string, token: string): string {
@@ -252,7 +284,7 @@ export async function createRecipientLinks(actorId: string, groupId: string, inv
   const access = await requireGroupMember(actorId, groupId);
   assertInviteManage(access);
   await assertGatheringWritable(prisma, groupId);
-  const invitation = await requireInvitation(groupId, invitationId);
+  const invitation = await autoSyncPublicUrl(await requireInvitation(groupId, invitationId));
   if (!invitation.publicUrl?.trim()) {
     throw new AppError(409, 'INVITATION_NOT_PUBLISHED', '공개 링크가 있어야 수신자 링크를 만들 수 있습니다.');
   }
@@ -328,7 +360,7 @@ export async function revokeInvitationRecipient(
 export async function getInvitationShare(actorId: string, groupId: string, invitationId: string) {
   const access = await requireGroupMember(actorId, groupId, 'read');
   assertInviteManage(access);
-  const invitation = await requireInvitation(groupId, invitationId);
+  const invitation = await autoSyncPublicUrl(await requireInvitation(groupId, invitationId));
   const publicUrl = invitation.publicUrl?.trim() || null;
   const shareText = publicUrl
     ? `모임 초대장을 확인해 주세요.\n${publicUrl}`
@@ -677,6 +709,16 @@ export const gatheringInvitationSendRoutes: FastifyPluginAsync = async (app) => 
   app.post('/api/gathering/groups/:groupId/invitations/:invitationId/share/log', auth, async (request) => {
     const p = inviteParams.parse(request.params);
     return logInvitationShare(requireGatheringUserId(request), p.groupId, p.invitationId, request.body);
+  });
+
+  app.post('/api/gathering/groups/:groupId/invitations/:invitationId/public-url/sync', auth, async (request) => {
+    const p = inviteParams.parse(request.params);
+    const actorId = requireGatheringUserId(request);
+    const access = await requireGroupMember(actorId, p.groupId);
+    assertInviteManage(access);
+    await assertGatheringWritable(prisma, p.groupId);
+    const invitation = await autoSyncPublicUrl(await requireInvitation(p.groupId, p.invitationId));
+    return { publicUrl: invitation.publicUrl?.trim() || null };
   });
 
   app.put('/api/gathering/groups/:groupId/invitations/:invitationId/public-url', auth, async (request) => {

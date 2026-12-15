@@ -1,6 +1,9 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
 ## STEP14 진행 (2026-12-15 KST)
+- #175(STEP14 INV-D `f8080b0`) develop 병합. #175 병합 후 Dev api 배포 `c396cf13`·gathering-admin `51b9656b` SUCCESS, `/health` 200 (2026-12-15 23:51 KST). 운영 미적용.
+- GI #10 (`chore/cleanup-legacy` 병합 `7fc7ee2`): 파트너 초대장 공개 링크 조회 `GET /api/partner/jci/invitations/:jciInvitationId/public-link`(서버 시크릿, 읽기 전용, 마이그레이션 없음).
+- 이 PR: 공개 링크 자동 전달. 공유 조회·수신자 링크 생성 시 publicUrl이 비어 있으면 GI 공개 링크를 조회해 자동 저장(기존 수동 값은 덮어쓰지 않음). `POST .../public-url/sync` 추가. 수동 붙여넣기(`PUT .../public-url`)는 대체 수단으로 유지. 마이그레이션 없음.
 - #174(STEP14 INV-C2) develop 병합 `150c9ff`. #174 병합 후 Dev api 배포 `9eaa4244`·gathering-admin `4d513358` SUCCESS, `/health` 200 (2026-12-15 22:51 KST). 운영 미적용.
 - GI #8 (INV-GI 1차, `chore/cleanup-legacy` 병합 `a57fd50`): JCI 파트너 SSO·무료 entitlement·템플릿 ORGANIZATION_02_JCI 직행·launch consume.
 - GI #9 (INV-GI 2차, 병합 `1570482`): 수신자 토큰·RSVP 웹훅·단체 storage 보고 API. GI dev Backend `649e4a49`·Frontend `81daaa02` SUCCESS.

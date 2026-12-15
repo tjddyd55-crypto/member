@@ -1088,6 +1088,11 @@ export const api = {
       `/api/gathering/groups/${groupId}/invitations/${invitationId}/rsvp-summary`,
     );
   },
+  getEventInvitationRsvpSummary(groupId: string, eventId: string) {
+    return request<GatheringInvitationRsvpSummary>(
+      '/api/gathering/groups/' + groupId + '/events/' + eventId + '/invitation-rsvp-summary',
+    );
+  },
   events(
     groupId: string,
     from: string,

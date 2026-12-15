@@ -1475,10 +1475,12 @@ export const api = {
   localNoticeDelete(localId: string, noticeId: string) {
     return request<{ ok: true }>(`/api/local/${localId}/notices/${noticeId}`, { method: 'DELETE' });
   },
-  localSchedule(localId: string) {
-    return request<{ items: import('../features/local/SchedulePane').ScheduleItem[] }>(`/api/local/${localId}/schedule`);
+  localSchedule(localId: string, range?: { from: string; to: string }) {
+    const q = range ? `?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : '';
+    return request<{ items: import('../features/local/SchedulePane').ScheduleItem[] }>(`/api/local/${localId}/schedule${q}`);
   },
-  localEvents(localId: string) {
+  localEvents(localId: string, range?: { from: string; to: string }) {
+    const q = range ? `?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : '';
     return request<{
       items: {
         id: string;
@@ -1490,7 +1492,7 @@ export const api = {
         status: string;
       }[];
       canManage: boolean;
-    }>(`/api/local/${localId}/events`);
+    }>(`/api/local/${localId}/events${q}`);
   },
   localEventCreate(
     localId: string,

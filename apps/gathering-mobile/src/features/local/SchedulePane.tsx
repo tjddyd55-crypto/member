@@ -53,8 +53,25 @@ export function parseKstInput(value: string): string | null {
   if (!m) return null;
   const utc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) - KST_OFFSET_MS;
   const check = new Date(utc + KST_OFFSET_MS);
-  if (check.getUTCMonth() !== Number(m[2]) - 1 || check.getUTCDate() !== Number(m[3])) return null;
+  if (
+    check.getUTCMonth() !== Number(m[2]) - 1 ||
+    check.getUTCDate() !== Number(m[3]) ||
+    check.getUTCHours() !== Number(m[4]) ||
+    check.getUTCMinutes() !== Number(m[5])
+  )
+    return null;
   return new Date(utc).toISOString();
+}
+
+/** KST 기준 monthOffset만큼 이동한 달의 [시작, 다음 달 시작) ISO 범위 */
+export function kstMonthRange(monthOffset: number, now = new Date()): { from: string; to: string; label: string } {
+  const kst = new Date(now.getTime() + KST_OFFSET_MS);
+  const y = kst.getUTCFullYear();
+  const m = kst.getUTCMonth() + monthOffset;
+  const from = Date.UTC(y, m, 1) - KST_OFFSET_MS;
+  const to = Date.UTC(y, m + 1, 1) - KST_OFFSET_MS;
+  const start = new Date(Date.UTC(y, m, 1));
+  return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), label: start.getUTCFullYear() + '년 ' + (start.getUTCMonth() + 1) + '월' };
 }
 
 export function formatKstInput(value: string | null): string {
@@ -70,6 +87,7 @@ export function SchedulePane() {
   const [gateMessage, setGateMessage] = useState<string | null>(null);
   const [gateLoading, setGateLoading] = useState(true);
   const [tab, setTab] = useState<'ALL' | 'LOCAL'>('ALL');
+  const [monthOffset, setMonthOffset] = useState(0);
 
   const [items, setItems] = useState<ScheduleItem[]>([]);
   const [canManage, setCanManage] = useState(false);
@@ -108,18 +126,21 @@ export function SchedulePane() {
     void loadLocal();
   }, [loadLocal]);
 
+  const monthRange = kstMonthRange(monthOffset);
+
   const fetchList = useCallback(async () => {
     if (!localId) return;
     const current = ++seq.current;
+    const range = { from: monthRange.from, to: monthRange.to };
     setStatus('loading');
     setMessage('');
     try {
       if (tab === 'ALL') {
-        const result = await api.localSchedule(localId);
+        const result = await api.localSchedule(localId, range);
         if (current !== seq.current) return;
         setItems(result.items);
       } else {
-        const result = await api.localEvents(localId);
+        const result = await api.localEvents(localId, range);
         if (current !== seq.current) return;
         setCanManage(result.canManage);
         setItems(
@@ -138,7 +159,7 @@ export function SchedulePane() {
         );
       }
       if (tab === 'ALL') {
-        const local = await api.localEvents(localId);
+        const local = await api.localEvents(localId, range);
         if (current !== seq.current) return;
         setCanManage(local.canManage);
       }
@@ -148,7 +169,7 @@ export function SchedulePane() {
       setMessage(errorMessage(error));
       setStatus('error');
     }
-  }, [localId, tab]);
+  }, [localId, tab, monthRange.from, monthRange.to]);
 
   useEffect(() => {
     if (gateLoading || gateMessage || !localId) return;
@@ -303,11 +324,23 @@ export function SchedulePane() {
         </View>
       ) : null}
 
+      <View style={styles.monthRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel="이전 달" onPress={() => setMonthOffset((v) => v - 1)} style={styles.secondaryButton}>
+          <Text style={styles.linkLabel}>‹ 이전 달</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="이번 달로" onPress={() => setMonthOffset(0)}>
+          <Text style={styles.monthLabel}>{monthRange.label}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="다음 달" onPress={() => setMonthOffset((v) => v + 1)} style={styles.secondaryButton}>
+          <Text style={styles.linkLabel}>다음 달 ›</Text>
+        </Pressable>
+      </View>
+
       {notice ? <Text style={styles.errorText}>{notice}</Text> : null}
       {status === 'loading' && items.length === 0 ? <LoadingState /> : null}
       {status === 'error' ? <ErrorState message={message} onRetry={() => void fetchList()} /> : null}
       {status === 'ready' && items.length === 0 ? (
-        <EmptyState title="표시할 일정이 없습니다." description="최근 30일부터 이후 일정이 이곳에 표시됩니다." />
+        <EmptyState title="이 달에 표시할 일정이 없습니다." description="이전 달·다음 달로 옮겨 볼 수 있습니다." />
       ) : null}
 
       {status !== 'error'
@@ -386,6 +419,8 @@ const styles = StyleSheet.create({
   textarea: { minHeight: 90, textAlignVertical: 'top' },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   dayGroup: { gap: 8 },
+  monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  monthLabel: { color: LOCAL_COLORS.navy, fontWeight: '700', fontSize: 16, padding: 8 },
   dayLabel: { color: LOCAL_COLORS.navy, fontWeight: '700' },
   card: { backgroundColor: LOCAL_COLORS.paper, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: LOCAL_COLORS.line, gap: 4 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },

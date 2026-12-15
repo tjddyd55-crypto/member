@@ -1,3 +1,4 @@
+import { assertLocalUploadAllowed } from './subscription.js';
 import { randomBytes } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -55,6 +56,7 @@ export const localDocumentVersionFileRoutes: FastifyPluginAsync = async (app) =>
     if (body.sizeBytes > BYLAW_PDF_MAX_BYTES) {
       throw new AppError(413, 'FILE_TOO_LARGE', '파일 크기가 허용 범위를 벗어났습니다.');
     }
+    await assertLocalUploadAllowed(localId, body.sizeBytes);
     await loadVersion(localId, request.params.documentId, request.params.versionId);
     assertGatheringStorageConfigured();
     const storage = currentObjectStorage();

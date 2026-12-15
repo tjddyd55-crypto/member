@@ -22,6 +22,7 @@ export type GroupItem = {
   subscription: { id: string | null; status: string; source: string | null; startsAt: string | null; expiresAt: string | null };
   usedBytes: number;
   quotaBytes: number;
+  policy?: { annualFeeWon: number; storageQuotaBytes: number; invitationFree: boolean; smsBilledSeparately: boolean };
   lastActivityAt: string;
 };
 

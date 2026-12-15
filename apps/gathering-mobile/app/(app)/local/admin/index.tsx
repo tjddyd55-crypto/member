@@ -33,6 +33,13 @@ const MENU = [
   },
 ] as const;
 
+const PLAN_MENU = {
+  id: 'plan',
+  title: '이용권·저장공간',
+  subtitle: '이용 상태·만료일·50GB 사용량',
+  href: '/(app)/local/admin/plan' as const,
+};
+
 const SMS_MENU = {
   id: 'sms',
   title: '문자 보내기',
@@ -119,7 +126,7 @@ export default function LocalAdminHubScreen() {
   return (
     <Screen header={header} scroll={false}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {[...(showSmsMenu ? [SMS_MENU] : []), ...MENU].map((item) => (
+        {[PLAN_MENU, ...(showSmsMenu ? [SMS_MENU] : []), ...MENU].map((item) => (
           <Pressable
             key={item.id}
             accessibilityRole="button"

@@ -21,7 +21,7 @@
 | 12 | 로컬 PHASE 5(인계) | P5-01~P5-06 | DONE(코드·CI·dev 배포, 2026-12-08) · dev 인증 호출·모바일 시각·S25·Figma 픽셀 대조·Bugbot NOT_RUN |
 | 13 | 로컬 PHASE 6(정관·소통) | P6-01~P6-07 | DONE(코드) — #166~#171 및 P6-07 PR. 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA |
 | 14 | GLOBAL INVITATION 연동 | INV-C/D/E/F/GI | DONE(코드·CI·dev 배포) — #173~#177 및 INV-F PR, GI #8·#9·#10. 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA |
-| 15 | 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합 | — | TODO |
+| 15 | 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합 | #179, STEP15-2 PR | DONE(코드·CI·dev 배포) — 실제 결제 BLOCKED(별도 승인) · 실기기 DEFERRED_TO_FINAL_QA |
 | 16–17 | 로컬 PHASE 7–8 통합·QA | P7, P8 | TODO |
 | 18–20 | 오류 보고서·수정·재검증 | — | TODO |
 | 21–26 | main·운영 반영, Android/iOS 정식 빌드, 스토어 심사·출시, 최종 보고 | REL | TODO (각 단계 별도 승인) |

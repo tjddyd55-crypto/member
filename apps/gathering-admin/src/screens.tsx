@@ -150,6 +150,7 @@ export function GroupPage({ role }: { role: 'SUPER_ADMIN' | 'ADMIN' }) {
     <section>
       <h1>{group.name}</h1>
       <p data-quota={group.quotaBytes} data-suspended={group.suspended ? '1' : '0'} data-source={group.subscription.source ?? ''}>{group.subscription.status} {group.suspended ? '· 정지' : ''} · 만료 {when(group.subscription.expiresAt)} · {group.usedBytes}/{group.quotaBytes}</p>
+      <p data-plan-policy={group.policy?.annualFeeWon ?? ''}>정책: 단체당 연 {(group.policy?.annualFeeWon ?? 60000).toLocaleString('ko-KR')}원 · 저장공간 단체당 {((group.policy?.storageQuotaBytes ?? 50000000000) / 1000000000)}GB · 초대장 무료 · 문자 별도 요금</p>
       <ErrorText error={error} />
       {notice ? <p>{notice}</p> : null}
       <div className="tabs">

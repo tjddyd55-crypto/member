@@ -1,3 +1,4 @@
+import { assertLocalUploadAllowed } from './subscription.js';
 import { randomBytes } from 'node:crypto';
 import {
   SIGNED_URL_TTL_SECONDS,
@@ -383,6 +384,7 @@ export const localMemberPhotoRoutes: FastifyPluginAsync = async (app) => {
     if (!access.memberProfileId) throw profileNotLinked();
     await requireLinkedProfile(request.params.localId, access.memberProfileId);
     const body = uploadUrlBody.parse(request.body);
+    await assertLocalUploadAllowed(request.params.localId, body.size);
     return createMemberPhotoUploadUrl(
       request.params.localId,
       access.memberProfileId,

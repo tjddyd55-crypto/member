@@ -1195,6 +1195,7 @@ export const api = {
       uploadsAllowed: boolean;
       usedBytes: number;
       quotaBytes: number;
+      policy?: { annualFeeWon: number; storageQuotaBytes: number; invitationFree: boolean; smsBilledSeparately: boolean };
     }>(`/api/gathering/groups/${groupId}/subscription`);
   },
   storage(groupId: string) {

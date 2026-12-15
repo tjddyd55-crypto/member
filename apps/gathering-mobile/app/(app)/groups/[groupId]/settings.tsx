@@ -6,6 +6,7 @@ import { api } from '../../../../src/api/client';
 import { ErrorState, LoadingState, Screen, Title } from '../../../../src/design/ui';
 import { useInvalidatedRefresh } from '../../../../src/state/useInvalidatedRefresh';
 import { theme } from '../../../../src/theme';
+import { PlanSummary } from '../../../../src/features/group/settings/PlanSummary';
 import { BasicSection } from '../../../../src/features/group/settings/BasicSection';
 import { MembersSection } from '../../../../src/features/group/settings/MembersSection';
 import { OfficersSection } from '../../../../src/features/group/settings/OfficersSection';
@@ -77,6 +78,7 @@ export default function GroupSettingsScreen() {
           {active === 'basic' ? <BasicSection groupId={groupId} /> : null}
           {active === 'officers' ? <OfficersSection groupId={groupId} /> : null}
           {active === 'members' ? <MembersSection groupId={groupId} /> : null}
+          <PlanSummary groupId={groupId} />
         </View>
       ) : null}
     </Screen>

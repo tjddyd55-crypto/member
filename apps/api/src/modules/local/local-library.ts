@@ -1,3 +1,4 @@
+import { assertLocalUploadAllowed } from './subscription.js';
 import { randomBytes } from 'node:crypto';
 import type { NoticeAudience, Prisma } from '@prisma/client';
 import type { FastifyPluginAsync } from 'fastify';
@@ -334,6 +335,7 @@ export const localLibraryRoutes: FastifyPluginAsync = async (app) => {
     if (body.sizeBytes > fileLimitBytes()) {
       throw new AppError(413, 'FILE_TOO_LARGE', '파일 크기가 허용 범위를 벗어났습니다.');
     }
+    await assertLocalUploadAllowed(localId, body.sizeBytes);
     const format = documentFormat(body.name, body.mimeType);
     await assertFolderLocation(localId, body.folderId);
     assertGatheringStorageConfigured();

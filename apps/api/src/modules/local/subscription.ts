@@ -106,3 +106,18 @@ export async function grantLocalSubscription(actorUserId: string, localId: strin
     annualFeeWon: ORGANIZATION_PLAN_POLICY.annualFeeWon,
   };
 }
+
+const BLOCK_MESSAGE: Record<string, string> = {
+  EXPIRED: '로컬 이용 기간이 끝나 새 파일을 올릴 수 없습니다. 기존 자료는 볼 수 있습니다.',
+  REVOKED: '로컬 이용권이 정지되어 새 파일을 올릴 수 없습니다. 기존 자료는 볼 수 있습니다.',
+  QUOTA_EXCEEDED: '저장공간(50GB)이 부족해 새 파일을 올릴 수 없습니다. 기존 자료는 볼 수 있습니다.',
+};
+
+/** STEP15: 새 업로드 전에 로컬 이용권·용량을 확인한다. 기록 없는 기존 로컬(UNSET)은 기간으로 막지 않는다. 읽기·삭제는 막지 않는다. */
+export async function assertLocalUploadAllowed(localId: string, additionalBytes: number, now = new Date()) {
+  const view = await readLocalSubscription(localId, now);
+  let reason: string | null = null;
+  if (view.status === 'EXPIRED' || view.status === 'REVOKED') reason = view.status;
+  else if (view.usedBytes + Math.max(0, additionalBytes) > view.quotaBytes) reason = 'QUOTA_EXCEEDED';
+  if (reason) throw new AppError(409, reason === 'QUOTA_EXCEEDED' ? 'QUOTA_EXCEEDED' : reason === 'REVOKED' ? 'SUSPENDED' : 'ENTITLEMENT_REQUIRED', BLOCK_MESSAGE[reason] ?? '새 파일을 올릴 수 없습니다.');
+}

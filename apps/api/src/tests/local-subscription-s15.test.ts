@@ -63,6 +63,14 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+const uploadLibrary = () =>
+  app.inject({
+    method: 'POST',
+    url: `/api/local/${localId}/library/files/upload-url`,
+    headers: memberHeaders,
+    payload: { name: 'a.pdf', mimeType: 'application/pdf', sizeBytes: 1000 },
+  });
+
 describe('STEP15 로컬 이용권·저장공간', () => {
   it('기록 없는 기존 로컬은 UNSET·제한 없음, 정책 60,000원·50GB·초대장 무료·문자 별도', async () => {
     const res = await read();
@@ -114,4 +122,23 @@ describe('STEP15 로컬 이용권·저장공간', () => {
     expect(b.uploadsAllowed).toBe(false);
     expect(b.writeBlockedReason).toBe('QUOTA_EXCEEDED');
   });
+  it('만료·용량 초과 시 자료실 새 업로드 409, 기록 없으면 통과', async () => {
+    await prisma.localMembership.updateMany({ where: { localId, userId: userIds[0] }, data: { role: 'LOCAL_OWNER' } });
+    await prisma.fileObject.deleteMany({ where: { localId } });
+    await prisma.localSubscription.deleteMany({ where: { localId } });
+    const base = await uploadLibrary();
+    expect(base.statusCode).not.toBe(409);
+    await prisma.localSubscription.create({
+      data: { localId, status: 'ACTIVE', source: 'PAID', startsAt: new Date('2024-01-01'), expiresAt: new Date('2025-01-01') },
+    });
+    const expired = await uploadLibrary();
+    expect(expired.statusCode).toBe(409);
+    expect(expired.json().error.code).toBe('ENTITLEMENT_REQUIRED');
+    await prisma.localSubscription.updateMany({ where: { localId }, data: { expiresAt: new Date(Date.now() + 86400_000), storageQuotaBytes: 500n } });
+    const over = await uploadLibrary();
+    expect(over.statusCode).toBe(409);
+    expect(over.json().error.code).toBe('QUOTA_EXCEEDED');
+    expect((await read()).statusCode).toBe(200);
+  });
+
 });

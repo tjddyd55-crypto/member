@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import {
+  ORGANIZATION_PLAN_POLICY,
   STORAGE_QUOTA_BYTES,
   billableStorageBytes,
   formalTermExpiry,
@@ -71,6 +72,7 @@ export async function readSubscription(userId: string, groupId: string) {
     usedBytes: billableStorageBytes(usage),
     suspended: !writes.allowed && writes.reason === 'SUSPENDED',
     uploadsAllowed: writes.allowed,
+    policy: ORGANIZATION_PLAN_POLICY,
   };
 }
 

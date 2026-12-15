@@ -298,3 +298,6 @@ API(기존 `apps/api/src/tests` 방식, 테스트 DB):
 
 ## STEP16 상태 (2026-12-16 KST)
 - P8-01 전체 회귀·권한·개인정보 테스트 DONE(#183). P8-02 마이그레이션 리허설·P8-04 배포 준비 보고서: [p802](./p802-migration-rehearsal.md), [p804](./p804-release-readiness.md). P7-03 BLOCKED(유료 EAS 승인), P8-03 DEFERRED_TO_FINAL_QA, P8-05 BLOCKED(B-003).
+
+## STEP18–20 (2026-12-16 KST)
+- 오류·갭 보고서와 수정·재검증 결과: [step18-error-gap-report](./step18-error-gap-report.md). 코드 결함 없음, 문서 정정 2건, 재검증 PASS.

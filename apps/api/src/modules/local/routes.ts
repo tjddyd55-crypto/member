@@ -29,6 +29,7 @@ import { localEventRoutes } from './events.js';
 import { localLibraryRoutes } from './local-library.js';
 import { localSmsRoutes } from './sms.js';
 import { localDocumentVersionFileRoutes } from './document-version-file.js';
+import { localSubscriptionRoutes } from './subscription-routes.js';
 import { parseAddressSearchQuery, searchAddresses } from './address-search.js';
 
 type LocalRoute = { Params: { localId: string } };
@@ -73,6 +74,7 @@ export const gatheringLocalRoutes: FastifyPluginAsync = async (app) => {
   await app.register(localLibraryRoutes);
   await app.register(localSmsRoutes);
   await app.register(localDocumentVersionFileRoutes);
+  await app.register(localSubscriptionRoutes);
 
   const auth = { preHandler: [app.authenticateGathering] };
   const joinLimiter = new SlidingWindowLimiter(30, 60_000);

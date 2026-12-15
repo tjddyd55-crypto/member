@@ -84,6 +84,7 @@ export type { TransferItem, TransferState } from './transfer.js';
 export { subscriptionExpiry, subscriptionNoticeDedupeKey, subscriptionNoticeWindow } from './subscription.js';
 export {
   FORMAL_ANNUAL_FEE_WON,
+  ORGANIZATION_PLAN_POLICY,
   TRIAL_DAYS,
   canOpenTrial,
   evaluateEntitlement,

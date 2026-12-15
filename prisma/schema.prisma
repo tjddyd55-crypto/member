@@ -124,6 +124,7 @@ model Local {
   libraryFiles         LocalLibraryFile[]
   smsConsents          LocalSmsConsent[]
   smsBatches           LocalSmsBatch[]
+  subscriptions        LocalSubscription[]
   documents            Document[]
   documentVersions     DocumentVersion[]
   documentArticles     DocumentArticle[]
@@ -2412,4 +2413,38 @@ model GatheringInvitationLaunch {
   user  User           @relation("GatheringInvitationLaunchUser", fields: [userId], references: [id])
 
   @@index([groupId, createdAt])
+}
+
+// STEP15: 로컬 JC 단체 이용권. 추가형. 기록이 없는 기존 로컬은 제한하지 않는다(grandfathered).
+enum LocalSubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+enum LocalSubscriptionSource {
+  PAID
+  COMPLIMENTARY
+  TRIAL
+}
+
+model LocalSubscription {
+  id                String                  @id @default(cuid())
+  localId           String
+  status            LocalSubscriptionStatus
+  source            LocalSubscriptionSource
+  approvedByUserId  String?
+  approvedAt        DateTime?
+  startsAt          DateTime?
+  expiresAt         DateTime?
+  storageQuotaBytes BigInt                  @default(50000000000)
+  note              String?
+  idempotencyKey    String?                 @unique
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  local Local @relation(fields: [localId], references: [id])
+
+  @@index([localId, status])
+  @@map("local_subscriptions")
 }

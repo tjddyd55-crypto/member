@@ -1,5 +1,12 @@
 # RESUME — 작업 재개용 (가장 먼저 읽을 파일)
 
+## STEP15 진행 (2026-12-16 KST)
+- #178(STEP14 INV-F `ff958d1`) develop 병합. #178 병합 후 Dev api 배포 `e62c6746`·gathering-admin `c7b265e6` SUCCESS, `/health` 200 (2026-12-16 00:29 KST). 운영 미적용. STEP14 완료.
+- 이 PR (STEP15-1): 로컬 단체 이용권·저장공간 상태 API. 추가형 마이그레이션 `20261223000000_local_subscription`(`local_subscriptions`). `GET /api/local/:localId/subscription`(로컬 회원): 상태 UNSET/SCHEDULED/ACTIVE/EXPIRED/REVOKED, 만료, 사용량(로컬 FileObject 합산)·50GB 한도·초과 여부, 공통 정책(연 60,000원, 50GB, 초대장 무료, 문자 별도). 기록이 없는 기존 로컬은 UNSET으로 제한하지 않음. `POST /api/local/admin/:localId/subscription`: 운영자 비밀 수동 부여(1년, 멱등). 실제 결제 연동 없음.
+- **BLOCKED(메모)**: 실제 결제(PG 키·실결제·인앱결제 상품 등록)는 별도 승인.
+- **STEP15 남은 항목**: 로컬 만료·용량 초과 시 새 업로드 차단, 모임 이용권 응답에 정책·GI 용량 표시, 모바일·관리자 표시 화면, 문서 상태 갱신.
+- **DEFERRED_TO_FINAL_QA**: 실기기·모바일 시각 QA.
+
 ## STEP14 진행 (2026-12-16 KST)
 - #177(STEP14 INV-E `203fe93`) develop 병합. #177 병합 후 Dev api 배포 `6f3a7f72`·gathering-admin `fce3db85` SUCCESS, `/health` 200 (2026-12-16 00:21 KST). 운영 미적용. 행사 상세에 초대장 응답·앱 출석 나란히 표시.
 - 이 PR (STEP14 / INV-F): 자동 시나리오 테스트 `apps/api/src/tests/gathering-invitation-invf.test.ts`(시나리오 1·3·4·5·6·7·8·9·10·11, 공개 링크 자동 전달 포함). 시나리오 2·12는 GI 쪽, 13은 실기기(DEFERRED_TO_FINAL_QA).

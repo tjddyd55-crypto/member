@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { ApiError, api } from '../../api/client';
@@ -24,10 +24,18 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '정관을 불러오지 못했습니다.';
 }
 
-function NodeText({ node }: { node: BylawNode }) {
+function NodeText({ node, nested = false }: { node: BylawNode; nested?: boolean }) {
   const text = [node.title, node.body].filter(Boolean).join(' ');
-  if (!text) return null;
-  return <Text style={styles.paragraph}>{text}</Text>;
+  const children = node.children ?? [];
+  if (!text && children.length === 0) return null;
+  return (
+    <View style={nested ? styles.nested : undefined}>
+      {text ? <Text style={styles.paragraph}>{text}</Text> : null}
+      {children.map((child) => (
+        <NodeText key={child.id} node={child} nested />
+      ))}
+    </View>
+  );
 }
 
 function ArticleBlock({ article }: { article: BylawNode }) {
@@ -96,6 +104,8 @@ export function BylawsPane() {
   const [searching, setSearching] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [notice, setNotice] = useState('');
+  const currentSeq = useRef(0);
+  const searchSeq = useRef(0);
 
   const loadLocal = useCallback(async () => {
     setGateLoading(true);
@@ -127,12 +137,16 @@ export function BylawsPane() {
 
   const fetchCurrent = useCallback(async () => {
     if (!localId) return;
+    const seq = ++currentSeq.current;
     setStatus('loading');
     setMessage('');
     try {
-      setCurrent(await loadCurrentBylaw(localId, organization));
+      const result = await loadCurrentBylaw(localId, organization);
+      if (seq !== currentSeq.current) return;
+      setCurrent(result);
       setStatus('ready');
     } catch (error) {
+      if (seq !== currentSeq.current) return;
       setMessage(errorMessage(error));
       setStatus('error');
       setCurrent(null);
@@ -141,6 +155,8 @@ export function BylawsPane() {
 
   useEffect(() => {
     if (gateLoading || gateMessage || !localId) return;
+    searchSeq.current += 1;
+    setSearching(false);
     setHits(null);
     setSubmitted('');
     setQuery('');
@@ -153,20 +169,25 @@ export function BylawsPane() {
     const q = query.trim();
     if (!localId) return;
     if (!q) {
+      searchSeq.current += 1;
+      setSearching(false);
       setHits(null);
       setSubmitted('');
       return;
     }
+    const seq = ++searchSeq.current;
     setSearching(true);
     setNotice('');
     try {
       const result = await searchBylaw(localId, organization, q);
+      if (seq !== searchSeq.current) return;
       setHits(result.items);
       setSubmitted(q);
     } catch (error) {
+      if (seq !== searchSeq.current) return;
       setNotice(errorMessage(error));
     } finally {
-      setSearching(false);
+      if (seq === searchSeq.current) setSearching(false);
     }
   }, [localId, organization, query]);
 
@@ -237,6 +258,8 @@ export function BylawsPane() {
             <Pressable
               accessibilityRole="button"
               onPress={() => {
+                searchSeq.current += 1;
+                setSearching(false);
                 setHits(null);
                 setSubmitted('');
                 setQuery('');
@@ -347,6 +370,7 @@ const styles = StyleSheet.create({
   article: { gap: 4, paddingTop: 6 },
   articleTitle: { color: LOCAL_COLORS.ink, fontWeight: '700' },
   paragraph: { color: LOCAL_COLORS.ink, lineHeight: 20 },
+  nested: { paddingLeft: 12, gap: 4 },
   resultHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   resultLabel: { color: LOCAL_COLORS.ink, fontWeight: '600' },
   hit: {

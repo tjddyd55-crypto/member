@@ -78,7 +78,6 @@ export function parseBylawPages(
           effectiveOn: effectiveOnFromMatch(effective[1]!, effective[2]!, effective[3]!),
           isTransitional: false,
         });
-        continue;
       }
 
       const supplement = line.match(SUPPLEMENT_RE);

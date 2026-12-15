@@ -180,6 +180,9 @@ async function runExtractJob(
   try {
     const { pages } = await extractPdfPageTexts(pdfBuffer, body.pageFrom, body.pageTo);
     const parsed = parseBylawPages(pages);
+    if (!parsed.articles.some((draft) => draft.nodeKind === 'ARTICLE' || draft.nodeKind === 'SUPPLEMENT')) {
+      throw new AppError(422, 'DOCUMENT_EXTRACT_EMPTY', '추출된 조항이 없어 기존 내용을 변경하지 않았습니다.');
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       await tx.documentArticle.deleteMany({ where: { localId, documentId, versionId } });

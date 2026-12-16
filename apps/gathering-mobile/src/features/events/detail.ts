@@ -25,6 +25,7 @@ export function eventActions(permissions: readonly string[]) {
     edit: permissions.includes('EVENT_MANAGE'),
     finance: permissions.includes('FINANCE_WRITE'),
     receipt: permissions.includes('RECEIPT_WRITE'),
+    invitations: permissions.includes('INVITE_MANAGE'),
     // Server link managers are PRESIDENT / SECRETARY, the existing event editors.
     uploadLink: permissions.includes('EVENT_MANAGE'),
   };

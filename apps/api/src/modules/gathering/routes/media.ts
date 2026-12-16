@@ -25,6 +25,7 @@ import {
 import {
   createMediaFolder,
   createUploadLink,
+  getOrCreateUploadLinkUrl,
   listUploadLinks,
   listPublicMedia,
   downloadPublicMedia,
@@ -294,6 +295,12 @@ export const gatheringMediaRoutes: FastifyPluginAsync = async (app) => {
     const params = groupParams.parse(request.params);
     const body = linkBody.parse(request.body);
     return createUploadLink(requireGatheringUserId(request), params.groupId, body);
+  });
+
+  app.post('/api/gathering/groups/:groupId/upload-link', auth, async (request) => {
+    const params = groupParams.parse(request.params);
+    const body = linkBody.parse(request.body);
+    return getOrCreateUploadLinkUrl(requireGatheringUserId(request), params.groupId, body);
   });
 
   app.get('/api/gathering/groups/:groupId/upload-links', auth, async (request) => {

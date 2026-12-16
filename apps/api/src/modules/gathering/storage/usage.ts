@@ -5,12 +5,14 @@ type UsageDb = Prisma.TransactionClient | PrismaClient;
 
 export async function loadBillableUsage(db: UsageDb, groupId: string, now: Date): Promise<StorageUsage> {
   const pendingSince = new Date(now.getTime() - UPLOAD_INTENT_TTL_MS);
-  const [media, receipts, documents] = await Promise.all([
+  const [media, receipts, documents, invitationRow] = await Promise.all([
     sumBytes(db, 'media', groupId, pendingSince),
     sumBytes(db, 'receipt', groupId, pendingSince),
     sumBytes(db, 'document', groupId, pendingSince),
+    db.gatheringInvitationStorageReport.findUnique({ where: { groupId }, select: { bytes: true } }),
   ]);
-  return { mediaBytes: media, receiptBytes: receipts, otherBytes: documents };
+  const invitationBytes = invitationRow ? Number(invitationRow.bytes) : 0;
+  return { mediaBytes: media, receiptBytes: receipts, otherBytes: documents + invitationBytes };
 }
 
 export async function loadGroupQuotaBytes(db: UsageDb, groupId: string, now = new Date()) {

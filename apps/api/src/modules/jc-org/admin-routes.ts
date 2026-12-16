@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import {
   adminDistricts,
+  adminLocal,
   adminLocals,
   adminOrgHistory,
   adminReview,
@@ -14,12 +15,40 @@ import {
   localPatch,
   moveAdminLocal,
   saveAdminOrg,
+  setAdminLocalService,
   setAdminOrgStatus,
 } from './admin.js';
 import { assertAdminCsrf, requireAdminSession } from '../gathering/admin/service.js';
 
+import {
+  appointLocalOwner, appointOwnerBody, localOwner, localOwnerCandidates, ownerCandidatesQuery, revokeLocalOwner,
+  revokeOwnerBody,
+} from './local-owner.js';
+import {
+  approveEmergencyHandoverRequest,
+  cancelEmergencyHandoverRequestByAdmin,
+  createEmergencyHandoverRequestByAdmin,
+  listEmergencyHandovers,
+  rejectEmergencyHandoverRequest,
+} from '../local/emergency-handover.js';
+
 const prefix = '/api/gathering-admin/jc-orgs';
 const id = z.object({ id: z.string().cuid() });
+const emergencyCreateBody = z
+  .object({
+    nomineeMembershipId: z.string().cuid(),
+    reason: z.string().trim().min(1).max(500),
+  })
+  .strict();
+const emergencyDecisionBody = z
+  .object({
+    decisionNote: z.string().trim().min(1).max(500),
+  })
+  .strict();
+const emergencyRequestId = z.object({
+  id: z.string().cuid(),
+  requestId: z.string().cuid(),
+});
 const target = id.extend({
   type: z
     .enum(['districts', 'locals', 'district', 'local', 'DISTRICT', 'LOCAL'])
@@ -65,6 +94,67 @@ export function registerJcOrgAdminRoutes(
   app.get(`${prefix}/locals`, async (request) => {
     await authorize(request);
     return { items: await adminLocals(localFilters.parse(request.query)) };
+  });
+  app.get(`${prefix}/locals/:id`, async (request) => {
+    await authorize(request);
+    return { local: await adminLocal(id.parse(request.params).id) };
+  });
+  app.get(`${prefix}/locals/:id/owner-candidates`, async (request) => {
+    await authorize(request);
+    return localOwnerCandidates(id.parse(request.params).id, ownerCandidatesQuery.parse(request.query));
+  });
+  app.get(`${prefix}/locals/:id/owner`, async (request) => {
+    await authorize(request);
+    return localOwner(id.parse(request.params).id);
+  });
+  app.post(`${prefix}/locals/:id/owner`, async (request) => {
+    const actor = await authorize(request, true);
+    return appointLocalOwner(actor, id.parse(request.params).id, appointOwnerBody.parse(request.body));
+  });
+  app.post(`${prefix}/locals/:id/owner/revoke`, async (request) => {
+    const actor = await authorize(request, true);
+    return revokeLocalOwner(actor, id.parse(request.params).id, revokeOwnerBody.parse(request.body));
+  });
+
+  app.get(`${prefix}/locals/:id/emergency-handovers`, async (request) => {
+    await authorize(request);
+    return listEmergencyHandovers(id.parse(request.params).id);
+  });
+  app.post(`${prefix}/locals/:id/emergency-handovers`, async (request, reply) => {
+    const actor = await authorize(request, true);
+    const localId = id.parse(request.params).id;
+    const body = emergencyCreateBody.parse(request.body);
+    const result = await createEmergencyHandoverRequestByAdmin(
+      actor,
+      localId,
+      body.nomineeMembershipId,
+      body.reason,
+    );
+    return reply.code(201).send(result);
+  });
+  app.post(`${prefix}/locals/:id/emergency-handovers/:requestId/cancel`, async (request) => {
+    const actor = await authorize(request, true);
+    const params = emergencyRequestId.parse(request.params);
+    return cancelEmergencyHandoverRequestByAdmin(actor, params.id, params.requestId);
+  });
+  app.post(`${prefix}/locals/:id/emergency-handovers/:requestId/approve`, async (request) => {
+    const actor = await authorize(request, true);
+    const params = emergencyRequestId.parse(request.params);
+    const body = emergencyDecisionBody.parse(request.body);
+    return approveEmergencyHandoverRequest(actor, params.id, params.requestId, body.decisionNote);
+  });
+  app.post(`${prefix}/locals/:id/emergency-handovers/:requestId/reject`, async (request) => {
+    const actor = await authorize(request, true);
+    const params = emergencyRequestId.parse(request.params);
+    const body = emergencyDecisionBody.parse(request.body);
+    return rejectEmergencyHandoverRequest(actor, params.id, params.requestId, body.decisionNote);
+  });
+  app.patch(`${prefix}/locals/:id/service`, async (request) => {
+    const actor = await authorize(request, true);
+    const body = z.object({ enabled: z.boolean(), note }).parse(request.body);
+    return {
+      local: await setAdminLocalService(actor, id.parse(request.params).id, body.enabled, body.note),
+    };
   });
   app.post(`${prefix}/locals`, async (request, reply) => {
     const actor = await authorize(request, true);

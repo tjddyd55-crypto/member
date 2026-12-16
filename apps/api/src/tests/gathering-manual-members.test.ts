@@ -678,7 +678,7 @@ describe('앱 미가입 회원', () => {
       readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
     const row = source('gathering-mobile/src/features/group/CompactMemberRow.tsx');
     const members = source('gathering-mobile/app/(app)/groups/[groupId]/index.tsx');
-    const manage = source('gathering-mobile/app/(app)/groups/[groupId]/manage.tsx');
+    const manage = source('gathering-mobile/src/features/group/settings/MembersSection.tsx');
     const admin = source('gathering-admin/src/screens.tsx');
     expect(row).toContain('앱 미가입');
     expect(row).toMatch(/fontSize:\s*19/);

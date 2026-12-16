@@ -3,6 +3,7 @@ import {
   buildGatheringFinanceReceiptKey,
   buildGatheringObjectKey,
   buildGatheringSponsorshipKey,
+  buildLocalMemberPhotoKey,
   buildMemberBookProfileKey,
   ObjectKeyError,
 } from './object-key.js';
@@ -39,6 +40,14 @@ describe('저장 키', () => {
     expect(buildMemberBookProfileKey({ prefixEnv: 'dev', userId: 'user1', objectId: 'face1' })).toBe(
       'dev/member-book/profiles/user1/face1',
     );
+    expect(
+      buildLocalMemberPhotoKey({
+        prefixEnv: 'dev',
+        localId: 'loc1',
+        memberProfileId: 'prof1',
+        objectId: 'obj1',
+      }),
+    ).toBe('dev/local/loc1/member-photos/prof1/obj1');
   });
 
   it('접두사나 식별자에 경로 이탈이 있으면 거절한다', () => {

@@ -36,3 +36,6 @@ export const GatheringAuditAction = {
 
 export const RECOVERY_CODE_COUNT = 5;
 export const DEFAULT_INVITE_HOURS = 24 * 7;
+export const STABLE_INVITE_EXPIRES_AT = new Date('2099-12-31T23:59:59.999Z');
+export const STABLE_INVITE_PREFIX = 'gathering-invite-link:v1:';
+export const STABLE_UPLOAD_LINK_PREFIX = 'gathering-upload-link:v1:';

@@ -46,6 +46,8 @@ export {
   buildGatheringFolderObjectKey,
   buildGatheringObjectKey,
   buildGatheringSponsorshipKey,
+  buildLocalLibraryObjectKey,
+  buildLocalMemberPhotoKey,
   buildMemberBookProfileKey,
   ObjectKeyError,
 } from './object-key.js';
@@ -67,6 +69,13 @@ export {
   validateMediaUpload,
 } from './media-policy.js';
 export type { MediaFolder, MediaKind, MediaRejectionCode, MediaValidation } from './media-policy.js';
+export {
+  MEMBER_PHOTO_MAX_BYTES,
+  MEMBER_PHOTO_MIME_TYPES,
+  validateMemberPhotoCrop,
+  validateMemberPhotoUpload,
+} from './member-photo-policy.js';
+export type { MemberPhotoRejectionCode, MemberPhotoValidation } from './member-photo-policy.js';
 export { canonicalJson } from './canonical.js';
 export { applyHandover, handoverAck } from './handover.js';
 export type { HandoverAck, HandoverAction, HandoverStatus } from './handover.js';
@@ -75,6 +84,7 @@ export type { TransferItem, TransferState } from './transfer.js';
 export { subscriptionExpiry, subscriptionNoticeDedupeKey, subscriptionNoticeWindow } from './subscription.js';
 export {
   FORMAL_ANNUAL_FEE_WON,
+  ORGANIZATION_PLAN_POLICY,
   TRIAL_DAYS,
   canOpenTrial,
   evaluateEntitlement,

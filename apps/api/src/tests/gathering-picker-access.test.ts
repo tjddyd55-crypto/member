@@ -18,7 +18,7 @@ describe('system Photo Picker access', () => {
     expect(await canOpenMediaPicker(platform, request)).toBe(true);
     expect(request).toHaveBeenCalledTimes(2);
   });
-  it.each(['src/features/media/MediaPane.tsx', 'src/features/finance/FinancePanes.tsx'])(
+  it.each(['src/features/media/MediaPane.tsx', 'src/features/finance/event-receipt-pane.tsx'])(
     'guards picker access in %s',
     (file) => {
       const source = readFileSync(new URL(file, mobile), 'utf8');

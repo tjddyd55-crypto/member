@@ -8,9 +8,13 @@ import { gatheringAuthRoutes } from './auth.js';
 import { gatheringFinanceRoutes } from './finance.js';
 import { gatheringHandoverRoutes } from './handover.js';
 import { gatheringGroupRoutes } from './groups.js';
+import { gatheringInvitationRoutes } from '../invitation-partner.js';
+import { gatheringInvitationSendRoutes } from '../invitation-send.js';
+import { gatheringInvitationRsvpWebhookRoute } from '../invitation-rsvp-webhook-route.js';
 import { gatheringMediaRoutes } from './media.js';
 import { gatheringScheduleRoutes } from './schedule.js';
 import { gatheringSubscriptionRoutes } from './subscription.js';
+import { gatheringLocalRoutes } from '../../local/routes.js';
 
 export const gatheringRoutes: FastifyPluginAsync = async (app) => {
   app.decorate('authenticateGathering', async (request: FastifyRequest, _reply: FastifyReply) => {
@@ -30,12 +34,17 @@ export const gatheringRoutes: FastifyPluginAsync = async (app) => {
   await app.register(gatheringAuthRoutes);
   await app.register(gatheringAccountRoutes);
   await app.register(gatheringGroupRoutes);
+  await app.register(gatheringInvitationRoutes);
+  await app.register(gatheringInvitationRsvpWebhookRoute);
+  await app.register(gatheringInvitationSendRoutes);
   await app.register(gatheringScheduleRoutes);
   await app.register(gatheringMediaRoutes);
   await app.register(gatheringDocumentRoutes);
   await app.register(gatheringFinanceRoutes);
   await app.register(gatheringSubscriptionRoutes);
   await app.register(gatheringHandoverRoutes);
+  // 로컬 권한 guard 는 같은 모임 로그인(authenticateGathering)을 공유한다.
+  await app.register(gatheringLocalRoutes);
 };
 
 declare module 'fastify' {

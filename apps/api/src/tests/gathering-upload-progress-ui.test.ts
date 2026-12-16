@@ -26,7 +26,7 @@ describe('업로드 진행 화면 구조', () => {
     expect(bar).toContain('theme.colors.primary.default');
   });
   it('영수증도 같은 진행 막대와 장수를 표시한다', () => {
-    const finance = source('features/finance/FinancePanes.tsx');
+    const finance = source('features/finance/event-receipt-pane.tsx');
     expect(finance).toContain('<ProgressBar percent={progress.percent}');
     expect(finance).toContain('영수증 {progress.index}/{progress.count}장');
   });

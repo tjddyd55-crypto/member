@@ -1,0 +1,127 @@
+name: Cursor 개발 지시문
+description: GPT/사용자가 작성한 개발 지시문을 Cursor 자동 실행용으로 등록합니다. 작성이 끝나면 cursor-ready 라벨을 붙이세요.
+title: "[Cursor] "
+labels: ["cursor-draft"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        이 양식의 각 항목 제목(### 제목)은 자동화 게이트가 그대로 읽습니다. 제목을 바꾸지 마세요.
+        API나 GPT로 Issue를 만들 때는 `.github/cursor/ISSUE_FORMAT.md`의 마크다운 형식을 그대로 사용하세요.
+        해당 없는 항목은 비워 두지 말고 `없음`이라고 적습니다.
+        위험도 높음, 사용자 승인 필요, 운영 배포 요청은 GitHub Actions의 cursor-approval 환경 검토로만 승인합니다.
+        ChatGPT/GPT는 승인 댓글을 달거나 환경 검토를 승인하지 마세요. `/cursor-approve` 만으로는 실행되지 않습니다.
+  - type: input
+    id: project
+    attributes:
+      label: 프로젝트명
+      placeholder: 예) tech-asset-library
+    validations:
+      required: true
+  - type: input
+    id: task_title
+    attributes:
+      label: 작업 제목
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 작업 목적
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 현재 문제점
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: 상세 개발 요구사항
+    validations:
+      required: true
+  - type: textarea
+    id: uiux
+    attributes:
+      label: UI/UX 요구사항
+      description: 없으면 `없음`
+    validations:
+      required: true
+  - type: textarea
+    id: database
+    attributes:
+      label: 데이터베이스 변경사항
+      description: 없으면 `없음`. 스키마·마이그레이션·운영 데이터 변경은 위험도 높음입니다.
+    validations:
+      required: true
+  - type: textarea
+    id: allowed_scope
+    attributes:
+      label: 수정 허용 범위
+      description: 수정해도 되는 경로/파일
+    validations:
+      required: true
+  - type: textarea
+    id: forbidden_scope
+    attributes:
+      label: 수정 금지 범위
+      description: 절대 수정하면 안 되는 경로/파일/설정
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: 권한 및 보안 요구사항
+      description: 없으면 `없음`
+    validations:
+      required: true
+  - type: textarea
+    id: prerequisites
+    attributes:
+      label: 선행 작업 및 관련 Issue
+      description: 선행 Issue/PR은 `#번호`로 적습니다. 열려 있거나 병합되지 않았으면 실행하지 않습니다. 없으면 `없음`
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: 테스트 요구사항
+    validations:
+      required: true
+  - type: textarea
+    id: done_criteria
+    attributes:
+      label: 완료 판단 기준
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: 위험도
+      options:
+        - 낮음 (risk-low)
+        - 중간 (risk-medium)
+        - 높음 (risk-high)
+    validations:
+      required: true
+  - type: dropdown
+    id: approval
+    attributes:
+      label: 사용자 승인 필요 여부
+      options:
+        - 아니오
+        - 예
+    validations:
+      required: true
+  - type: dropdown
+    id: deploy
+    attributes:
+      label: 배포 허용 여부
+      options:
+        - 배포 금지 (PR까지만)
+        - 개발 환경까지 허용
+        - 운영 배포 허용 (사용자 승인 필수)
+    validations:
+      required: true

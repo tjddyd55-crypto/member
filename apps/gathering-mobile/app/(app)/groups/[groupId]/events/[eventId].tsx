@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { api, ApiError } from '../../../../../src/api/client';
+import { EventInvitationRsvpPane } from '../../../../../src/features/invitations/EventInvitationRsvpPane';
 import { DocumentsPane } from '../../../../../src/features/documents/DocumentsPane';
 import { EventFinancePane } from '../../../../../src/features/finance/FinancePanes';
 import { MediaPane } from '../../../../../src/features/media/MediaPane';
@@ -46,6 +47,7 @@ import {
   type EventTab,
 } from '../../../../../src/features/events/detail';
 import { theme } from '../../../../../src/theme';
+import { groupHomeHref } from '../../../../../src/features/group/app-menu';
 
 export default function EventDetailScreen() {
   const params = useLocalSearchParams<{ groupId: string; eventId: string; tab?: string }>();
@@ -214,7 +216,9 @@ function EventDetail({
             accessibilityLabel="뒤로"
             style={styles.back}
             onPress={() =>
-              router.canGoBack() ? router.back() : router.replace(`/(app)/groups/${groupId}`)
+              router.canGoBack()
+                ? router.back()
+                : router.replace(groupHomeHref(groupId, `/groups/${groupId}/events/${eventId}`))
             }
           >
             <Text style={styles.backLabel}>←</Text>
@@ -325,6 +329,21 @@ function EventDetail({
               <Text style={styles.endedLabel}>종료된 일정</Text>
             ) : null}
             <Body>{attendanceSummary(event.counts)}</Body>
+            {actions.invitations ? (
+              <EventInvitationRsvpPane groupId={groupId} eventId={eventId} appCounts={event.counts} />
+            ) : null}
+            {actions.invitations ? (
+              <Button
+                label="초대장"
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(app)/groups/[groupId]/invitations',
+                    params: { groupId, eventId },
+                  })
+                }
+              />
+            ) : null}
             {event.status === 'SCHEDULED' && !ended ? (
               <View style={styles.attendance}>
                 {ATTENDANCE_OPTIONS.map((item) => (
@@ -480,10 +499,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.text.primary,
   },
   content: {
-    backgroundColor: theme.colors.bg.subtle,
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
-    padding: 12,
+    paddingVertical: 12,
     marginTop: -theme.layout.horizontalGutter,
     gap: 12,
   },

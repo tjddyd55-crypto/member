@@ -9,7 +9,7 @@ const source = (path: string) =>
 
 describe('PR32 회귀', () => {
   it('부분 업로드 결과의 파일명·재시도 안내를 읽기 오류와 분리해 refresh 뒤에도 표시한다', () => {
-    const pane = source('finance/FinancePanes.tsx').split('export function EventFinancePane')[1];
+    const pane = source('finance/event-receipt-pane.tsx');
     const read = pane.slice(pane.indexOf('const read ='), pane.indexOf('const load ='));
     const attach = pane.slice(pane.indexOf('const attach ='), pane.indexOf('const showReceipt ='));
     expect(pane).toContain("const [receiptUploadMessage, setReceiptUploadMessage] = useState('')");

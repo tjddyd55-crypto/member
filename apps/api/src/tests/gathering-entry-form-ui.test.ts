@@ -33,8 +33,8 @@ describe('내역 추가 화면 (HA-09)', () => {
     expect(entrySource).toContain('직접 입력');
   });
 
-  it('저장 중복 방지 saving 가드를 쓴다', () => {
-    expect(entrySource).toMatch(/if\s*\(\s*saving\s*\)\s*return/);
+  it('저장 중복 방지 savingRef·saving 가드를 쓴다', () => {
+    expect(entrySource).toMatch(/savingRef\.current/);
     expect(entrySource).toContain('loading={saving}');
   });
 

@@ -44,29 +44,31 @@ describe('행사 상세 조회 로직', () => {
     ]);
   });
   it.each([
-    ['PRESIDENT', true, true, true, true],
-    ['SECRETARY', true, false, false, true],
-    ['TREASURER', false, true, true, false],
-    ['EXECUTIVE', false, false, false, false],
-    ['MEMBER', false, false, false, false],
+    ['PRESIDENT', true, true, true, true, true],
+    ['SECRETARY', true, false, false, true, true],
+    ['TREASURER', false, true, true, false, false],
+    ['EXECUTIVE', false, false, false, false, false],
+    ['MEMBER', false, false, false, false, false],
   ] as const)(
     '%s의 버튼은 기존 서버 권한만 사용한다',
-    (role, edit, finance, receipt, uploadLink) => {
+    (role, edit, finance, receipt, uploadLink, invitations) => {
       expect(eventActions(permissionsForRoles([role as GatheringRole]))).toEqual({
         edit,
         finance,
         receipt,
         uploadLink,
+        invitations,
       });
     },
   );
   it('권한이 없으면 모든 관리 버튼을 숨기며 복수 역할은 합산한다', () => {
-    expect(Object.values(eventActions([]))).toEqual([false, false, false, false]);
+    expect(Object.values(eventActions([]))).toEqual([false, false, false, false, false]);
     expect(eventActions(permissionsForRoles(['SECRETARY', 'TREASURER']))).toEqual({
       edit: true,
       finance: true,
       receipt: true,
       uploadLink: true,
+      invitations: true,
     });
   });
   it('회계연도는 행사/결제 날짜의 기간으로 판정하고 미개설은 허용하지 않는다', () => {

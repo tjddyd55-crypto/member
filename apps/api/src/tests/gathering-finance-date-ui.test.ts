@@ -40,10 +40,10 @@ describe('거래 편집의 한국 달력 날짜', () => {
   );
   it('편집 모달은 원래 시각 대신 KST 달력 날짜로 프리필한다', () => {
     const source = readFileSync(
-      new URL('../../../gathering-mobile/src/features/finance/FinancePanes.tsx', import.meta.url),
+      new URL('../../../gathering-mobile/src/features/finance/AccountingMainPane.tsx', import.meta.url),
       'utf8',
     );
-    expect(source).toContain('setPaidOn(calendarDateFromPaidAt(item.paidAt))');
+    expect(source).toContain('calendarDateFromPaidAt(selected.paidAt)');
     expect(source).not.toContain('setPaidOn(new Date(item.paidAt))');
   });
 });

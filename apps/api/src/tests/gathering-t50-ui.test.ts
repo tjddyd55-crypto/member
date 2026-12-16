@@ -43,7 +43,7 @@ describe('t50 compact UX', () => {
     expect(albums).toContain('{albumCardDate(event.startsAt)} · 사진');
   });
   it('officers use role rows, reusable picker, confirmation and toast', () => {
-    const officers = source('app/(app)/groups/[groupId]/officers.tsx');
+    const officers = source('src/features/group/settings/OfficersSection.tsx');
     for (const text of [
       'label="임명"',
       'label="인계"',
@@ -83,7 +83,7 @@ describe('t50 compact UX', () => {
   });
   it('removes helper sentences', () => {
     expect(source('src/features/finance/FinancePanes.tsx')).not.toContain('회비는 행사 장부');
-    const officers = source('app/(app)/groups/[groupId]/officers.tsx');
+    const officers = source('src/features/group/settings/OfficersSection.tsx');
     expect(officers).not.toContain('회원 이름에서 고릅니다');
     expect(officers).not.toContain('역할 변경은 협의회장만');
   });

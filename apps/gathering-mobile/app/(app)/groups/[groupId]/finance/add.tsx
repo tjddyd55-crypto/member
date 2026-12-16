@@ -15,10 +15,12 @@ export default function FinanceAddScreen() {
     type?: string;
     eventId?: string;
     sponsorshipId?: string;
+    eventContext?: string;
   }>();
   const groupId = typeof params.groupId === 'string' ? params.groupId : '';
   const initialEventId = typeof params.eventId === 'string' ? params.eventId : undefined;
   const sponsorshipId = typeof params.sponsorshipId === 'string' ? params.sponsorshipId : undefined;
+  const lockEventContext = params.eventContext === '1';
 
   if (!groupId) {
     return (
@@ -39,6 +41,7 @@ export default function FinanceAddScreen() {
       initialSegment={initialSegment}
       initialEventId={initialEventId}
       sponsorshipId={sponsorshipId}
+      lockEventContext={lockEventContext}
     />
   );
 }

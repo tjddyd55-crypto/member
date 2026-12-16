@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import type { GatheringGroupSummary } from '@member/contracts';
 import { api } from '../../../src/api/client';
 import { APP_NAME, visibleRoleLabels } from '../../../src/copy';
+import {
+  nextEventsByGroup,
+  nextScheduleLabel,
+} from '../../../src/features/schedule/next-schedule';
+import type { GatheringEventView } from '@member/contracts';
 import {
   Body,
   Button,
@@ -22,6 +27,7 @@ export default function GroupsScreen() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const [inviteCode, setInviteCode] = useState('');
+  const [nextEvents, setNextEvents] = useState<Record<string, GatheringEventView> | null>(null);
 
   const load = useCallback(async (q?: string) => {
     setStatus('loading');
@@ -29,15 +35,38 @@ export default function GroupsScreen() {
       const result = await api.groups(q);
       setItems(result.items);
       setStatus('ready');
+      void loadNextEvents();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '모임 목록을 불러오지 못했습니다.');
       setStatus('error');
     }
   }, []);
 
+  const loadNextEvents = useCallback(async () => {
+    try {
+      const found: Record<string, GatheringEventView> = {};
+      let cursor: string | undefined;
+      for (let page = 0; page < 5; page += 1) {
+        const timeline = await api.eventsTimeline(undefined, 'upcoming', cursor);
+        for (const [id, ev] of Object.entries(nextEventsByGroup(timeline.items))) found[id] ??= ev;
+        if (!timeline.nextCursor) break;
+        cursor = timeline.nextCursor;
+      }
+      setNextEvents(found);
+    } catch {
+      setNextEvents(null);
+    }
+  }, []);
+
   useEffect(() => {
     void load();
   }, [load]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load(query);
+    }, [load, query]),
+  );
 
   return (
     <Screen>
@@ -75,8 +104,8 @@ export default function GroupsScreen() {
           </Text>
           <Text style={styles.cardMeta}>협의회장 {item.presidentName ?? '미정'}</Text>
           <Text style={styles.cardMeta}>
-            {item.financeYear ? `${item.financeYear} 회계연도` : '회계연도 정보 없음'} · 다음 일정은
-            일정 기능이 준비되면 표시됩니다
+            {item.financeYear ? `${item.financeYear} 회계연도` : '회계연도 정보 없음'} ·{' '}
+            {nextEvents === null ? '' : nextScheduleLabel(nextEvents[item.id])}
           </Text>
         </Pressable>
       ))}

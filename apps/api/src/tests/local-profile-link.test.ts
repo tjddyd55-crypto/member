@@ -70,6 +70,11 @@ afterAll(async () => {
       prisma.localMembership.deleteMany({ where: { userId, localId } }),
       prisma.memberPositionHistory.deleteMany({ where: { memberProfileId, localId } }),
       prisma.memberProfile.deleteMany({ where: { id: memberProfileId, localId } }),
+      prisma.privacySetting.deleteMany({ where: { localId } }),
+      prisma.memberAddress.deleteMany({ where: { localId } }),
+      prisma.memberCompany.deleteMany({ where: { localId } }),
+      prisma.memberFamily.deleteMany({ where: { localId } }),
+      prisma.memberProfile.deleteMany({ where: { localId } }),
       prisma.gatheringSession.deleteMany({ where: { userId } }),
       prisma.gatheringRecoveryCode.deleteMany({ where: { userId } }),
       prisma.gatheringAuditLog.deleteMany({ where: { actorUserId: userId } }),
@@ -181,17 +186,23 @@ describe('로컬 회원 프로필 연결', () => {
     const deleted = await createProfile({ deletedAt: new Date() });
     const foreign = await createProfile({ localId: otherLocalId });
     const { account, membership } = await apply(localId, phone);
-    const verifyUnlinked = async () => {
+    const verifyUnlinked = async (approved = false) => {
+      // 기존 회원수첩 기록은 자동 연결하지 않는다. 승인 시에는 본인 소유의 새 프로필이 연결된다.
       expect((await profileFor(profile.id)).userId).toBeNull();
-      expect((await membershipFor(account)).memberProfileId).toBeNull();
+      const linkedId = (await membershipFor(account)).memberProfileId;
+      if (!approved) expect(linkedId).toBeNull();
+      else {
+        expect(linkedId).not.toBeNull();
+        expect(linkedId).not.toBe(profile.id);
+      }
     };
     await verifyUnlinked();
     expectError(await call('POST', `members/${membership.id}/profile-link`, evidence(profile.id)), 409, 'LOCAL_MEMBER_NOT_ACTIVE');
     expect((await call('POST', `join-requests/${membership.id}/approve`, { memberClass: 'YB' })).statusCode).toBe(200);
-    await verifyUnlinked();
+    await verifyUnlinked(true);
     const login = await app.inject({ method: 'POST', url: '/api/gathering/auth/login', payload: { phone, password } });
     expect(login.statusCode).toBe(200);
-    await verifyUnlinked();
+    await verifyUnlinked(true);
 
     for (const q of [phone, '%', '_']) {
       expect((await call('GET', `profile-link-candidates?q=${encodeURIComponent(q)}`)).json()).toEqual({ items: [] });
@@ -211,6 +222,10 @@ describe('로컬 회원 프로필 연결', () => {
         expect(items.map((item) => item.memberProfileId)).not.toContain(excluded.id);
       }
     }
+    // 승인 시 본인 프로필이 이미 연결되므로 기존 기록으로의 수동 연결은 먼저 해제해야 한다.
+    expect((await call('POST', `members/${membership.id}/profile-link`, evidence(profile.id))).statusCode).toBe(409);
+    expect((await profileFor(profile.id)).userId).toBeNull();
+    expect((await call('POST', `members/${membership.id}/profile-unlink`, { reason: '가상 기존 기록 연결 준비' })).statusCode).toBe(200);
     expect((await call('POST', `members/${membership.id}/profile-link`, evidence(profile.id))).statusCode).toBe(200);
     expect((await find('가상 수첩')).map((item) => item.memberProfileId)).not.toContain(profile.id);
   });

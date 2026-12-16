@@ -67,6 +67,8 @@ afterAll(async () => {
       prisma.localMembership.deleteMany({ where: { userId, localId } }),
       prisma.memberPositionHistory.deleteMany({ where: { memberProfileId, localId } }),
       prisma.memberProfile.deleteMany({ where: { id: memberProfileId, localId } }),
+      prisma.privacySetting.deleteMany({ where: { localId } }),
+      prisma.memberProfile.deleteMany({ where: { localId } }),
       prisma.gatheringSession.deleteMany({ where: { userId } }),
       prisma.gatheringRecoveryCode.deleteMany({ where: { userId } }),
       prisma.gatheringAuditLog.deleteMany({ where: { actorUserId: userId } }),
@@ -161,12 +163,13 @@ describe('로컬 가입 승인과 기본 분류', () => {
 
     const saved = await prisma.localMembership.findUniqueOrThrow({ where: { id: membership.id } });
     expect(saved).toMatchObject({
-      status: 'ACTIVE', role: 'MEMBER', memberClass: 'YB', approvedByUserId: admin.id, memberProfileId: null,
+      status: 'ACTIVE', role: 'MEMBER', memberClass: 'YB', approvedByUserId: admin.id, memberProfileId: expect.any(String),
       approvedAt: expect.any(Date), joinedAt: expect.any(Date),
     });
     expect(saved.approvedAt).toEqual(saved.joinedAt);
     expect(await prisma.memberProfile.findUnique({ where: { id: existingProfile.id } })).toEqual(existingProfile);
-    expect(await prisma.memberProfile.count({ where: { localId, userId: account.id } })).toBe(0);
+    expect(saved.memberProfileId).not.toBe(existingProfile.id);
+    expect(await prisma.memberProfile.count({ where: { localId, userId: account.id } })).toBe(1);
     expect((await me(account)).json()).toMatchObject({ state: 'ACTIVE', membership: { status: 'ACTIVE', role: 'MEMBER' } });
     expect((await ping(account)).statusCode).toBe(200);
     expect((await call('GET', 'join-requests')).json().items.map(({ membershipId }: { membershipId: string }) => membershipId))
@@ -283,7 +286,7 @@ describe('로컬 가입 승인과 기본 분류', () => {
 
     expect(await prisma.localMembership.findUnique({ where: { id: membership.id } }))
       .toEqual({ ...original, updatedAt: expect.any(Date) });
-    expect(await prisma.memberProfile.findMany({ where: { localId, userId: account.id } })).toEqual([profile]);
+    expect(await prisma.memberProfile.findMany({ where: { localId, userId: account.id } })).toEqual(expect.arrayContaining([profile]));
     expect(await prisma.memberPositionHistory.findMany({ where: { memberProfileId: profile.id } })).toEqual([position]);
     expect(await prisma.auditLog.count({ where: { localId, targetId: membership.id, action: 'LOCAL_MEMBER_CLASS_CHANGED' } })).toBe(2);
   });

@@ -1106,9 +1106,15 @@ export const api = {
       `/api/gathering/groups/${groupId}/events?${params}`,
     );
   },
-  eventsTimeline(groupId: string | undefined, direction: 'upcoming' | 'past', cursor?: string) {
+  eventsTimeline(
+    groupId: string | undefined,
+    direction: 'upcoming' | 'past',
+    cursor?: string,
+    includeLocal = false,
+  ) {
     const params = new URLSearchParams({ direction });
     if (cursor) params.set('cursor', cursor);
+    if (!groupId && includeLocal) params.set('includeLocal', '1');
     const path = groupId
       ? `/api/gathering/groups/${groupId}/events/timeline`
       : '/api/gathering/calendar/timeline';
@@ -1810,6 +1816,20 @@ export const api = {
       }[];
       canManage: boolean;
     }>(`/api/local/${localId}/events${q}`);
+  },
+  localEvent(localId: string, eventId: string) {
+    return request<{
+      event: {
+        id: string;
+        title: string;
+        startsAt: string | null;
+        endsAt: string | null;
+        place: string | null;
+        description: string | null;
+        status: string;
+      };
+      canManage: boolean;
+    }>(`/api/local/${localId}/events/${eventId}`);
   },
   localEventCreate(
     localId: string,

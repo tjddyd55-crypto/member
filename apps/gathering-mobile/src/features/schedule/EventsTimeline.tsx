@@ -1,6 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import { SectionList, StyleSheet, Text, View, type ViewToken } from 'react-native';
 import type { GatheringEventView } from '@member/contracts';
+
+export type CalendarTimelineItem = GatheringEventView & {
+  source?: 'GATHERING' | 'LOCAL';
+  localId?: string | null;
+  localName?: string | null;
+};
 import { api } from '../../api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../design/ui';
 import { theme } from '../../theme';
@@ -12,11 +18,11 @@ import {
   timelineEndDirection,
   type TimelineDirection as Direction,
 } from './timeline-paging';
-type Page = { items: GatheringEventView[]; nextCursor: string | null };
+type Page = { items: CalendarTimelineItem[]; nextCursor: string | null };
 const emptyPage = (): Page => ({ items: [], nextCursor: null });
 
 // Both schedule screens use one virtualized scroll, never a list inside a ScrollView.
-export function EventsTimeline({ groupId }: { groupId?: string }) {
+export function EventsTimeline({ groupId, includeLocal = false }: { groupId?: string; includeLocal?: boolean }) {
   const [pages, setPages] = useState({ upcoming: emptyPage(), past: emptyPage() });
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
@@ -35,8 +41,8 @@ export function EventsTimeline({ groupId }: { groupId?: string }) {
     setStatus('loading');
     try {
       const [upcoming, past] = await Promise.all([
-        api.eventsTimeline(groupId, 'upcoming'),
-        api.eventsTimeline(groupId, 'past'),
+        api.eventsTimeline(groupId, 'upcoming', undefined, includeLocal),
+        api.eventsTimeline(groupId, 'past', undefined, includeLocal),
       ]);
       if (current !== generation.current) return;
       pagesRef.current = { upcoming, past };
@@ -49,7 +55,7 @@ export function EventsTimeline({ groupId }: { groupId?: string }) {
     } finally {
       if (current === generation.current) refreshing.current = false;
     }
-  }, [groupId, pageQueue]);
+  }, [groupId, includeLocal, pageQueue]);
   const load = useRefreshLoad(read);
   useInvalidatedRefresh(groupId ?? '*', 'schedule', load);
 
@@ -59,7 +65,7 @@ export function EventsTimeline({ groupId }: { groupId?: string }) {
       const cursor = pagesRef.current[direction].nextCursor;
       if (!cursor || status !== 'ready' || refreshing.current) return;
       setPaging(true);
-      const page = await api.eventsTimeline(groupId, direction, cursor);
+      const page = await api.eventsTimeline(groupId, direction, cursor, includeLocal);
       if (current !== generation.current) return;
       const previous = pagesRef.current;
       const seen = new Set(previous[direction].items.map((item) => item.id));
@@ -110,7 +116,7 @@ export function EventsTimeline({ groupId }: { groupId?: string }) {
         { key: 'upcoming', data: pages.upcoming.items },
         { key: 'past', data: pages.past.items },
       ]}
-      keyExtractor={(item) => item.id}
+      keyExtractor={(item) => (item.source ?? 'GATHERING') + ':' + item.id}
       stickySectionHeadersEnabled={false}
       refreshing={status === 'loading'}
       onRefresh={() => void load()}

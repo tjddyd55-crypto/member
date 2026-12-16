@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { hasEventEnded } from '@member/gathering-domain';
+import type { GatheringEventView } from '@member/contracts';
 import { AppError } from '../../../lib/errors.js';
 import { prisma } from '../../../lib/prisma.js';
 import { assertPermission, requireGroupMember } from '../access.js';
@@ -8,6 +8,8 @@ import { writeGatheringAudit } from '../audit.js';
 import { GatheringAuditAction } from '../constants.js';
 import { notifyGatheringEvent } from '../push/service.js';
 import { toEventView } from './present.js';
+import { hasLocalPermission } from '../../local/access.js';
+import { hasEventEnded } from '@member/gathering-domain';
 
 type EventInput = {
   title?: string;
@@ -149,6 +151,104 @@ export async function listMyEvents(userId: string, from: Date, to: Date) {
   return listScopedEvents(userId, { in: groupIds }, from, to);
 }
 
+
+export type CalendarTimelineItem = GatheringEventView & {
+  source: 'GATHERING' | 'LOCAL';
+  localId: string | null;
+  localName: string | null;
+};
+
+/** 승인(ACTIVE)된 로컬 멤버십의 로컬 일정. 조회 권한은 로컬 일정 목록(localMemberGuard)과 동일 */
+async function listMyLocalTimelineEvents(
+  userId: string,
+  direction: TimelineDirection,
+  from: Date,
+  to: Date,
+  cursor: { startsAt: Date; id: string } | undefined,
+  limit: number,
+): Promise<CalendarTimelineItem[]> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { status: true } });
+  if (user?.status !== 'ACTIVE') return [];
+  const memberships = await prisma.localMembership.findMany({
+    where: {
+      userId,
+      status: 'ACTIVE',
+      local: { isActive: true, serviceEnabled: true },
+    },
+    select: {
+      id: true,
+      localId: true,
+      role: true,
+      memberProfileId: true,
+      local: { select: { name: true, permissionGrantsEnforced: true } },
+    },
+  });
+  if (memberships.length === 0) return [];
+  const manageIds: string[] = [];
+  const readIds: string[] = [];
+  for (const m of memberships) {
+    const canManage = await hasLocalPermission(
+      {
+        userId,
+        localId: m.localId,
+        membershipId: m.id,
+        role: m.role,
+        memberProfileId: m.memberProfileId,
+        permissionGrantsEnforced: m.local.permissionGrantsEnforced,
+      },
+      'notices.manage',
+    );
+    (canManage ? manageIds : readIds).push(m.localId);
+  }
+  const names = new Map(memberships.map((m) => [m.localId, m.local.name]));
+  const comparison = direction === 'past' ? 'lt' : 'gt';
+  const order = direction === 'past' ? 'desc' : 'asc';
+  const rows = await prisma.event.findMany({
+    where: {
+      deletedAt: null,
+      startsAt: { gte: from, lt: to },
+      AND: [
+        {
+          OR: [
+            { localId: { in: manageIds } },
+            { localId: { in: readIds }, status: { not: 'CANCELLED' } },
+          ],
+        },
+        ...(cursor
+          ? [
+              {
+                OR: [
+                  { startsAt: { [comparison]: cursor.startsAt } },
+                  { startsAt: cursor.startsAt, id: { [comparison]: cursor.id } },
+                ],
+              },
+            ]
+          : []),
+      ],
+    },
+    orderBy: [{ startsAt: order }, { id: order }],
+    take: limit,
+    select: { id: true, localId: true, title: true, startsAt: true, endsAt: true, place: true, description: true, status: true },
+  });
+  return rows.map((e) => ({
+    source: 'LOCAL' as const,
+    id: e.id,
+    localId: e.localId,
+    localName: names.get(e.localId) ?? null,
+    groupId: '',
+    groupName: '',
+    title: e.title,
+    startsAt: (e.startsAt as Date).toISOString(),
+    endsAt: e.endsAt?.toISOString() ?? null,
+    place: e.place,
+    description: e.description,
+    status: e.status === 'CANCELLED' ? 'CANCELLED' : 'SCHEDULED',
+    ended: hasEventEnded({ startsAt: e.startsAt as Date, endsAt: e.endsAt }),
+    myAttendance: null,
+    counts: { attending: 0, declined: 0, undecided: 0 },
+  }));
+}
+
 export type TimelineDirection = 'upcoming' | 'past';
 export async function listEventsTimeline(
   userId: string,
@@ -157,10 +257,12 @@ export async function listEventsTimeline(
   encodedCursor?: string,
   limit = 50,
   now = new Date(),
+  includeLocal = false,
 ) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100)
     throw new AppError(400, 'INVALID_LIMIT', '목록 개수가 올바르지 않습니다.');
-  const scope = groupId ?? '*';
+  const withLocal = includeLocal && !groupId;
+  const scope = withLocal ? '*+local' : (groupId ?? '*');
   const offset = 9 * 60 * 60 * 1000;
   const kst = new Date(now.getTime() + offset);
   let boundary = new Date(
@@ -209,12 +311,26 @@ export async function listEventsTimeline(
       options,
     );
   }
-  const items = rows.slice(0, limit);
+  let merged: (GatheringEventView | CalendarTimelineItem)[] = rows;
+  if (withLocal) {
+    const localRows = await listMyLocalTimelineEvents(userId, direction, from, to, cursor, limit + 1);
+    const dir = direction === 'past' ? -1 : 1;
+    merged = [
+      ...rows.map((row) => ({ ...row, source: 'GATHERING' as const, localId: null, localName: null })),
+      ...localRows,
+    ].sort(
+      (a, b) =>
+        dir * (new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()) ||
+        dir * (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+  }
+  const items = merged.slice(0, limit);
   const last = items.at(-1);
+  const hasMore = merged.length > limit;
   return {
     items,
     nextCursor:
-      rows.length > limit && last
+      hasMore && last
         ? Buffer.from(
             JSON.stringify({
               scope,

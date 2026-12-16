@@ -6,7 +6,7 @@ export default function CalendarScreen() {
   return (
     <Screen scroll={false}>
       <Title>전체 일정</Title>
-      <EventsTimeline />
+      <EventsTimeline includeLocal />
       <Button label="내 모임" variant="text" onPress={() => router.replace('/(app)/groups')} />
     </Screen>
   );

@@ -87,7 +87,6 @@ export function SchedulePane() {
   const [localId, setLocalId] = useState<string | null>(null);
   const [gateMessage, setGateMessage] = useState<string | null>(null);
   const [gateLoading, setGateLoading] = useState(true);
-  const [tab, setTab] = useState<'ALL' | 'LOCAL'>('ALL');
   const [monthOffset, setMonthOffset] = useState(0);
 
   const [items, setItems] = useState<ScheduleItem[]>([]);
@@ -136,11 +135,8 @@ export function SchedulePane() {
     setStatus('loading');
     setMessage('');
     try {
-      if (tab === 'ALL') {
-        const result = await api.localSchedule(localId, range);
-        if (current !== seq.current) return;
-        setItems(result.items);
-      } else {
+      {
+        // 로컬 → 일정 화면은 이 로컬의 로컬 일정만 보여 준다(모임 일정 제외). 정렬은 기존 로컬 일정 목록 순서 그대로.
         const result = await api.localEvents(localId, range);
         if (current !== seq.current) return;
         setCanManage(result.canManage);
@@ -159,18 +155,13 @@ export function SchedulePane() {
           })),
         );
       }
-      if (tab === 'ALL') {
-        const local = await api.localEvents(localId, range);
-        if (current !== seq.current) return;
-        setCanManage(local.canManage);
-      }
       setStatus('ready');
     } catch (error) {
       if (current !== seq.current) return;
       setMessage(errorMessage(error));
       setStatus('error');
     }
-  }, [localId, tab, monthRange.from, monthRange.to]);
+  }, [localId, monthRange.from, monthRange.to]);
 
   useEffect(() => {
     if (gateLoading || gateMessage || !localId) return;
@@ -228,6 +219,13 @@ export function SchedulePane() {
     );
   }
 
+  // 오늘(KST) 이전에 시작한 일정은 지난 일정으로 회색 표시. 전체 일정 화면의 '지난 일정' 기준(오늘 0시 KST)과 같다.
+  const kstNow = new Date(Date.now() + KST_OFFSET_MS);
+  const todayBoundary =
+    Date.UTC(kstNow.getUTCFullYear(), kstNow.getUTCMonth(), kstNow.getUTCDate()) - KST_OFFSET_MS;
+  const isPast = (item: ScheduleItem) =>
+    !!item.startsAt && new Date(item.startsAt).getTime() < todayBoundary;
+
   const groups: { key: string; label: string; items: ScheduleItem[] }[] = [];
   for (const item of items) {
     const p = item.startsAt ? kstParts(item.startsAt) : { key: 'none', label: '날짜 미정' };
@@ -239,22 +237,9 @@ export function SchedulePane() {
   return (
     <View style={styles.screen}>
       <View style={styles.tabRow}>
-        {(
-          [
-            { id: 'ALL', label: '전체 일정' },
-            { id: 'LOCAL', label: '로컬 일정' },
-          ] as const
-        ).map((t) => (
-          <Pressable
-            key={t.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: tab === t.id }}
-            onPress={() => setTab(t.id)}
-            style={[styles.tab, tab === t.id && styles.tabOn]}
-          >
-            <Text style={[styles.tabLabel, tab === t.id && styles.tabLabelOn]}>{t.label}</Text>
-          </Pressable>
-        ))}
+        <View style={[styles.tab, styles.tabOn]} accessibilityRole="header">
+          <Text style={[styles.tabLabel, styles.tabLabelOn]}>로컬 일정</Text>
+        </View>
         <Pressable accessibilityRole="button" onPress={() => router.push('/(app)/local/notices')} style={styles.tab}>
           <Text style={styles.tabLabel}>공지</Text>
         </Pressable>
@@ -345,19 +330,16 @@ export function SchedulePane() {
       {status !== 'error'
         ? groups.map((group) => (
             <View key={group.key} style={styles.dayGroup}>
-              <Text style={styles.dayLabel}>{group.label}</Text>
+              <Text style={[styles.dayLabel, group.items.every(isPast) && styles.pastText]}>{group.label}</Text>
               {group.items.map((item) => (
                 <View key={item.source + ':' + item.id} style={styles.card}>
                   <View style={styles.cardTop}>
-                    <Text style={styles.time}>{item.startsAt ? kstParts(item.startsAt).time : ''}</Text>
-                    <Text style={[styles.sourceBadge, item.source === 'GATHERING' && styles.sourceGathering]}>
-                      {item.source === 'LOCAL' ? '로컬' : '모임' + (item.groupName ? ' · ' + item.groupName : '')}
-                    </Text>
+                    <Text style={[styles.time, isPast(item) && styles.pastText]}>{item.startsAt ? kstParts(item.startsAt).time : ''}</Text>
                     {item.status === 'CANCELLED' ? <Text style={styles.cancelBadge}>취소</Text> : null}
                   </View>
-                  <Text style={styles.cardTitle}>{item.title}</Text>
-                  {item.place ? <Text style={styles.meta}>{item.place}</Text> : null}
-                  {item.description ? <Text style={styles.meta}>{item.description}</Text> : null}
+                  <Text style={[styles.cardTitle, isPast(item) && styles.pastText]}>{item.title}</Text>
+                  {item.place ? <Text style={[styles.meta, isPast(item) && styles.pastText]}>{item.place}</Text> : null}
+                  {item.description ? <Text style={[styles.meta, isPast(item) && styles.pastText]}>{item.description}</Text> : null}
                   {canManage && item.source === 'LOCAL' && localId ? (
                     <View style={styles.actionRow}>
                       <Pressable
@@ -424,6 +406,7 @@ const styles = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   monthLabel: { color: LOCAL_COLORS.navy, fontWeight: '700', fontSize: 16, padding: 8 },
   dayLabel: { color: LOCAL_COLORS.navy, fontWeight: '700' },
+  pastText: { color: LOCAL_COLORS.subtle, fontWeight: '500' },
   card: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: LOCAL_COLORS.line, gap: 4 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   time: { color: LOCAL_COLORS.ink, fontWeight: '700' },

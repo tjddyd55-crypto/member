@@ -1,5 +1,11 @@
 import type { ExpoConfig } from 'expo/config';
 import { APP_DISPLAY_NAME, ANDROID_PACKAGE, IOS_BUNDLE_ID } from './app-identity.js';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { resolveApiBaseUrl, readVariant } = require('./app-variant.js') as {
+  resolveApiBaseUrl: (env: NodeJS.ProcessEnv, variant: string, fallback: string) => string;
+  readVariant: (env: NodeJS.ProcessEnv) => string;
+};
+const APP_VARIANT = readVariant(process.env);
 
 const config: ExpoConfig = {
   owner: 'tjddyd55',
@@ -47,7 +53,8 @@ const config: ExpoConfig = {
     typedRoutes: false,
   },
   extra: {
-    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:3001',
+    apiBaseUrl: resolveApiBaseUrl(process.env, APP_VARIANT, 'http://localhost:3001'),
+    appVariant: APP_VARIANT,
     eas: {
       projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? 'f5a017a3-82f8-4d73-bc8a-ecd249e994f3',
     },

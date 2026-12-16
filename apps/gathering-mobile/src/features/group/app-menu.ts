@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../copy';
 export const GATHERING_TABS = ['홈', '회원', '일정', '사진', '자료실', '회계'] as const;
 
 export const GLOBAL_MENU_ROUTES = [
@@ -40,7 +41,7 @@ export function routeHeaderTitle(pathname: string) {
   if (pathname.includes('/groups/create')) return '모임 만들기';
   if (/\/groups\/[^/]+/.test(pathname)) return '모임';
   if (pathname.includes('/groups')) return '내 모임';
-  return 'JCI KOREA';
+  return APP_NAME;
 }
 
 /** 메뉴 이동은 한 번의 내비게이션으로 이전 모임을 스택에 남기지 않는다. */

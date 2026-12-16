@@ -19,6 +19,7 @@ import { api } from '../../api/client';
 import { dataVersion, subscribeInvalidation } from '../../state/invalidation';
 import { loadDrawerGroup } from './load-drawer-group';
 import { theme } from '../../theme';
+import { APP_NAME } from '../../copy';
 import {
   compactHeaderTitle,
   drawerSections,
@@ -172,7 +173,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
               ]}
             >
               <View style={styles.drawerHeader}>
-                <Text style={styles.appTitle}>JCI KOREA</Text>
+                <Text style={styles.appTitle}>{APP_NAME}</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel="메뉴 닫기" onPress={() => setOpen(false)} style={styles.close}>
                   <Ionicons name="close" size={24} color={theme.colors.text.primary} />
                 </Pressable>

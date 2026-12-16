@@ -67,6 +67,8 @@ afterAll(async () => {
       prisma.localMembership.deleteMany({ where: { userId, localId } }),
       prisma.memberPositionHistory.deleteMany({ where: { memberProfileId, localId } }),
       prisma.memberProfile.deleteMany({ where: { id: memberProfileId, localId } }),
+      prisma.privacySetting.deleteMany({ where: { localId } }),
+      prisma.memberProfile.deleteMany({ where: { localId } }),
       prisma.gatheringSession.deleteMany({ where: { userId } }),
       prisma.gatheringRecoveryCode.deleteMany({ where: { userId } }),
       prisma.gatheringAuditLog.deleteMany({ where: { actorUserId: userId } }),

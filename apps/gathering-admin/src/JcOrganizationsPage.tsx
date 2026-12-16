@@ -753,11 +753,11 @@ function LocalOwnerDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !memo.trim() || (!owner && (!candidate || !verified || !canAppoint))) return;
+    if (busy || (owner && !memo.trim()) || (!owner && (!candidate || !verified || !canAppoint))) return;
     const memberClass = new FormData(event.currentTarget).get('memberClass') || undefined;
     const body = owner
       ? { membershipId: owner.membershipId, reason: memo }
-      : { membershipId: candidate?.membershipId, memberClass, identityVerified: verified, note: memo };
+      : { membershipId: candidate?.membershipId, memberClass, identityVerified: verified, note: memo.trim() || undefined };
     setBusy(true);
     setError('');
     try {
@@ -888,11 +888,11 @@ function LocalOwnerDialog({
           )}
           <label>
             {owner ? '해임 사유' : '확인 메모'}
-            <textarea required maxLength={300} value={memo} onChange={(event) => setMemo(event.target.value)} />
+            <textarea required={Boolean(owner)} maxLength={300} value={memo} onChange={(event) => setMemo(event.target.value)} />
             <span className="hint">전화번호, 이메일 등 개인정보는 입력하지 마세요.</span>
           </label>
           <div className="org-actions">
-            <button type="submit" disabled={busy || !memo.trim() || (!owner && (!candidate || !verified))}>
+            <button type="submit" disabled={busy || (Boolean(owner) && !memo.trim()) || (!owner && (!candidate || !verified))}>
               {owner ? '해임' : '관리자 지정'}
             </button>
             <button type="button" className="ghost" disabled={busy} onClick={onClose}>취소</button>

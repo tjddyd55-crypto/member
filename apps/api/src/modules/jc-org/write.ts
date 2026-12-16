@@ -89,7 +89,7 @@ export function duplicateOrg() {
   return new AppError(
     409,
     'JC_ORG_DUPLICATE',
-    '같은 이름, 별칭 또는 승인 번호의 JC 조직이 이미 있습니다.',
+    '같은 이름, 별칭 또는 인준 번호의 JC 조직이 이미 있습니다.',
   );
 }
 

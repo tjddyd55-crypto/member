@@ -245,7 +245,7 @@ export function JcOrganizationsPage() {
                   <input
                     type="search"
                     maxLength={120}
-                    placeholder="이름 또는 승인 번호"
+                    placeholder="이름 또는 인준 번호"
                     value={localQuery}
                     onChange={(event) => setLocalQuery(event.target.value)}
                   />
@@ -257,7 +257,7 @@ export function JcOrganizationsPage() {
                       <div>
                         <strong>{org.displayName}</strong>
                         <p className="hint">{org.name}</p>
-                        <p className="hint">승인 번호 {org.approvalNumber ?? '—'}</p>
+                        <p className="hint">인준 번호 {org.approvalNumber ?? '—'}</p>
                         <OrgBadges org={org} showActive />
                         <span className={org.serviceEnabled ? 'org-badge active' : 'org-badge'}>
                           서비스 {org.serviceEnabled ? '활성' : '비활성'}
@@ -469,7 +469,7 @@ function OrgDialog({
           <>
             <DistrictSelect districts={districts} id={local?.districtId ?? districtId} />
             <label>
-              승인 번호
+              인준 번호
               <input
                 name="approvalNumber"
                 maxLength={60}

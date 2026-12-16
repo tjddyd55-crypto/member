@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { GatheringEventView } from '@member/contracts';
+import type { CalendarTimelineItem } from './EventsTimeline';
 import { theme } from '../../theme';
 import { eventDateBlock } from './range';
 
@@ -9,7 +9,7 @@ export function EventScheduleRow({
   past = false,
   showGroupName = false,
 }: {
-  event: GatheringEventView;
+  event: CalendarTimelineItem;
   past?: boolean;
   showGroupName?: boolean;
 }) {
@@ -18,7 +18,11 @@ export function EventScheduleRow({
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push(`/(app)/groups/${event.groupId}/events/${event.id}`)}
+      onPress={() =>
+        event.source === 'LOCAL' && event.localId
+          ? router.push({ pathname: '/(app)/local/schedule/[eventId]', params: { eventId: event.id, localId: event.localId } })
+          : router.push(`/(app)/groups/${event.groupId}/events/${event.id}`)
+      }
       style={styles.row}
     >
       <View style={styles.dateBlock}>
@@ -29,7 +33,11 @@ export function EventScheduleRow({
         <Text style={[styles.time, pastStyle]}>{block.time}</Text>
       </View>
       <View style={styles.details}>
-        {showGroupName ? <Text style={[styles.groupName, pastStyle]}>{event.groupName}</Text> : null}
+        {showGroupName ? (
+          <Text style={[styles.groupName, pastStyle]}>
+            {event.source === 'LOCAL' ? '로컬 · ' + (event.localName ?? '') : '모임 · ' + event.groupName}
+          </Text>
+        ) : null}
         <Text style={[styles.title, pastStyle]}>{event.title}</Text>
         {event.status === 'CANCELLED' ? <Text style={styles.date}>취소</Text> : null}
         {event.place ? (

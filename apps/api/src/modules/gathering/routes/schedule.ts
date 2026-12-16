@@ -28,6 +28,7 @@ const timelineQuery = z.object({
   direction: z.enum(['upcoming', 'past']).default('upcoming'),
   cursor: z.string().min(1).max(2048).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  includeLocal: z.enum(['1', 'true']).optional(),
 });
 
 const groupParams = z.object({ groupId: z.string().min(1) });
@@ -81,6 +82,8 @@ export const gatheringScheduleRoutes: FastifyPluginAsync = async (app) => {
       query.direction,
       query.cursor,
       query.limit,
+      new Date(),
+      query.includeLocal !== undefined,
     );
   });
 

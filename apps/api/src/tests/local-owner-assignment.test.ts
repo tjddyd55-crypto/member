@@ -551,6 +551,7 @@ describe('최초 로컬 관리자 지정', () => {
     expect(response.statusCode, response.body).toBe(200);
     expect(await readMembership(membershipId)).toEqual({
       ...before,
+      memberProfileId: expect.any(String),
       role: 'LOCAL_OWNER',
       memberClass: 'OB',
       updatedAt: expect.any(Date),

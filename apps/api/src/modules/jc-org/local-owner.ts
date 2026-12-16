@@ -7,6 +7,7 @@ import {
 import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
+import { ensureMembershipProfile } from '../local/membership-profile.js';
 import { jcOrgTransaction, missingOrg } from './write.js';
 
 const candidatePageSize = 50;
@@ -245,6 +246,7 @@ export function appointLocalOwner(
       },
     });
     if (!updated.count) throw ineligibleMembership();
+    await ensureMembershipProfile(tx, localId, input.membershipId);
     await recordAssignment(tx, actor, localId, input.membershipId, 'APPOINTED', input.note ?? '', {
       memberClassSet: initialClass ?? null,
       approvedMembership: status === 'PENDING',

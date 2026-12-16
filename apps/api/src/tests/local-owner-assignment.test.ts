@@ -187,14 +187,13 @@ describe('최초 로컬 관리자 지정', () => {
     }
   });
 
-  it('명시적 본인 확인, 메모, 대기 회원 분류 및 엄격한 요청 형식을 검증한다', async () => {
+  it('명시적 본인 확인, 대기 회원 분류 및 엄격한 요청 형식을 검증한다 (메모는 선택)', async () => {
     const { membershipId } = await apply();
     const body = appointment(membershipId);
     for (const invalid of [
       { identityVerified: undefined },
       { identityVerified: false },
-      { note: undefined },
-      { note: ' ' },
+      { note: 123 },
       { note: '가'.repeat(301) },
       { phone: 'fixture' },
       { memberClass: 'OTHER' },
@@ -570,5 +569,47 @@ describe('최초 로컬 관리자 지정', () => {
       memberClass: 'OB',
       approvedMembership: false,
     });
+  });
+
+  it('확인 메모 없이(미입력·빈 문자열) 로컬 관리자를 지정하고 이력과 감사 기록을 남긴다', async () => {
+    for (const extra of [{}, { note: '  ' }]) {
+      const code = `${fixture}-nonote-${randomUUID().slice(0, 8)}`;
+      const row = await prisma.local.create({
+        data: {
+          districtId,
+          code,
+          slug: code,
+          name: '가상 메모 없는 지정 로컬',
+          serviceEnabled: true,
+          verificationState: 'CONFIRMED',
+        },
+      });
+      localIds.push(row.id);
+      const { membershipId } = await apply(row.id);
+      const assigned = await call(
+        'owner',
+        { membershipId, identityVerified: true, memberClass: 'YB', ...extra },
+        row.id,
+      );
+      expect(assigned.statusCode, assigned.body).toBe(200);
+      expect(await readMembership(membershipId)).toMatchObject({
+        role: 'LOCAL_OWNER',
+        status: 'ACTIVE',
+        memberClass: 'YB',
+      });
+      expect(
+        await prisma.localOwnerAssignment.findFirstOrThrow({
+          where: { membershipId, action: 'APPOINTED' },
+        }),
+      ).toMatchObject({ note: '' });
+      expect(
+        await prisma.auditLog.count({
+          where: { localId: row.id, targetId: membershipId, action: 'LOCAL_OWNER_APPOINTED' },
+        }),
+      ).toBe(1);
+      expect((await call('owner', undefined, row.id)).json().history).toMatchObject([
+        { membershipId, action: 'APPOINTED', note: '' },
+      ]);
+    }
   });
 });

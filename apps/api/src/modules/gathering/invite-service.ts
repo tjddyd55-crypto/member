@@ -4,8 +4,19 @@ import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { assertPermission, requireGroupMember } from './access.js';
 import { writeGatheringAudit } from './audit.js';
-import { DEFAULT_INVITE_HOURS, GatheringAuditAction } from './constants.js';
-import { inviteLink, randomToken, sha256 } from './crypto.js';
+import {
+  DEFAULT_INVITE_HOURS,
+  GatheringAuditAction,
+  STABLE_INVITE_EXPIRES_AT,
+} from './constants.js';
+import {
+  inviteLink,
+  isStableGatheringInvite,
+  randomToken,
+  sha256,
+  stableGatheringInviteToken,
+} from './crypto.js';
+import { lockGroup } from './locks.js';
 import { toInviteView } from './presenters/group.js';
 
 type InviteInput = {
@@ -92,6 +103,73 @@ async function revokeInside(
   });
 }
 
+function pickUsableStableInvite(
+  invites: GatheringInvite[],
+  now = Date.now(),
+): GatheringInvite | null {
+  for (const invite of invites) {
+    if (!isStableGatheringInvite(invite)) continue;
+    if (invite.revokedAt) continue;
+    if (invite.expiresAt.getTime() <= now) continue;
+    if (invite.maxUses != null && invite.useCount >= invite.maxUses) continue;
+    return invite;
+  }
+  return null;
+}
+
+type InviteDb = Pick<typeof prisma, 'gatheringInvite'>;
+
+async function findUsableStableInvite(groupId: string, client: InviteDb = prisma) {
+  const invites = await client.gatheringInvite.findMany({
+    where: { groupId },
+    orderBy: { createdAt: 'desc' },
+  });
+  return pickUsableStableInvite(invites);
+}
+
+export async function getOrCreateGatheringInviteLink(actorId: string, groupId: string) {
+  const access = await requireGroupMember(actorId, groupId);
+  assertPermission(access, 'INVITE_MANAGE');
+  const group = await prisma.gatheringGroup.findUnique({ where: { id: groupId } });
+  if (!group) throw new AppError(404, 'GROUP_NOT_FOUND', '모임을 찾을 수 없습니다.');
+
+  const existing = await findUsableStableInvite(groupId);
+  if (existing) {
+    return { url: inviteLink(stableGatheringInviteToken(existing.id)) };
+  }
+
+  const created = await prisma.$transaction(async (tx) => {
+    await lockGroup(tx, groupId);
+    const again = await findUsableStableInvite(groupId, tx);
+    if (again) return again;
+    const placeholder = randomToken(32);
+    const invite = await tx.gatheringInvite.create({
+      data: {
+        groupId,
+        tokenHash: sha256(placeholder),
+        expiresAt: STABLE_INVITE_EXPIRES_AT,
+        requiresApproval: group.inviteRequiresApproval,
+        maxUses: null,
+        createdByUserId: actorId,
+      },
+    });
+    const token = stableGatheringInviteToken(invite.id);
+    const updated = await tx.gatheringInvite.update({
+      where: { id: invite.id },
+      data: { tokenHash: sha256(token) },
+    });
+    await writeGatheringAudit(tx, {
+      groupId,
+      actorUserId: actorId,
+      action: GatheringAuditAction.INVITE_CREATE,
+      targetType: 'GatheringInvite',
+      targetId: invite.id,
+    });
+    return updated;
+  });
+  return { url: inviteLink(stableGatheringInviteToken(created.id)) };
+}
+
 export async function listGatheringInvites(actorId: string, groupId: string) {
   const access = await requireGroupMember(actorId, groupId);
   assertPermission(access, 'INVITE_MANAGE');
@@ -115,9 +193,17 @@ export async function previewGatheringInvite(token: string) {
   if (!group) throw new AppError(400, 'INVITE_INVALID', '초대 링크가 유효하지 않습니다.');
   return {
     groupName: group.name,
-    requiresApproval: invite.requiresApproval,
+    requiresApproval: effectiveInviteRequiresApproval(invite, group),
     expiresAt: invite.expiresAt.toISOString(),
   };
+}
+
+/** Stable one-tap links follow the group's current approval setting; legacy invites keep their snapshot. */
+export function effectiveInviteRequiresApproval(
+  invite: { id: string; tokenHash: string; requiresApproval: boolean },
+  group: { inviteRequiresApproval: boolean },
+) {
+  return isStableGatheringInvite(invite) ? group.inviteRequiresApproval : invite.requiresApproval;
 }
 
 export async function loadUsableInvite(token: string) {

@@ -2,6 +2,8 @@
 
 작성: 2026-11-30 KST · 기준 커밋 develop `5999a8a` · 출처: 사용자 지시문(2026-11-30 「JCI KOREA 모임 앱 홈·회계 UI/UX 개편 통합 개발 지시문」)과 직전 요청(금액 없는 식사·물품 후원 기록 필요).
 작업 관리: `docs/agent/TASK_QUEUE.md`의 「홈·회계 개편 (JCI-6)」(HA-xx), 결정은 `docs/agent/DECISIONS.md`의 HA-D1~HA-D12.
+> **2026-12-02 갱신(t147u, D-22)**: HA-03~14는 구현·main 반영 완료(PR #95, 핫픽스 #99/#101). 후속은 Issue #115(전체 회계·일정 재무 공통 입력 폼, STEP 07). 회계연도 표기는 D-OPEN-8 참고(현행 달력 연도 유지).
+
 이 문서는 분석·설계만 담는다. 코드 변경은 아직 없다(Codex 한도로 2026-12-03 13:48 KST 이후).
 
 ---
@@ -289,3 +291,13 @@ API(기존 `apps/api/src/tests` 방식, 테스트 DB):
   - 인계로 넘어온 기존 기초잔액은 "잔액 이월(인계)" 수입 줄로 표시(총수입 숫자가 그만큼 커지지만 잔액은 동일).
   - 전년도 잔액이 음수로 넘어온 경우 "결손 이월" 지출 줄로 표시.
   - 찬조·협찬 등록 권한은 회장·총무(현재 회계 쓰기 권한과 동일).
+
+## 진행 상태 메모
+- 2026-12-15 STEP 13(로컬 PHASE 6 정관·소통, P6-01~P6-07) 코드 DONE(#166~#171 및 P6-07 PR). 실기기·모바일 시각 QA는 DEFERRED_TO_FINAL_QA. 다음: STEP 14 GLOBAL INVITATION 연동.
+
+
+## STEP16 상태 (2026-12-16 KST)
+- P8-01 전체 회귀·권한·개인정보 테스트 DONE(#183). P8-02 마이그레이션 리허설·P8-04 배포 준비 보고서: [p802](./p802-migration-rehearsal.md), [p804](./p804-release-readiness.md). P7-03 BLOCKED(유료 EAS 승인), P8-03 DEFERRED_TO_FINAL_QA, P8-05 BLOCKED(B-003).
+
+## STEP18–20 (2026-12-16 KST)
+- 오류·갭 보고서와 수정·재검증 결과: [step18-error-gap-report](./step18-error-gap-report.md). 코드 결함 없음, 문서 정정 2건, 재검증 PASS.

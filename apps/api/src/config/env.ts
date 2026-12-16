@@ -13,6 +13,7 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL: z.coerce.number().int().positive().default(60 * 60 * 24 * 30),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3001),
+  GATHERING_INVITE_LINK_SECRET: z.string().min(16).optional(),
 });
 
 export const env = envSchema.parse(process.env);

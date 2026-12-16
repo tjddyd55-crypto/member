@@ -4,6 +4,7 @@ import { prisma } from '../../../lib/prisma.js';
 import { requireGroupMember } from '../access.js';
 import { presentSponsorship, summarizeSponsorshipRows } from './sponsorships.js';
 import { presentTransaction } from './transactions.js';
+import { legacyDuesPaidWon } from './dues-balance.js';
 import { duesCountInBalance } from './summary-helpers.js';
 
 export type LedgerQuery = {
@@ -132,15 +133,19 @@ export async function loadPresentInput(financeYear: {
   openingBalanceWon: number;
   status: string;
 }) {
-  const [transactions, dues, sponsorships] = await Promise.all([
+  const [transactions, dues, payments, sponsorships] = await Promise.all([
     prisma.gatheringFinanceTransaction.findMany({ where: { financeYearId: financeYear.id } }),
     prisma.gatheringMemberDue.findMany({ where: { financeYearId: financeYear.id } }),
+    prisma.gatheringMemberDuePayment.findMany({
+      where: { due: { financeYearId: financeYear.id } },
+      select: { dueId: true, paidAmountWon: true },
+    }),
     prisma.gatheringSponsorship.findMany({
       where: { financeYearId: financeYear.id, deletedAt: null },
       select: { valueWon: true },
     }),
   ]);
-  const duesPaidWon = dues.reduce((sum, row) => sum + row.paidAmountWon, 0);
+  const duesPaidWon = legacyDuesPaidWon(dues, payments);
   const includeDues = await duesCountInBalance(financeYear.id, financeYear.status);
   return {
     openingBalanceWon: financeYear.openingBalanceWon,
@@ -160,7 +165,7 @@ async function buildLedgerItems(
   groupId: string,
   eventFilter?: string,
 ): Promise<LedgerItem[]> {
-  const [transactions, dues, sponsorships] = await Promise.all([
+  const [transactions, dues, payments, sponsorships] = await Promise.all([
     prisma.gatheringFinanceTransaction.findMany({
       where: {
         financeYearId: financeYear.id,
@@ -169,6 +174,10 @@ async function buildLedgerItems(
       include: { event: { select: { id: true, title: true } } },
     }),
     prisma.gatheringMemberDue.findMany({ where: { financeYearId: financeYear.id } }),
+    prisma.gatheringMemberDuePayment.findMany({
+      where: { due: { financeYearId: financeYear.id } },
+      select: { dueId: true, paidAmountWon: true },
+    }),
     prisma.gatheringSponsorship.findMany({
       where: {
         financeYearId: financeYear.id,
@@ -177,7 +186,7 @@ async function buildLedgerItems(
       },
     }),
   ]);
-  const duesPaidWon = dues.reduce((sum, row) => sum + row.paidAmountWon, 0);
+  const duesPaidWon = legacyDuesPaidWon(dues, payments);
   const includeDues = await duesCountInBalance(financeYear.id, financeYear.status);
   const domainInput = {
     openingBalanceWon: financeYear.openingBalanceWon,

@@ -2,6 +2,8 @@ import {
   buildGatheringFinanceReceiptKey as buildFinanceReceiptKey,
   buildGatheringObjectKey as buildKey,
   buildGatheringSponsorshipKey as buildSponsorshipKey,
+  buildLocalLibraryObjectKey as buildLocalLibraryKey,
+  buildLocalMemberPhotoKey as buildLocalPhotoKey,
   buildMemberBookProfileKey as buildProfileKey,
 } from '@member/gathering-domain';
 import type { GatheringObjectFolder } from '@member/gathering-domain';
@@ -69,6 +71,27 @@ export function buildProfileObjectKey(input: {
 }) {
   try {
     return buildProfileKey(input);
+  } catch {
+    throw new AppError(400, 'INVALID_STORAGE_KEY', '저장 경로를 만들 수 없습니다.');
+  }
+}
+
+export function buildLocalMemberPhotoObjectKey(input: {
+  prefixEnv: string;
+  localId: string;
+  memberProfileId: string;
+  objectId: string;
+}) {
+  try {
+    return buildLocalPhotoKey(input);
+  } catch {
+    throw new AppError(400, 'INVALID_STORAGE_KEY', '저장 경로를 만들 수 없습니다.');
+  }
+}
+
+export function buildLocalLibraryStorageKey(input: { prefixEnv: string; localId: string; objectId: string }) {
+  try {
+    return buildLocalLibraryKey(input);
   } catch {
     throw new AppError(400, 'INVALID_STORAGE_KEY', '저장 경로를 만들 수 없습니다.');
   }

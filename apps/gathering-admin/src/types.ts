@@ -22,6 +22,7 @@ export type GroupItem = {
   subscription: { id: string | null; status: string; source: string | null; startsAt: string | null; expiresAt: string | null };
   usedBytes: number;
   quotaBytes: number;
+  policy?: { annualFeeWon: number; storageQuotaBytes: number; invitationFree: boolean; smsBilledSeparately: boolean };
   lastActivityAt: string;
 };
 
@@ -84,7 +85,13 @@ export type JcDistrict = JcOrg & {
   needsReviewCount: number;
 };
 
-export type JcLocal = JcOrg & { districtId: string; approvalNumber: string | null };
+export type JcLocal = JcOrg & {
+  districtId: string;
+  approvalNumber: string | null;
+  serviceEnabled: boolean;
+  serviceEnabledAt: string | null;
+  hasOwner: boolean;
+};
 
 export type JcReview = (JcDistrict & { orgType: 'DISTRICT' }) | (JcLocal & { orgType: 'LOCAL' });
 

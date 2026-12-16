@@ -18,6 +18,7 @@ import { gatheringHomeSummary } from '../home-summary.js';
 import { acceptGatheringInvite } from '../invite-accept.js';
 import {
   createGatheringInvite,
+  getOrCreateGatheringInviteLink,
   listGatheringInvites,
   previewGatheringInvite,
   revokeGatheringInvite,
@@ -136,6 +137,11 @@ export const gatheringGroupRoutes: FastifyPluginAsync = async (app) => {
     const params = groupParams.parse(request.params);
     const body = gatheringInviteCreateSchema.parse(request.body);
     return createGatheringInvite(requireGatheringUserId(request), params.groupId, body);
+  });
+
+  app.post('/api/gathering/groups/:groupId/invite-link', auth, async (request) => {
+    const params = groupParams.parse(request.params);
+    return getOrCreateGatheringInviteLink(requireGatheringUserId(request), params.groupId);
   });
 
   app.post('/api/gathering/groups/:groupId/invites/:inviteId/revoke', auth, async (request) => {

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   BackHandler,
   Modal,
@@ -16,6 +16,7 @@ import { store } from 'expo-router/build/global-state/router-store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { GatheringGroupDetail, GatheringGroupSummary } from '@member/contracts';
 import { api } from '../../api/client';
+import { dataVersion, subscribeInvalidation } from '../../state/invalidation';
 import { loadDrawerGroup } from './load-drawer-group';
 import { theme } from '../../theme';
 import {
@@ -24,10 +25,13 @@ import {
   type HandoverActions,
   globalMenuNavigation,
   hardwareBackDestination,
+  shouldReturnToGroupHome,
   rootResetTarget,
   routeHeaderTitle,
   visibleGroupName,
 } from './app-menu';
+import { GlobalBottomTabBar } from './GlobalBottomTabBar';
+import { shouldShowGlobalBottomTab } from './global-bottom-tab';
 
 const ChromeContext = createContext(false);
 
@@ -40,7 +44,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const eventDetail =
     /\/groups\/[^/]+\/events\/[^/]+$/.test(pathname) && !pathname.endsWith('/new');
-  const params = useGlobalSearchParams<{ groupId?: string }>();
+  const params = useGlobalSearchParams<{ groupId?: string; view?: string }>();
   const groupId =
     typeof params.groupId === 'string' && params.groupId !== 'create' ? params.groupId : undefined;
   const [namedGroup, setNamedGroup] = useState<{ id: string; name: string } | null>(null);
@@ -53,6 +57,10 @@ export function AppChrome({ children }: { children: ReactNode }) {
     groupName: visibleGroupName(namedGroup, groupId),
     routeTitle: routeHeaderTitle(pathname),
   });
+  const showGlobalBottomTab = shouldShowGlobalBottomTab(pathname);
+  const groupVersion = useSyncExternalStore(subscribeInvalidation, () =>
+    groupId ? dataVersion(groupId, 'group') : 0,
+  );
 
   useEffect(() => {
     if (!groupId) {
@@ -72,7 +80,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [groupId]);
+  }, [groupId, groupVersion]);
 
   useEffect(() => {
     setMenuGroup(null);
@@ -113,13 +121,17 @@ export function AppChrome({ children }: { children: ReactNode }) {
         setOpen(false);
         return true;
       }
+      if (shouldReturnToGroupHome(pathname, params.view)) {
+        router.setParams({ view: 'home' });
+        return true;
+      }
       const href = hardwareBackDestination(pathname, router.canGoBack());
       if (!href) return false;
       if (!resetToHref(href)) router.replace(href as '/(app)/groups');
       return true;
     });
     return () => subscription.remove();
-  }, [pathname, open]);
+  }, [pathname, open, params.view]);
 
   return (
     <ChromeContext.Provider value>
@@ -143,6 +155,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
           </View>
         )}
         <View style={styles.body}>{children}</View>
+        {showGlobalBottomTab ? (
+          <GlobalBottomTabBar pathname={pathname} bottomInset={insets.bottom} onSelect={go} />
+        ) : null}
         <Modal
           transparent
           visible={open}

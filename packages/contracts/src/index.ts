@@ -87,6 +87,7 @@ export type {
   GatheringDueView,
   GatheringEventView,
   GatheringEventYearLedger,
+  GatheringFinanceEntryEvent,
   GatheringFinanceSummary,
   GatheringMemberSponsorshipPage,
   GatheringFinanceArchiveItem,

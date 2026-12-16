@@ -124,12 +124,23 @@ export async function updateGroup(userId: string, groupId: string, body: unknown
   const input = gatheringGroupUpdateSchema.parse(body);
   await prisma.$transaction(async (tx) => {
     await lockGroup(tx, groupId);
+    const existing = await tx.gatheringGroup.findUniqueOrThrow({
+      where: { id: groupId },
+      select: { name: true, scopeDistrictId: true, scopeLocalId: true },
+    });
     if (input.scopeDistrictId !== undefined || input.scopeLocalId !== undefined) {
-      const group = await tx.gatheringGroup.findUniqueOrThrow({ where: { id: groupId } });
       await validateScope(tx, {
-        scopeDistrictId: input.scopeDistrictId === undefined ? group.scopeDistrictId : input.scopeDistrictId,
-        scopeLocalId: input.scopeLocalId === undefined ? group.scopeLocalId : input.scopeLocalId,
+        scopeDistrictId: input.scopeDistrictId === undefined ? existing.scopeDistrictId : input.scopeDistrictId,
+        scopeLocalId: input.scopeLocalId === undefined ? existing.scopeLocalId : input.scopeLocalId,
       });
+    }
+    let auditMeta: { field: 'name'; previousLength: number; newLength: number } | undefined;
+    if (input.name !== undefined && input.name !== existing.name) {
+      auditMeta = {
+        field: 'name',
+        previousLength: existing.name.length,
+        newLength: input.name.length,
+      };
     }
     await tx.gatheringGroup.update({ where: { id: groupId }, data: input });
     await writeGatheringAudit(tx, {
@@ -138,6 +149,7 @@ export async function updateGroup(userId: string, groupId: string, body: unknown
       action: GatheringAuditAction.GROUP_UPDATE,
       targetType: 'GatheringGroup',
       targetId: groupId,
+      meta: auditMeta,
     });
   });
   return getGroupDetail(userId, groupId);

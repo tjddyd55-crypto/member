@@ -122,7 +122,7 @@ test('관리 화면은 PC와 좁은 화면에서 같은 운영 흐름을 수행�
   await expect(row).toContainText('50000000000');
   await expect(row.locator(`[data-expiry="${trial.expiresAt.toISOString()}"]`)).toBeVisible();
   await page.getByRole('link', { name: groupName }).click();
-  await page.getByRole('button', { name: '생성자/회장' }).click();
+  await page.getByRole('button', { name: '생성자/협의회장' }).click();
   await expect(page.getByRole('link', { name: '전화' }).first()).toHaveAttribute('href', `tel:${phone}`);
   await expect(page.getByRole('link', { name: '문자' }).first()).toHaveAttribute('href', `sms:${phone}`);
   await expect(page.getByRole('button', { name: '복사' }).first()).toBeVisible();
@@ -242,7 +242,7 @@ test('관리 화면은 PC와 좁은 화면에서 같은 운영 흐름을 수행�
   expect(hand.status).toBe('NOMINATED');
   const due = await prisma.gatheringMemberDue.findFirstOrThrow({ where: { groupId: group.id } });
   expect(due.amountWon).toBe(30_000);
-  await page.getByRole('button', { name: '생성자/회장' }).click();
+  await page.getByRole('button', { name: '생성자/협의회장' }).click();
   await expect(page.getByRole('heading', { name: '최초 생성자' })).toBeVisible();
   await expect(page.getByText('브라우저회장').first()).toBeVisible();
 

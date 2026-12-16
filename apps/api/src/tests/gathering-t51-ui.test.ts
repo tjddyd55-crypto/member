@@ -83,7 +83,7 @@ describe('t51 전체 화면 여백 감사', () => {
     expect(dialog).toContain('SafeAreaView');
     expect(dialog).toContain('padding: theme.space[12]');
     expect(dialog).toContain("button.style === 'cancel'");
-    for (const feature of ['media/MediaPane', 'media/AlbumsPane', 'finance/FinancePanes']) {
+    for (const feature of ['media/MediaPane', 'media/AlbumsPane', 'finance/event-receipt-pane']) {
       expect(source(`src/features/${feature}.tsx`)).toContain('useAppAlert');
       expect(source(`src/features/${feature}.tsx`)).not.toContain('Alert.alert');
     }

@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
+import * as refreshSession from '../../../gathering-mobile/src/api/refresh-session';
+import * as sessionEpoch from '../../../gathering-mobile/src/auth/session-epoch';
+import * as sessionRecovery from '../../../gathering-mobile/src/auth/session-recovery';
 import * as invalidation from '../../../gathering-mobile/src/state/invalidation';
 
 const source = readFileSync(
@@ -21,6 +24,9 @@ function loadClient() {
     if (name === '../storage/secure') {
       return { tokenStorage: { getAccessToken: async () => 'access-token' } };
     }
+    if (name === '../auth/session-epoch') return sessionEpoch;
+    if (name === '../auth/session-recovery') return sessionRecovery;
+    if (name === './refresh-session') return refreshSession;
     throw new Error(`Unexpected import: ${name}`);
   };
   new Function('require', 'exports', 'fetch', compiled)(require, exports, fetch);

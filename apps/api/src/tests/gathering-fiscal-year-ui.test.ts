@@ -54,7 +54,7 @@ describe('그룹 회계 화면 구조', () => {
 
 it('설정에서 자동 회계연도 안내와 선택한 해의 저장 기간을 표시한다', () => {
   const source = readFileSync(
-    new URL('../../../gathering-mobile/app/(app)/groups/%5BgroupId%5D/settings.tsx', import.meta.url),
+    new URL('../../../gathering-mobile/src/features/group/settings/BasicSection.tsx', import.meta.url),
     'utf8',
   );
   expect(source).toContain('회계연도는 매년 1월 1일부터 12월 31일까지입니다 (자동).');

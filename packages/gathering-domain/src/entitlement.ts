@@ -57,3 +57,11 @@ export function evaluateEntitlement(input: {
   if (!input.covered) return { allowed: false, reason: 'ENTITLEMENT_REQUIRED' };
   return { allowed: true };
 }
+
+/** STEP15 단체(모임·로컬) 공통 이용권·저장공간 정책. */
+export const ORGANIZATION_PLAN_POLICY = {
+  annualFeeWon: FORMAL_ANNUAL_FEE_WON,
+  storageQuotaBytes: 50_000_000_000,
+  invitationFree: true,
+  smsBilledSeparately: true,
+} as const;

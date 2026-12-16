@@ -33,6 +33,13 @@ enum PrivacyVisibility {
   PRIVATE
 }
 
+enum MemberAddressKind {
+  HOME
+  WORK
+  MAIL
+  GIFT
+}
+
 enum BirthCalendarType {
   SOLAR
   LUNAR
@@ -76,26 +83,29 @@ model District {
 }
 
 model Local {
-  id             String    @id @default(cuid())
-  districtId     String
-  name           String
-  englishName    String?
-  code           String    @unique
-  slug           String    @unique
-  approvalNumber String?
-  foundedAt      DateTime?
-  officeAddress  String?
-  officePhone    String?
-  email          String?
-  website        String?
-  logoFileId     String?
-  primaryColor   String    @default("#1B3A6B")
-  slogan         String?
-  isActive       Boolean   @default(true)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id                String    @id @default(cuid())
+  districtId        String
+  name              String
+  englishName       String?
+  code              String    @unique
+  slug              String    @unique
+  approvalNumber    String?
+  foundedAt         DateTime?
+  officeAddress     String?
+  officePhone       String?
+  email             String?
+  website           String?
+  logoFileId        String?
+  primaryColor      String    @default("#1B3A6B")
+  slogan            String?
+  isActive          Boolean   @default(true)
+  serviceEnabled    Boolean   @default(false)
+  serviceEnabledAt  DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   district             District                @relation(fields: [districtId], references: [id])
+  ownerAssignments     LocalOwnerAssignment[]
   memberships          LocalMembership[]
   memberProfiles       MemberProfile[]
   memberCompanies      MemberCompany[]
@@ -103,17 +113,32 @@ model Local {
   memberBusinessCards  MemberBusinessCard[]
   membershipCategories MembershipCategory[]
   positionMasters      PositionMaster[]
+  positionYearSlots    PositionYearSlot[]
   positionHistories    MemberPositionHistory[]
   privacySettings      PrivacySetting[]
+  memberAddresses      MemberAddress[]
   fileObjects          FileObject[]
   events               Event[]
   notices              Notice[]
+  libraryFolders       LocalLibraryFolder[]
+  libraryFiles         LocalLibraryFile[]
+  smsConsents          LocalSmsConsent[]
+  smsBatches           LocalSmsBatch[]
+  subscriptions        LocalSubscription[]
   documents            Document[]
   documentVersions     DocumentVersion[]
   documentArticles     DocumentArticle[]
+  documentEffectiveDates DocumentEffectiveDate[]
   documentJobs         DocumentProcessingJob[]
+  documentExtractedPages DocumentExtractedPage[]
   printJobs            PrintExportJob[]
   auditLogs            AuditLog[]
+  permissionGrants       LocalPermissionGrant[]
+  successorPlans         LocalSuccessorPlan[]
+  emergencyHandovers     LocalEmergencyHandover[]
+  rosterConfirmations    LocalRosterConfirmation[]
+  rosterConfirmRequires    RosterConfirmRequires    @default(PRESIDENT)
+  permissionGrantsEnforced Boolean                    @default(false)
 
   displayName            String?
   registryKey            String?                     @unique
@@ -196,6 +221,8 @@ model User {
   memberProfiles      MemberProfile[]   @relation("UserMemberProfiles")
   approvedMemberships LocalMembership[] @relation("MembershipApprover")
   auditLogs           AuditLog[]
+  localMemberClassChanges LocalMemberClassChange[]
+  localMemberProfileLinks LocalMemberProfileLink[]
   createdFiles        FileObject[]      @relation("FileCreator")
 
   gatheringDocuments GatheringDocument[]
@@ -238,6 +265,21 @@ model User {
   gatheringSponsorshipsDeleted   GatheringSponsorship[]          @relation("GatheringSponsorshipDeleter")
   gatheringSponsorshipsProvided  GatheringSponsorship[]          @relation("GatheringSponsorshipProviderUser")
   gatheringSponsorshipAttachmentsUploaded GatheringSponsorshipAttachment[] @relation("GatheringSponsorshipAttachmentUploader")
+  permissionGrantsGranted                 LocalPermissionGrant[]           @relation("PermissionGrantGrantedBy")
+  permissionGrantsRevoked                 LocalPermissionGrant[]           @relation("PermissionGrantRevokedBy")
+  successorPlansNominated                 LocalSuccessorPlan[]             @relation("SuccessorNominatedBy")
+  successorPlansResponded                 LocalSuccessorPlan[]             @relation("SuccessorRespondedBy")
+  successorPlansCancelled                 LocalSuccessorPlan[]             @relation("SuccessorCancelledBy")
+  successorPlansApplied                   LocalSuccessorPlan[]             @relation("SuccessorAppliedBy")
+  rosterConfirmationsConfirmed            LocalRosterConfirmation[]        @relation("RosterConfirmedBy")
+  rosterConfirmationsRevoked              LocalRosterConfirmation[]        @relation("RosterRevokedBy")
+  emergencyHandoversRequested             LocalEmergencyHandover[]         @relation("EmergencyHandoverRequestedByUser")
+  localSmsConsentsUpdated                 LocalSmsConsent[]                @relation("LocalSmsConsentUpdater")
+  localSmsBatchesCreated                  LocalSmsBatch[]                  @relation("LocalSmsBatchCreator")
+  gatheringInvitationsAuthored          GatheringInvitation[]            @relation("GatheringInvitationAuthor")
+  gatheringInvitationLaunches           GatheringInvitationLaunch[]      @relation("GatheringInvitationLaunchUser")
+  gatheringInvitationRecipientsCreated  GatheringInvitationRecipient[]   @relation("GatheringInvitationRecipientCreator")
+  gatheringInvitationSendLogs           GatheringInvitationSendLog[]     @relation("GatheringInvitationSendLogCreator")
 }
 
 model LocalMembership {
@@ -246,6 +288,7 @@ model LocalMembership {
   localId          String
   memberProfileId  String?          @unique
   role             MembershipRole   @default(MEMBER)
+  memberClass      LocalMemberClass?
   status           MembershipStatus @default(PENDING)
   joinedAt         DateTime?
   approvedAt       DateTime?
@@ -258,9 +301,216 @@ model LocalMembership {
   memberProfile   MemberProfile? @relation(fields: [memberProfileId], references: [id])
   approvedByUser  User?          @relation("MembershipApprover", fields: [approvedByUserId], references: [id])
   refreshSessions RefreshSession[]
+  classChanges    LocalMemberClassChange[]
+  profileLinks    LocalMemberProfileLink[]
+  ownerAssignments LocalOwnerAssignment[]
+  permissionGrants LocalPermissionGrant[]
+  successorPlansAsNominee     LocalSuccessorPlan[] @relation("SuccessorNomineeMembership")
+  successorPlansAsPreviousOwner LocalSuccessorPlan[] @relation("SuccessorPreviousOwner")
+  emergencyHandoversAsNominee     LocalEmergencyHandover[] @relation("EmergencyHandoverNominee")
+  emergencyHandoversAsPreviousOwner LocalEmergencyHandover[] @relation("EmergencyHandoverPreviousOwner")
 
   @@unique([userId, localId])
   @@index([localId, status])
+}
+
+enum LocalSuccessorStatus {
+  NOMINATED
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  APPLIED
+}
+
+enum RosterConfirmRequires {
+  PRESIDENT
+  SECRETARY_GENERAL
+}
+
+enum LocalRosterConfirmationStatus {
+  CONFIRMED
+  REVOKED
+}
+
+model LocalSuccessorPlan {
+  id                     String               @id @default(cuid())
+  localId                String
+  organization           PositionOrganization @default(ACTIVE)
+  targetYear             Int
+  nomineeMemberProfileId String
+  nomineeMembershipId    String
+  status                 LocalSuccessorStatus
+  nominatedByUserId      String
+  nominatedAt            DateTime             @default(now())
+  respondedAt            DateTime?
+  respondedByUserId      String?
+  cancelledAt            DateTime?
+  cancelledByUserId      String?
+  effectiveDate               DateTime?
+  note                        String?
+  appliedAt                   DateTime?
+  appliedByUserId             String?
+  previousOwnerMembershipId   String?
+
+  local                  Local           @relation(fields: [localId], references: [id], onDelete: Restrict)
+  nomineeMemberProfile   MemberProfile   @relation("SuccessorNomineeProfile", fields: [nomineeMemberProfileId], references: [id], onDelete: Restrict)
+  nomineeMembership      LocalMembership @relation("SuccessorNomineeMembership", fields: [nomineeMembershipId], references: [id], onDelete: Restrict)
+  nominatedByUser        User            @relation("SuccessorNominatedBy", fields: [nominatedByUserId], references: [id], onDelete: Restrict)
+  respondedByUser        User?           @relation("SuccessorRespondedBy", fields: [respondedByUserId], references: [id], onDelete: Restrict)
+  cancelledByUser        User?           @relation("SuccessorCancelledBy", fields: [cancelledByUserId], references: [id], onDelete: Restrict)
+  appliedByUser          User?           @relation("SuccessorAppliedBy", fields: [appliedByUserId], references: [id], onDelete: Restrict)
+  previousOwnerMembership LocalMembership? @relation("SuccessorPreviousOwner", fields: [previousOwnerMembershipId], references: [id], onDelete: Restrict)
+
+  @@index([localId, organization, targetYear, status])
+  @@map("local_successor_plans")
+}
+
+enum LocalEmergencyHandoverStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model LocalEmergencyHandover {
+  id                          String                         @id @default(cuid())
+  localId                     String
+  nomineeMembershipId         String
+  reason                      String
+  status                      LocalEmergencyHandoverStatus
+  requestedAt                 DateTime                       @default(now())
+  requestedByUserId           String?
+  requestedByAdminId          String?
+  decidedAt                   DateTime?
+  decidedByAdminId            String?
+  decisionNote                String?
+  previousOwnerMembershipId   String?
+  appliedAt                   DateTime?
+
+  local                 Local                  @relation(fields: [localId], references: [id], onDelete: Restrict)
+  nomineeMembership     LocalMembership        @relation("EmergencyHandoverNominee", fields: [nomineeMembershipId], references: [id], onDelete: Restrict)
+  requestedByUser         User?                  @relation("EmergencyHandoverRequestedByUser", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  requestedByAdmin        GatheringAdminAccount? @relation("EmergencyHandoverRequestedByAdmin", fields: [requestedByAdminId], references: [id], onDelete: Restrict)
+  decidedByAdmin          GatheringAdminAccount? @relation("EmergencyHandoverDecidedByAdmin", fields: [decidedByAdminId], references: [id], onDelete: Restrict)
+  previousOwnerMembership LocalMembership?       @relation("EmergencyHandoverPreviousOwner", fields: [previousOwnerMembershipId], references: [id], onDelete: Restrict)
+
+  @@index([localId, status, requestedAt])
+  @@map("local_emergency_handovers")
+}
+
+model LocalRosterConfirmation {
+  id                String                         @id @default(cuid())
+  localId           String
+  organization      PositionOrganization           @default(ACTIVE)
+  year              Int
+  status            LocalRosterConfirmationStatus
+  confirmedAt       DateTime
+  confirmedByUserId String
+  revokedAt         DateTime?
+  revokedByUserId   String?
+  note              String?
+
+  local           Local @relation(fields: [localId], references: [id], onDelete: Restrict)
+  confirmedByUser User  @relation("RosterConfirmedBy", fields: [confirmedByUserId], references: [id], onDelete: Restrict)
+  revokedByUser   User? @relation("RosterRevokedBy", fields: [revokedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([localId, organization, year])
+  @@index([localId, year])
+  @@map("local_roster_confirmations")
+}
+
+model LocalPermissionGrant {
+  id              String    @id @default(cuid())
+  localId         String
+  membershipId    String
+  permissionKey   String
+  grantedByUserId String
+  startsAt        DateTime  @default(now())
+  endsAt          DateTime?
+  revokedAt       DateTime?
+  revokedByUserId String?
+  note            String?
+  createdAt       DateTime  @default(now())
+
+  local           Local           @relation(fields: [localId], references: [id], onDelete: Restrict)
+  membership      LocalMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  grantedByUser   User            @relation("PermissionGrantGrantedBy", fields: [grantedByUserId], references: [id], onDelete: Restrict)
+  revokedByUser   User?           @relation("PermissionGrantRevokedBy", fields: [revokedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([localId, membershipId, permissionKey])
+  @@index([localId, createdAt])
+  @@map("local_permission_grants")
+}
+
+enum LocalOwnerAssignmentAction {
+  APPOINTED
+  REVOKED
+}
+
+model LocalOwnerAssignment {
+  id                 String                     @id @default(cuid())
+  localId            String
+  membershipId       String
+  action             LocalOwnerAssignmentAction
+  actorAdminId       String
+  actorLabel         String
+  note               String
+  memberClassSet     LocalMemberClass?
+  approvedMembership Boolean                    @default(false)
+  createdAt          DateTime                   @default(now())
+
+  local      Local           @relation(fields: [localId], references: [id], onDelete: Restrict)
+  membership LocalMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+
+  @@index([localId, createdAt])
+  @@map("local_owner_assignments")
+}
+
+enum LocalMemberClass {
+  YB
+  OB
+}
+
+model LocalMemberClassChange {
+  id              String            @id @default(cuid())
+  membershipId    String
+  localId         String
+  fromClass       LocalMemberClass?
+  toClass         LocalMemberClass
+  changedByUserId String
+  reason          String
+  revertsChangeId String?
+  createdAt       DateTime          @default(now())
+
+  membership    LocalMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  changedByUser User            @relation(fields: [changedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([membershipId, createdAt])
+  @@map("local_member_class_changes")
+}
+
+enum LocalProfileLinkAction {
+  LINKED
+  UNLINKED
+}
+
+model LocalMemberProfileLink {
+  id               String                 @id @default(cuid())
+  localId          String
+  membershipId     String
+  memberProfileId  String
+  action           LocalProfileLinkAction
+  verificationNote String
+  actedByUserId    String
+  createdAt        DateTime               @default(now())
+
+  membership    LocalMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  memberProfile MemberProfile   @relation(fields: [memberProfileId], references: [id], onDelete: Restrict)
+  actedByUser   User            @relation(fields: [actedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([membershipId, createdAt])
+  @@index([memberProfileId, createdAt])
+  @@map("local_member_profile_links")
 }
 
 model RefreshSession {
@@ -315,14 +565,24 @@ model MemberProfile {
   membershipCategoryId String?
   currentPositionText  String?
   joinedAt             DateTime?
+  memberClass          LocalMemberClass?
   status               MembershipStatus  @default(ACTIVE)
   spouseName           String?
   weddingAnniversary   DateTime?
   homeAddress          String?
   homePhone            String?
+  homeFax              String?
   hobby                String?
   specialty            String?
   introduction         String?
+  helpOffer            String?
+  helpWanted           String?
+  photoOriginalFileId  String?
+  photoCropX           Int?
+  photoCropY           Int?
+  photoCropWidth       Int?
+  photoCropHeight      Int?
+  photoUpdatedAt       DateTime?
   adminMemo            String?
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
@@ -334,9 +594,14 @@ model MemberProfile {
   membership         LocalMembership?
   companies          MemberCompany[]
   families           MemberFamily[]
+  addresses          MemberAddress[]
   businessCard       MemberBusinessCard?
   positionHistories  MemberPositionHistory[]
+  profileLinks       LocalMemberProfileLink[]
+  successorPlanNominations LocalSuccessorPlan[] @relation("SuccessorNomineeProfile")
   privacySettings    PrivacySetting[]
+  smsConsents        LocalSmsConsent[]
+  smsRecipients      LocalSmsRecipient[]
 
   @@index([localId, deletedAt])
   @@index([localId, name])
@@ -354,6 +619,11 @@ model MemberCompany {
   phone           String?
   fax             String?
   website         String?
+  email           String?
+  businessField   String?
+  description     String?
+  services        String?
+  sortOrder       Int      @default(0)
   isPrimary       Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -362,6 +632,26 @@ model MemberCompany {
   member  MemberProfile @relation(fields: [memberProfileId], references: [id])
 
   @@index([localId, memberProfileId])
+}
+
+model MemberAddress {
+  id              String            @id @default(cuid())
+  localId         String
+  memberProfileId String
+  kind            MemberAddressKind
+  postalCode      String?
+  roadAddress     String?
+  jibunAddress    String?
+  detailAddress   String?
+  sameAsKind      MemberAddressKind?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  local  Local         @relation(fields: [localId], references: [id])
+  member MemberProfile @relation(fields: [memberProfileId], references: [id])
+
+  @@unique([memberProfileId, kind])
+  @@index([localId])
 }
 
 model MemberFamily {
@@ -373,9 +663,12 @@ model MemberFamily {
   birthDate       DateTime?
   phone           String?
   memo            String?
-  sortOrder       Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  sortOrder        Int       @default(0)
+  consentAt        DateTime?
+  consentByUserId  String?
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   local  Local         @relation(fields: [localId], references: [id])
   member MemberProfile @relation(fields: [memberProfileId], references: [id])
@@ -396,21 +689,54 @@ model MemberBusinessCard {
   member MemberProfile @relation(fields: [memberProfileId], references: [id])
 }
 
-model PositionMaster {
-  id          String   @id @default(cuid())
-  localId     String
-  name        String
-  groupName   String?
-  englishName String?
-  sortOrder   Int      @default(0)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+enum PositionOrganization {
+  ACTIVE
+  OB
+}
 
-  local     Local                    @relation(fields: [localId], references: [id])
-  histories MemberPositionHistory[]
+enum PositionCategory {
+  PRESIDIUM
+  SECRETARIAT
+  OFFICER
+}
+
+model PositionMaster {
+  id              String                 @id @default(cuid())
+  localId         String
+  name            String
+  groupName       String?
+  englishName     String?
+  organization    PositionOrganization   @default(ACTIVE)
+  category        PositionCategory       @default(OFFICER)
+  defaultCapacity Int                    @default(1)
+  sortOrder       Int                    @default(0)
+  isActive        Boolean                @default(true)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  local      Local                    @relation(fields: [localId], references: [id])
+  yearSlots  PositionYearSlot[]
+  histories  MemberPositionHistory[]
 
   @@index([localId])
+}
+
+model PositionYearSlot {
+  id               String   @id @default(cuid())
+  localId          String
+  year             Int
+  positionMasterId String
+  capacity         Int      @default(1)
+  sortOrder        Int      @default(0)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  local    Local          @relation(fields: [localId], references: [id])
+  position PositionMaster @relation(fields: [positionMasterId], references: [id])
+
+  @@unique([localId, year, positionMasterId])
+  @@index([localId, year])
 }
 
 model MemberPositionHistory {
@@ -419,6 +745,7 @@ model MemberPositionHistory {
   memberProfileId  String
   positionMasterId String?
   year             Int?
+  termNumber       Int?
   termStart        DateTime?
   termEnd          DateTime?
   note             String?
@@ -464,6 +791,8 @@ model FileObject {
 
   local   Local? @relation(fields: [localId], references: [id])
   creator User?  @relation("FileCreator", fields: [createdByUserId], references: [id])
+  libraryFiles LocalLibraryFile[]
+  documentVersions DocumentVersion[]
 
   @@index([localId])
   @@index([storageKey])
@@ -477,6 +806,7 @@ model Event {
   startsAt  DateTime?
   endsAt    DateTime?
   place     String?
+  description String?
   status    String    @default("SCHEDULED")
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -493,6 +823,10 @@ model Notice {
   title     String
   body      String?
   status    String    @default("DRAFT")
+  audience  NoticeAudience @default(ALL)
+  pinned    Boolean   @default(false)
+  publishedAt DateTime?
+  authorUserId String?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -500,16 +834,157 @@ model Notice {
   local Local @relation(fields: [localId], references: [id])
 
   @@index([localId, deletedAt])
+  @@index([localId, status, publishedAt])
+}
+
+enum NoticeAudience {
+  ALL
+  YB
+  OB
+}
+
+model LocalLibraryFolder {
+  id              String         @id @default(cuid())
+  localId         String
+  parentId        String?
+  name            String
+  audience        NoticeAudience @default(ALL)
+  createdByUserId String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+
+  local    Local                @relation(fields: [localId], references: [id])
+  parent   LocalLibraryFolder?  @relation("LocalLibraryFolderTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children LocalLibraryFolder[] @relation("LocalLibraryFolderTree")
+  files    LocalLibraryFile[]
+
+  @@index([localId, parentId, deletedAt])
+}
+
+model LocalLibraryFile {
+  id               String         @id @default(cuid())
+  localId          String
+  folderId         String?
+  fileObjectId     String
+  name             String
+  audience         NoticeAudience @default(ALL)
+  uploadedByUserId String?
+  createdAt        DateTime       @default(now())
+  deletedAt        DateTime?
+
+  local      Local               @relation(fields: [localId], references: [id])
+  folder     LocalLibraryFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  fileObject FileObject          @relation(fields: [fileObjectId], references: [id])
+
+  @@index([localId, folderId, deletedAt])
+  @@index([fileObjectId])
+}
+
+enum LocalSmsTargetType {
+  ALL
+  YB
+  OB
+  SELECTED
+}
+
+enum LocalSmsBatchStatus {
+  MOCK_RECORDED
+  DISABLED
+}
+
+enum LocalSmsRecipientStatus {
+  MOCK_SENT
+  SKIPPED_NO_CONSENT
+  SKIPPED_NO_PHONE
+}
+
+model LocalSmsConsent {
+  id              String   @id @default(cuid())
+  localId         String
+  memberProfileId String
+  consented       Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+  updatedByUserId String?
+
+  local         Local         @relation(fields: [localId], references: [id])
+  memberProfile MemberProfile @relation(fields: [memberProfileId], references: [id])
+  updatedBy     User?         @relation("LocalSmsConsentUpdater", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([localId, memberProfileId])
+  @@index([localId])
+}
+
+model LocalSmsBatch {
+  id                    String              @id @default(cuid())
+  localId               String
+  createdByUserId       String
+  body                  String
+  targetType            LocalSmsTargetType
+  status                LocalSmsBatchStatus
+  recipientCount        Int
+  excludedNoConsentCount Int
+  excludedNoPhoneCount  Int
+  estimatedCostKrw      Int?
+  scheduledAt           DateTime?
+  createdAt             DateTime            @default(now())
+
+  local      Local               @relation(fields: [localId], references: [id])
+  createdBy  User                @relation("LocalSmsBatchCreator", fields: [createdByUserId], references: [id])
+  recipients LocalSmsRecipient[]
+
+  @@index([localId, createdAt])
+}
+
+model LocalSmsRecipient {
+  id              String                  @id @default(cuid())
+  batchId         String
+  memberProfileId String
+  status          LocalSmsRecipientStatus
+  createdAt       DateTime                @default(now())
+
+  batch         LocalSmsBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  memberProfile MemberProfile @relation(fields: [memberProfileId], references: [id])
+
+  @@index([batchId])
+}
+
+enum DocumentKind {
+  BYLAW
+  ELECTION
+  ACCOUNTING
+  COMMENDATION
+  TRAVEL
+  CONDOLENCE
+  SCHOLARSHIP
+  BUILDING_FUND
+  OTHER
+}
+
+enum DocumentVersionStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+}
+
+enum DocumentArticleNodeKind {
+  CHAPTER
+  ARTICLE
+  PARAGRAPH
+  ITEM
+  SUPPLEMENT
 }
 
 model Document {
-  id        String    @id @default(cuid())
-  localId   String
-  title     String
-  status    String    @default("DRAFT")
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id           String               @id @default(cuid())
+  localId      String
+  title        String
+  status       String               @default("DRAFT")
+  organization PositionOrganization @default(ACTIVE)
+  kind         DocumentKind         @default(BYLAW)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  deletedAt    DateTime?
 
   local    Local             @relation(fields: [localId], references: [id])
   versions DocumentVersion[]
@@ -517,45 +992,83 @@ model Document {
   jobs     DocumentProcessingJob[]
 
   @@index([localId, deletedAt])
+  @@index([localId, organization, kind, deletedAt])
 }
 
 model DocumentVersion {
-  id         String   @id @default(cuid())
+  id         String                @id @default(cuid())
   localId    String
   documentId String
   version    String
   fileId     String?
-  isCurrent  Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  isCurrent  Boolean               @default(false)
+  status     DocumentVersionStatus @default(DRAFT)
+  createdAt  DateTime              @default(now())
 
-  local    Local    @relation(fields: [localId], references: [id])
-  document Document @relation(fields: [documentId], references: [id])
+  local           Local                   @relation(fields: [localId], references: [id])
+  document        Document                @relation(fields: [documentId], references: [id])
+  fileObject      FileObject?             @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  articles        DocumentArticle[]
+  effectiveDates  DocumentEffectiveDate[]
+  processingJobs  DocumentProcessingJob[]
+  extractedPages  DocumentExtractedPage[]
 
   @@index([localId, documentId])
+  @@index([documentId, isCurrent])
 }
 
 model DocumentArticle {
-  id         String   @id @default(cuid())
+  id         String                  @id @default(cuid())
   localId    String
   documentId String
+  versionId  String?
+  parentId   String?
+  nodeKind   DocumentArticleNodeKind @default(ARTICLE)
+  sortOrder  Int                     @default(0)
   chapter    String?
   articleNo  String?
   title      String?
   body       String?
   pageNo     Int?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime                @default(now())
+  updatedAt  DateTime                @updatedAt
 
-  local    Local    @relation(fields: [localId], references: [id])
-  document Document @relation(fields: [documentId], references: [id])
+  local    Local             @relation(fields: [localId], references: [id])
+  document Document          @relation(fields: [documentId], references: [id])
+  version  DocumentVersion?  @relation(fields: [versionId], references: [id])
+  parent   DocumentArticle?  @relation("DocumentArticleTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children DocumentArticle[] @relation("DocumentArticleTree")
 
   @@index([localId, documentId])
+  @@index([versionId, sortOrder])
+  @@index([parentId])
+}
+
+model DocumentEffectiveDate {
+  id             String   @id @default(cuid())
+  localId        String
+  versionId      String
+  effectiveOn    DateTime @db.Date
+  isTransitional Boolean  @default(false)
+  note           String?
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  local   Local           @relation(fields: [localId], references: [id])
+  version DocumentVersion @relation(fields: [versionId], references: [id])
+
+  @@index([versionId, sortOrder])
+  @@index([localId, versionId])
 }
 
 model DocumentProcessingJob {
   id         String    @id @default(cuid())
   localId    String
   documentId String?
+  versionId  String?
+  pageFrom   Int?
+  pageTo     Int?
+  fileName   String?
   status     JobStatus @default(QUEUED)
   progress   Int       @default(0)
   errorMessage String?
@@ -566,8 +1079,30 @@ model DocumentProcessingJob {
 
   local    Local     @relation(fields: [localId], references: [id])
   document Document? @relation(fields: [documentId], references: [id])
+  version  DocumentVersion? @relation(fields: [versionId], references: [id])
+  extractedPages DocumentExtractedPage[]
 
   @@index([localId, status])
+  @@index([versionId])
+}
+
+model DocumentExtractedPage {
+  id         String   @id @default(cuid())
+  localId    String
+  documentId String
+  versionId  String
+  jobId      String
+  pageNo     Int
+  text       String   @db.Text
+  createdAt  DateTime @default(now())
+
+  local    Local                 @relation(fields: [localId], references: [id])
+  version  DocumentVersion       @relation(fields: [versionId], references: [id])
+  job      DocumentProcessingJob @relation(fields: [jobId], references: [id])
+
+  @@unique([versionId, pageNo])
+  @@index([localId, versionId])
+  @@index([jobId])
 }
 
 model PrintExportJob {
@@ -792,6 +1327,7 @@ model GatheringGroup {
   financeYears       GatheringFinanceYear[]
   transactions       GatheringFinanceTransaction[]
   dues               GatheringMemberDue[]
+  duePayments        GatheringMemberDuePayment[]
   receipts           GatheringReceiptAsset[]
   sponsorships       GatheringSponsorship[]
   sponsorshipAttachments GatheringSponsorshipAttachment[]
@@ -812,6 +1348,12 @@ model GatheringGroup {
   @@index([scopeLocalId])
   @@index([createdByUserId])
   @@map("gathering_groups")
+  invitations                 GatheringInvitation[]
+  invitationLaunches          GatheringInvitationLaunch[]
+  invitationRecipients        GatheringInvitationRecipient[]
+  invitationRsvps             GatheringInvitationRsvp[]
+  invitationSendLogs          GatheringInvitationSendLog[]
+  invitationStorageReport     GatheringInvitationStorageReport?
 }
 
 model GatheringMembership {
@@ -845,6 +1387,7 @@ model GatheringMembership {
   roles          GatheringRoleAssignment[]
   sponsorshipsProvided GatheringSponsorship[] @relation("GatheringSponsorshipProvider")
   transactionsRelated  GatheringFinanceTransaction[] @relation("GatheringTransactionRelatedMember")
+  invitationRecipients GatheringInvitationRecipient[]
 
   manualLocal Local? @relation(fields: [manualLocalId], references: [id], onDelete: Restrict)
 
@@ -948,6 +1491,7 @@ model GatheringEvent {
   @@index([groupId, startsAt])
   @@index([groupId, deletedAt])
   @@map("gathering_events")
+  invitations GatheringInvitation[]
 }
 
 model GatheringEventAttendance {
@@ -1141,6 +1685,7 @@ model GatheringFinanceTransaction {
   carryOverHandover GatheringHandover? @relation(fields: [carryOverHandoverId], references: [id], onDelete: SetNull)
   relatedMembership GatheringMembership? @relation("GatheringTransactionRelatedMember", fields: [relatedMembershipId], references: [id], onDelete: SetNull)
   receiptLinks GatheringReceiptAsset[] @relation("GatheringReceiptTransaction")
+  duePayments  GatheringMemberDuePayment[]
 
   @@index([groupId, paidAt])
   @@index([eventId])
@@ -1213,26 +1758,50 @@ model GatheringSponsorshipAttachment {
 }
 
 model GatheringMemberDue {
-  id            String             @id @default(cuid())
-  membershipId  String?
-  groupId       String
-  userId        String?
-  financeYearId String
-  amountWon     Int
-  paidAmountWon Int                @default(0)
-  paidAt        DateTime?
-  status        GatheringDueStatus @default(UNPAID)
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  id              String             @id @default(cuid())
+  membershipId    String?
+  groupId         String
+  userId          String?
+  financeYearId   String
+  amountWon       Int
+  paidAmountWon   Int                @default(0)
+  paidAt          DateTime?
+  legacyAmountWon      Int?
+  legacyPaidAmountWon  Int?
+  legacyPaidAt         DateTime?
+  status          GatheringDueStatus @default(UNPAID)
+  manualPayerName String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
 
   membership  GatheringMembership? @relation(fields: [membershipId], references: [id])
   group       GatheringGroup       @relation(fields: [groupId], references: [id])
   user        User?                @relation(fields: [userId], references: [id], onDelete: Restrict)
   financeYear GatheringFinanceYear @relation(fields: [financeYearId], references: [id])
+  payments    GatheringMemberDuePayment[]
 
   @@unique([groupId, userId, financeYearId])
   @@index([financeYearId])
   @@map("gathering_member_dues")
+}
+
+model GatheringMemberDuePayment {
+  id             String   @id @default(cuid())
+  groupId        String
+  dueId          String
+  transactionId  String   @unique
+  idempotencyKey String?
+  paidAmountWon  Int
+  paidAt         DateTime
+  createdAt      DateTime @default(now())
+
+  group       GatheringGroup              @relation(fields: [groupId], references: [id])
+  due         GatheringMemberDue          @relation(fields: [dueId], references: [id], onDelete: Restrict)
+  transaction GatheringFinanceTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@unique([groupId, idempotencyKey])
+  @@index([dueId])
+  @@map("gathering_member_due_payments")
 }
 
 model GatheringReceiptAsset {
@@ -1371,6 +1940,8 @@ model GatheringAdminAccount {
   deposits              GatheringDeposit[]
 
   jcOrganizationHistory JcOrganizationHistory[]
+  emergencyHandoversRequested LocalEmergencyHandover[] @relation("EmergencyHandoverRequestedByAdmin")
+  emergencyHandoversDecided   LocalEmergencyHandover[] @relation("EmergencyHandoverDecidedByAdmin")
 
   @@map("gathering_admin_accounts")
 }
@@ -1678,4 +2249,202 @@ model GatheringDocument {
   @@index([groupId, eventId, folderId, status, createdAt, id])
   @@index([cleanedAt, status, createdAt])
   @@map("gathering_documents")
+}
+
+// STEP14 INV-C: GLOBAL INVITATION 초대장 소유·매핑(추가형). 앱 출석(GatheringEventAttendance)과 무관.
+enum GatheringInvitationStatus {
+  DRAFT
+  LINKED
+  PUBLISHED
+  ARCHIVED
+}
+
+model GatheringInvitation {
+  id             String                    @id @default(cuid())
+  groupId        String
+  eventId        String?
+  authorUserId   String
+  giInvitationId String?                   @unique
+  title          String?
+  publicUrl      String?
+  status         GatheringInvitationStatus @default(DRAFT)
+  operatingYear  Int?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  group  GatheringGroup  @relation(fields: [groupId], references: [id])
+  event  GatheringEvent? @relation(fields: [eventId], references: [id])
+  author     User                           @relation("GatheringInvitationAuthor", fields: [authorUserId], references: [id])
+  recipients GatheringInvitationRecipient[]
+  rsvps      GatheringInvitationRsvp[]
+  sendLogs   GatheringInvitationSendLog[]
+
+  @@index([groupId, createdAt])
+  @@index([eventId])
+}
+
+enum GatheringInvitationRecipientKind {
+  MEMBER
+  EXTERNAL
+}
+
+enum GatheringInvitationRsvpSource {
+  recipient
+  public
+}
+
+enum GatheringInvitationAttendance {
+  yes
+  no
+  maybe
+}
+
+enum GatheringInvitationSendChannel {
+  LINK
+  SMS_MOCK
+}
+
+enum GatheringInvitationSendLogStatus {
+  RECORDED
+  MOCK_SENT
+}
+
+model GatheringInvitationRecipient {
+  id              String                           @id @default(cuid())
+  invitationId    String
+  groupId         String
+  membershipId    String?
+  externalName    String?
+  kind            GatheringInvitationRecipientKind
+  giRecipientId   String?
+  tokenIssuedAt   DateTime?
+  revokedAt       DateTime?
+  createdByUserId String
+  createdAt       DateTime                         @default(now())
+
+  invitation GatheringInvitation  @relation(fields: [invitationId], references: [id])
+  group      GatheringGroup       @relation(fields: [groupId], references: [id])
+  membership GatheringMembership? @relation(fields: [membershipId], references: [id])
+  creator    User                 @relation("GatheringInvitationRecipientCreator", fields: [createdByUserId], references: [id])
+  rsvps      GatheringInvitationRsvp[]
+
+  @@unique([invitationId, membershipId])
+  @@index([invitationId, createdAt])
+  @@index([groupId])
+  @@map("gathering_invitation_recipients")
+}
+
+model GatheringInvitationRsvp {
+  id           String                        @id @default(cuid())
+  invitationId String
+  groupId      String
+  eventId      String?
+  giRsvpId     String                        @unique
+  recipientId  String?
+  source       GatheringInvitationRsvpSource
+  attendance   GatheringInvitationAttendance
+  guestCount   Int                           @default(0)
+  revision     Int
+  occurredAt   DateTime
+  updatedAt    DateTime                      @updatedAt
+
+  invitation GatheringInvitation           @relation(fields: [invitationId], references: [id])
+  group      GatheringGroup                  @relation(fields: [groupId], references: [id])
+  recipient  GatheringInvitationRecipient?   @relation(fields: [recipientId], references: [id])
+
+  @@index([invitationId])
+  @@index([groupId, eventId])
+  @@map("gathering_invitation_rsvps")
+}
+
+model GatheringInvitationRsvpEvent {
+  id             String   @id @default(cuid())
+  idempotencyKey String   @unique
+  giRsvpId       String
+  revision       Int
+  createdAt      DateTime @default(now())
+
+  @@index([giRsvpId])
+  @@map("gathering_invitation_rsvp_events")
+}
+
+model GatheringInvitationSendLog {
+  id              String                           @id @default(cuid())
+  invitationId    String
+  groupId         String
+  channel         GatheringInvitationSendChannel
+  recipientCount  Int
+  status          GatheringInvitationSendLogStatus
+  createdByUserId String
+  createdAt       DateTime                         @default(now())
+
+  invitation GatheringInvitation @relation(fields: [invitationId], references: [id])
+  group      GatheringGroup        @relation(fields: [groupId], references: [id])
+  creator    User                  @relation("GatheringInvitationSendLogCreator", fields: [createdByUserId], references: [id])
+
+  @@index([invitationId, createdAt])
+  @@map("gathering_invitation_send_logs")
+}
+
+model GatheringInvitationStorageReport {
+  groupId    String   @id
+  bytes      BigInt
+  fileCount  Int
+  reportedAt DateTime
+
+  group GatheringGroup @relation(fields: [groupId], references: [id])
+
+  @@map("gathering_invitation_storage_reports")
+}
+
+model GatheringInvitationLaunch {
+  id           String    @id @default(cuid())
+  jti          String    @unique
+  groupId      String
+  eventId      String?
+  userId       String
+  invitationId String?
+  scope        String
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  group GatheringGroup @relation(fields: [groupId], references: [id])
+  user  User           @relation("GatheringInvitationLaunchUser", fields: [userId], references: [id])
+
+  @@index([groupId, createdAt])
+}
+
+// STEP15: 로컬 JC 단체 이용권. 추가형. 기록이 없는 기존 로컬은 제한하지 않는다(grandfathered).
+enum LocalSubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+enum LocalSubscriptionSource {
+  PAID
+  COMPLIMENTARY
+  TRIAL
+}
+
+model LocalSubscription {
+  id                String                  @id @default(cuid())
+  localId           String
+  status            LocalSubscriptionStatus
+  source            LocalSubscriptionSource
+  approvedByUserId  String?
+  approvedAt        DateTime?
+  startsAt          DateTime?
+  expiresAt         DateTime?
+  storageQuotaBytes BigInt                  @default(50000000000)
+  note              String?
+  idempotencyKey    String?                 @unique
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  local Local @relation(fields: [localId], references: [id])
+
+  @@index([localId, status])
+  @@map("local_subscriptions")
 }

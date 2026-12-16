@@ -30,6 +30,52 @@ function assertAdditiveMigration(sql: string) {
   }
 }
 
+describe('STEP09 PHASE2 로컬 회원 프로필 추가형 마이그레이션', () => {
+  const folder = readdirSync(MIGRATION_ROOT).find((name) =>
+    name.includes('local_member_profile_phase2'),
+  );
+  if (!folder) throw new Error('local_member_profile_phase2 migration folder not found');
+
+  it('추가형으로 MemberAddress·PHASE2 컬럼만 도입한다', () => {
+    const sql = sqlForMigration(folder);
+    assertAdditiveMigration(sql);
+    expect(sql).toMatch(/MemberAddressKind/);
+    expect(sql).toMatch(/"MemberAddress"/);
+    expect(sql).toMatch(/"homeFax"/);
+    expect(sql).toMatch(/"consentAt"/);
+    expect(sql).toMatch(/"businessField"/);
+  });
+});
+
+describe('STEP07b 회비 장부 연동 추가형 마이그레이션', () => {
+  const dueFolder = readdirSync(MIGRATION_ROOT).find((name) =>
+    name.includes('gathering_due_ledger_payments'),
+  );
+  if (!dueFolder) throw new Error('gathering_due_ledger_payments migration folder not found');
+
+  it('추가형으로 due 결제 테이블과 manualPayerName만 도입한다', () => {
+    const sql = sqlForMigration(dueFolder);
+    assertAdditiveMigration(sql);
+    expect(sql).toMatch(/gathering_member_due_payments/);
+    expect(sql).toMatch(/manualPayerName/);
+  });
+});
+
+describe('P4-01 로컬 직책 구조 추가형 마이그레이션', () => {
+  const folder = readdirSync(MIGRATION_ROOT).find((name) => name.includes('local_position_structure'));
+  if (!folder) throw new Error('local_position_structure migration folder not found');
+
+  it('추가형으로 PositionOrganization·PositionYearSlot만 도입한다', () => {
+    const sql = sqlForMigration(folder);
+    assertAdditiveMigration(sql);
+    expect(sql).toMatch(/PositionOrganization/);
+    expect(sql).toMatch(/PositionCategory/);
+    expect(sql).toMatch(/"PositionYearSlot"/);
+    expect(sql).toMatch(/"defaultCapacity"/);
+    expect(sql).toMatch(/"organization"/);
+  });
+});
+
 describe('HA-04 찬조·이월 추가형 마이그레이션', () => {
   const folder = readdirSync(MIGRATION_ROOT).find((name) => name.includes('gathering_sponsorship_carry_over'));
   if (!folder) {

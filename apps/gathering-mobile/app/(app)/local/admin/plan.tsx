@@ -81,14 +81,14 @@ export default function LocalAdminPlanScreen() {
 
   if (status === 'loading') {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <LoadingState />
       </Screen>
     );
   }
   if (status === 'error' || !plan) {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <ErrorState message={message} onRetry={() => void load()} />
       </Screen>
     );
@@ -96,7 +96,7 @@ export default function LocalAdminPlanScreen() {
 
   const ratio = plan.quotaBytes > 0 ? Math.min(1, plan.usedBytes / plan.quotaBytes) : 0;
   return (
-    <Screen header={header}>
+    <Screen flush header={header}>
       <View style={styles.card} testID="local-plan-card">
         <Text style={styles.label}>이용권 상태</Text>
         <Text style={styles.value}>{STATUS_LABEL[plan.status]}</Text>
@@ -129,8 +129,8 @@ export default function LocalAdminPlanScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: NAVY, paddingHorizontal: 8, paddingVertical: 10 },
-  back: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: NAVY, paddingHorizontal: 8, paddingVertical: 4 },
+  back: { width: 44, minHeight: 36, justifyContent: 'center', alignItems: 'center' },
   backLabel: { color: MEMBER_BOOK_COLORS.paper, fontSize: 22 },
   titles: { flex: 1 },
   title: { color: MEMBER_BOOK_COLORS.paper, fontSize: 18, fontWeight: '700' },

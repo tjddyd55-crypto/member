@@ -499,10 +499,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.text.primary,
   },
   content: {
-    backgroundColor: theme.colors.bg.subtle,
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
-    padding: 12,
+    paddingVertical: 12,
     marginTop: -theme.layout.horizontalGutter,
     gap: 12,
   },

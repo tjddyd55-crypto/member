@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { api, ApiError, type LocalMemberSearchItem, type LocalPermissionGrantListItem } from '../../api/client';
+import { DateTextField } from '../../design/pickers';
 import { Button, ErrorState, LoadingState, Notice } from '../../design/ui';
 import { MEMBER_BOOK_COLORS } from './member-book';
 import {
@@ -341,20 +342,8 @@ export function PermissionGrantsPane({ localId, membershipRole }: Props) {
                   </Pressable>
                 ))}
               </View>
-              <TextInput
-                accessibilityLabel="시작일"
-                placeholder="시작일 YYYY-MM-DD (선택)"
-                value={startsInput}
-                onChangeText={setStartsInput}
-                style={styles.input}
-              />
-              <TextInput
-                accessibilityLabel="종료일"
-                placeholder="종료일 YYYY-MM-DD (선택)"
-                value={endsInput}
-                onChangeText={setEndsInput}
-                style={styles.input}
-              />
+              <DateTextField label="시작일 (선택)" optional value={startsInput} onChange={setStartsInput} />
+              <DateTextField label="종료일 (선택)" optional value={endsInput} onChange={setEndsInput} />
               <TextInput
                 accessibilityLabel="메모"
                 placeholder="메모 (선택)"

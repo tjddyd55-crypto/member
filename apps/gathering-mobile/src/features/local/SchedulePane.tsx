@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { ApiError, api } from '../../api/client';
+import { DateTextField } from '../../design/pickers';
 import { EmptyState, ErrorState, LoadingState } from '../../design/ui';
 import { LOCAL_COLORS } from './local-tokens';
 import { resolveLocalScreenView } from './state';
@@ -200,8 +201,8 @@ export function SchedulePane() {
     const startsAt = parseKstInput(editor.startsAt);
     const endsAt = editor.endsAt.trim() ? parseKstInput(editor.endsAt) : null;
     if (!title) return setNotice('제목을 입력해 주세요.');
-    if (!startsAt) return setNotice('시작 일시를 YYYY-MM-DD HH:mm 형식으로 입력해 주세요.');
-    if (editor.endsAt.trim() && !endsAt) return setNotice('종료 일시를 YYYY-MM-DD HH:mm 형식으로 입력해 주세요.');
+    if (!startsAt) return setNotice('시작 일시를 달력에서 선택해 주세요.');
+    if (editor.endsAt.trim() && !endsAt) return setNotice('종료 일시를 달력에서 선택해 주세요.');
     const payload = {
       title,
       startsAt,
@@ -236,7 +237,7 @@ export function SchedulePane() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <View style={styles.screen}>
       <View style={styles.tabRow}>
         {(
           [
@@ -259,6 +260,7 @@ export function SchedulePane() {
         </Pressable>
       </View>
 
+    <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {canManage && !editor ? (
         <Pressable
           accessibilityRole="button"
@@ -272,6 +274,14 @@ export function SchedulePane() {
       {editor ? (
         <View style={styles.editor}>
           <Text style={styles.editorTitle}>{editor.id ? '로컬 일정 수정' : '로컬 일정 등록'}</Text>
+          <View style={styles.actionRow}>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => void saveEditor()} style={styles.primaryButton}>
+              <Text style={styles.primaryLabel}>저장</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setEditor(null)} style={styles.secondaryButton}>
+              <Text style={styles.linkLabel}>취소</Text>
+            </Pressable>
+          </View>
           <TextInput
             accessibilityLabel="일정 제목"
             placeholder="제목"
@@ -280,21 +290,18 @@ export function SchedulePane() {
             onChangeText={(title) => setEditor({ ...editor, title })}
             style={styles.input}
           />
-          <TextInput
-            accessibilityLabel="시작 일시"
-            placeholder="시작 YYYY-MM-DD HH:mm"
-            placeholderTextColor={LOCAL_COLORS.subtle}
+          <DateTextField
+            label="시작 일시"
+            mode="datetime"
             value={editor.startsAt}
-            onChangeText={(startsAt) => setEditor({ ...editor, startsAt })}
-            style={styles.input}
+            onChange={(startsAt) => setEditor({ ...editor, startsAt })}
           />
-          <TextInput
-            accessibilityLabel="종료 일시"
-            placeholder="종료 YYYY-MM-DD HH:mm (선택)"
-            placeholderTextColor={LOCAL_COLORS.subtle}
+          <DateTextField
+            label="종료 일시 (선택)"
+            mode="datetime"
+            optional
             value={editor.endsAt}
-            onChangeText={(endsAt) => setEditor({ ...editor, endsAt })}
-            style={styles.input}
+            onChange={(endsAt) => setEditor({ ...editor, endsAt })}
           />
           <TextInput
             accessibilityLabel="장소"
@@ -313,14 +320,6 @@ export function SchedulePane() {
             multiline
             style={[styles.input, styles.textarea]}
           />
-          <View style={styles.actionRow}>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => void saveEditor()} style={styles.primaryButton}>
-              <Text style={styles.primaryLabel}>저장</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setEditor(null)} style={styles.secondaryButton}>
-              <Text style={styles.linkLabel}>취소</Text>
-            </Pressable>
-          </View>
         </View>
       ) : null}
 
@@ -394,17 +393,20 @@ export function SchedulePane() {
           ))
         : null}
     </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: LOCAL_COLORS.bg },
-  content: { padding: 16, paddingBottom: 40, gap: 12 },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 40, gap: 12 },
   gate: { flex: 1, justifyContent: 'center', padding: 16 },
   backLink: { alignSelf: 'center', padding: 12 },
-  tabRow: { flexDirection: 'row', backgroundColor: LOCAL_COLORS.chipMutedBg, borderRadius: 10, padding: 4 },
-  tab: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
-  tabOn: { backgroundColor: LOCAL_COLORS.paper },
+  tabRow: { flexDirection: 'row', backgroundColor: LOCAL_COLORS.bg, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: LOCAL_COLORS.line },
+  tabIndicator: { borderBottomWidth: 2, borderBottomColor: LOCAL_COLORS.navy },
+  tab: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  tabOn: { borderBottomWidth: 2, borderBottomColor: LOCAL_COLORS.navy },
   tabLabel: { color: LOCAL_COLORS.subtle, fontWeight: '600' },
   tabLabelOn: { color: LOCAL_COLORS.navy },
   primaryButton: { alignSelf: 'flex-start', minHeight: 40, paddingHorizontal: 14, borderRadius: 10, justifyContent: 'center', backgroundColor: LOCAL_COLORS.navy },
@@ -413,16 +415,16 @@ const styles = StyleSheet.create({
   linkLabel: { color: LOCAL_COLORS.navy, fontWeight: '600' },
   deleteLabel: { color: LOCAL_COLORS.errorChipInk, fontWeight: '600' },
   errorText: { color: LOCAL_COLORS.errorChipInk, fontSize: 13 },
-  editor: { backgroundColor: LOCAL_COLORS.paper, borderRadius: 12, padding: 14, gap: 10, borderWidth: 1, borderColor: LOCAL_COLORS.line },
+  editor: { gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: LOCAL_COLORS.line },
   editorTitle: { color: LOCAL_COLORS.navy, fontWeight: '700', fontSize: 16 },
-  input: { minHeight: 44, borderWidth: 1, borderColor: LOCAL_COLORS.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, color: LOCAL_COLORS.ink },
-  textarea: { minHeight: 90, textAlignVertical: 'top' },
+  input: { minHeight: 44, borderWidth: 1, borderColor: LOCAL_COLORS.line, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, color: LOCAL_COLORS.ink, backgroundColor: LOCAL_COLORS.paper },
+  textarea: { minHeight: 64, textAlignVertical: 'top' },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   dayGroup: { gap: 8 },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   monthLabel: { color: LOCAL_COLORS.navy, fontWeight: '700', fontSize: 16, padding: 8 },
   dayLabel: { color: LOCAL_COLORS.navy, fontWeight: '700' },
-  card: { backgroundColor: LOCAL_COLORS.paper, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: LOCAL_COLORS.line, gap: 4 },
+  card: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: LOCAL_COLORS.line, gap: 4 },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   time: { color: LOCAL_COLORS.ink, fontWeight: '700' },
   sourceBadge: { color: LOCAL_COLORS.teal, backgroundColor: LOCAL_COLORS.green, fontSize: 11, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },

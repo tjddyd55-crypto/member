@@ -289,7 +289,7 @@ export function MemberBookListPane() {
         accessibilityLabel="회원 검색"
         autoCorrect={false}
       />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+      <View style={styles.chipRow}>
         {MEMBER_BOOK_SEARCH_FIELDS.map((option) => (
           <Pressable
             key={option.id}
@@ -301,7 +301,7 @@ export function MemberBookListPane() {
             <Text style={[styles.chipLabel, field === option.id && styles.chipLabelOn]}>{option.label}</Text>
           </Pressable>
         ))}
-      </ScrollView>
+      </View>
       <View style={styles.classChips}>
         {MEMBER_BOOK_CLASS_CHIPS.map((chip) => (
           <Pressable
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
     color: MEMBER_BOOK_COLORS.ink,
     fontSize: 15,
   },
-  chipRow: { gap: theme.space[8], paddingVertical: theme.space[4] },
+  chipRow: { flexDirection: 'row', flexWrap: "wrap", gap: theme.space[8], paddingVertical: theme.space[4] },
   chip: {
     borderRadius: theme.radius[12],
     borderWidth: StyleSheet.hairlineWidth,

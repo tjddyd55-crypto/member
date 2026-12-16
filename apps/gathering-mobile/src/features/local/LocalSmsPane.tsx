@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { ApiError, api, type LocalMemberSearchItem, type LocalSmsBatchSummary, type LocalSmsPreview } from '../../api/client';
+import { DateTextField } from '../../design/pickers';
 import { Button, EmptyState, ErrorState, LoadingState, Notice } from '../../design/ui';
 import { formatMemberSearchIdentity } from './local-handover';
 import { MEMBER_BOOK_COLORS } from './member-book';
@@ -138,7 +139,7 @@ export function LocalSmsPane({ localId }: Props) {
     try {
       const scheduledAt = parseScheduledAt();
       if (scheduledAt === null) {
-        setNotice('예약 시각은 YYYY-MM-DD HH:mm 형식으로 입력해 주세요.');
+        setNotice('예약 시각을 달력에서 선택해 주세요.');
         return;
       }
       const result = await api.localSmsBatchCreate(localId, {
@@ -238,13 +239,12 @@ export function LocalSmsPane({ localId }: Props) {
           />
           <Text style={styles.hint}>글자 수 {charCount}</Text>
 
-          <TextInput
-            accessibilityLabel="예약 시각(선택)"
-            placeholder="예약 시각(선택) YYYY-MM-DD HH:mm"
+          <DateTextField
+            label="예약 시각 (선택)"
+            mode="datetime"
+            optional
             value={scheduledAtText}
-            onChangeText={setScheduledAtText}
-            style={styles.input}
-            autoCapitalize="none"
+            onChange={setScheduledAtText}
           />
           <Text style={styles.hint}>예약은 기록만 되며 자동 발송되지 않습니다.</Text>
 

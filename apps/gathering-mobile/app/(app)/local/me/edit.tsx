@@ -94,10 +94,9 @@ export default function LocalMyInfoEditScreen() {
         <Text style={styles.backLabel}>←</Text>
       </Pressable>
       <View style={styles.titles}>
-        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.title}>
+        <Text accessibilityLabel={`로컬 회원수첩`} numberOfLines={1} ellipsizeMode="tail" style={styles.title}>
           내 정보 편집
         </Text>
-        <Text style={styles.subtitle}>로컬 회원수첩</Text>
       </View>
       <View style={styles.back} />
     </View>
@@ -105,7 +104,7 @@ export default function LocalMyInfoEditScreen() {
 
   if (status === 'loading') {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <LoadingState />
       </Screen>
     );
@@ -113,14 +112,14 @@ export default function LocalMyInfoEditScreen() {
 
   if (status === 'error' || !localId) {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <ErrorState message={message} onRetry={() => void resolveLocal()} />
       </Screen>
     );
   }
 
   return (
-    <Screen header={header} scroll={false}>
+    <Screen flush header={header} scroll={false}>
       <MyInfoEditPane localId={localId} onDirtyChange={(dirty) => { dirtyRef.current = dirty; }} />
     </Screen>
   );
@@ -133,11 +132,11 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: LOCAL_COLORS.navy,
     paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingVertical: 4,
   },
-  back: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  back: { width: 44, minHeight: 36, justifyContent: 'center', alignItems: 'center' },
   backLabel: { color: LOCAL_COLORS.paper, fontSize: 22 },
   titles: { flex: 1, minWidth: 0, alignItems: 'center' },
-  title: { color: LOCAL_COLORS.paper, fontSize: 20, fontWeight: '700' },
+  title: { color: LOCAL_COLORS.paper, fontSize: 17, fontWeight: '700' },
   subtitle: { color: LOCAL_COLORS.line, fontSize: 11 },
 });

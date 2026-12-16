@@ -14,6 +14,8 @@ import { Button, ErrorState, LoadingState, Notice, TextField } from '../../desig
 import { theme } from '../../theme';
 import { keyboardAvoidingBehavior } from '../forms/values';
 import { AddressSearchField } from './AddressSearchField';
+import { BirthDateField } from '../forms/demographics';
+import { DateTextField } from '../../design/pickers';
 import { MEMBER_BOOK_COLORS, memberClassLabel } from './member-book';
 import {
   type AdminMemberForm,
@@ -215,20 +217,10 @@ export function AdminMemberFormPane({ localId, mode, memberProfileId, onDirtyCha
             keyboardType="phone-pad"
             maxLength={30}
           />
-          <TextField
-            label="생년월일 (YYYY-MM-DD)"
-            value={form.birthDate}
-            onChangeText={(birthDate) => patchForm({ birthDate })}
-            error={fieldErrors.birthDate}
-            keyboardType="numbers-and-punctuation"
-          />
-          <TextField
-            label="입회일 (YYYY-MM-DD)"
-            value={form.joinedAt}
-            onChangeText={(joinedAt) => patchForm({ joinedAt })}
-            error={fieldErrors.joinedAt}
-            keyboardType="numbers-and-punctuation"
-          />
+          <BirthDateField value={form.birthDate} onChange={(birthDate) => patchForm({ birthDate })} />
+          {fieldErrors.birthDate ? <Text style={{ color: theme.colors.status.error, fontSize: 13 }}>{fieldErrors.birthDate}</Text> : null}
+          <DateTextField label="입회일 (선택)" optional value={form.joinedAt} onChange={(joinedAt) => patchForm({ joinedAt })} />
+          {fieldErrors.joinedAt ? <Text style={{ color: theme.colors.status.error, fontSize: 13 }}>{fieldErrors.joinedAt}</Text> : null}
           {mode === 'edit' ? (
             <Text style={styles.helperText}>
               입회일은 변경할 때만 입력하세요(비워 두면 기존 값 유지, 삭제는 지원하지 않음)

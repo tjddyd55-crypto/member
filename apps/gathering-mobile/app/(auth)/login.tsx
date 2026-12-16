@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Keyboard, Pressable, Text } from 'react-native';
+import { StyleSheet, Alert, Keyboard, Pressable, Text } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { gatheringLoginSchema } from '@member/contracts';
 import { normalizeKoreanMobile } from '@member/gathering-domain';
@@ -62,8 +62,7 @@ export default function LoginScreen() {
   return (
     <Screen>
       <Title>로그인</Title>
-      <Body>비밀번호로 들어갑니다. 문자 인증은 없습니다.</Body>
-      <Notice>{IDENTITY_LIMITATION}</Notice>
+      <Text style={styles.hint}>{IDENTITY_LIMITATION}</Text>
       <TextField
         label="휴대폰 번호"
         value={phone}
@@ -98,3 +97,7 @@ export default function LoginScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  hint: { fontSize: 12, lineHeight: 17, color: theme.colors.text.secondary },
+});

@@ -21,6 +21,7 @@ import { Button, ErrorState, LoadingState, Notice, TextField } from '../../desig
 import { theme } from '../../theme';
 import { keyboardAvoidingBehavior } from '../forms/values';
 import { formatKoreanDateTime } from '../forms/values';
+import { BirthDateField } from '../forms/demographics';
 import { AddressSearchField, type AddressFieldValue } from './AddressSearchField';
 import { MemberPhotoEditor } from './MemberPhotoEditor';
 import { MyInfoSmsConsentSection } from './MyInfoSmsConsentSection';
@@ -138,7 +139,7 @@ export function MyInfoEditPane({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'unlinked'>('loading');
   const [loadMessage, setLoadMessage] = useState('');
   const [profile, setProfile] = useState<LocalMemberProfileDetail | null>(null);
 
@@ -228,6 +229,10 @@ export function MyInfoEditPane({
       applyProfileBundle(bundle, { kind: 'full' });
       setStatus('ready');
     } catch (error) {
+      if (error instanceof ApiError && (error.code === 'MEMBER_PROFILE_NOT_LINKED' || error.status === 404)) {
+        setStatus('unlinked');
+        return;
+      }
       setLoadMessage(offlineMessage(error));
       setStatus('error');
     }
@@ -535,6 +540,16 @@ export function MyInfoEditPane({
   };
 
   if (status === 'loading' && !profile) return <LoadingState />;
+  if (status === 'unlinked' && !profile) {
+    return (
+      <View style={styles.unlinked} accessibilityRole="summary">
+        <Text style={styles.unlinkedTitle}>아직 회원 프로필이 연결되지 않았습니다.</Text>
+        <Text style={styles.unlinkedBody}>
+          로컬 관리자가 회원 프로필을 연결하면 여기에서 내 정보를 확인하고 수정할 수 있습니다.
+        </Text>
+      </View>
+    );
+  }
   if (status === 'error' && !profile) {
     return <ErrorState message={loadMessage} onRetry={() => void reload()} />;
   }
@@ -603,11 +618,9 @@ export function MyInfoEditPane({
             keyboardType="email-address"
             autoCapitalize="none"
           />
-          <TextField
-            label="생년월일"
+          <BirthDateField
             value={basicForm.birthDate}
-            onChangeText={(birthDate) => setBasicForm({ ...basicForm, birthDate })}
-            placeholder="YYYY-MM-DD"
+            onChange={(birthDate) => setBasicForm({ ...basicForm, birthDate })}
           />
           <View style={styles.chipRow}>
             <Chip
@@ -730,11 +743,9 @@ export function MyInfoEditPane({
                 ))}
               </View>
               <TextField label="이름" value={familyDraft.name} onChangeText={(name) => setFamilyDraft({ ...familyDraft, name })} />
-              <TextField
-                label="생년월일"
+              <BirthDateField
                 value={familyDraft.birthDate}
-                onChangeText={(birthDate) => setFamilyDraft({ ...familyDraft, birthDate })}
-                placeholder="YYYY-MM-DD"
+                onChange={(birthDate) => setFamilyDraft({ ...familyDraft, birthDate })}
               />
               {!familyDraft.id ? (
                 <Pressable
@@ -925,16 +936,14 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: {
     paddingHorizontal: theme.layout.horizontalGutter,
-    paddingTop: theme.space[12],
+    paddingTop: theme.space[8],
     gap: theme.space[12],
     flexGrow: 1,
   },
   section: {
-    backgroundColor: MEMBER_BOOK_COLORS.paper,
-    borderRadius: theme.radius[12],
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: MEMBER_BOOK_COLORS.line,
-    padding: theme.space[12],
+    paddingBottom: theme.space[12],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: MEMBER_BOOK_COLORS.line,
     gap: theme.space[8],
   },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: theme.space[8], minWidth: 0 },
@@ -1023,4 +1032,7 @@ const styles = StyleSheet.create({
   historyList: { gap: theme.space[8] },
   historyRow: { gap: theme.space[4], paddingVertical: theme.space[4], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: MEMBER_BOOK_COLORS.line },
   historyAction: { color: MEMBER_BOOK_COLORS.ink, fontSize: 14, fontWeight: '600' },
+  unlinked: { gap: theme.space[8], paddingVertical: theme.space[16], paddingHorizontal: theme.layout.horizontalGutter },
+  unlinkedTitle: { color: MEMBER_BOOK_COLORS.navy, fontSize: 16, fontWeight: '700' },
+  unlinkedBody: { color: MEMBER_BOOK_COLORS.subtle, fontSize: 14, lineHeight: 20 },
 });

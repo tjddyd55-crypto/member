@@ -1,3 +1,10 @@
+## G-09 의존성 취약점 (2026-12-16 KST)
+- #186(STEP19–20) develop 병합 `f06df9b`. #186 병합 후 Dev api 배포 `b95b907d`·gathering-admin `7c3a3c78` SUCCESS, `/health` 200 (02:19 KST). 운영 미적용.
+- 이 PR (G-09, 사용자 승인: 메이저 업그레이드 없이 고칠 수 있는 것만 dev에서 수정): 루트 `overrides`로 전이 의존성 패치. `npm audit fix`는 prisma 6.19.3→6.12.0 다운그레이드와 expo 패키지 재배치를 동반해 사용하지 않음.
+- `npm audit` 전체 100→68 (critical 4→2, high 20→10), 운영 의존성 96→84 (critical 2→0, high 19→10). 보고서 기준선(99/95)과 현재 측정값(100/96)은 audit DB 갱신 차이.
+- 남김: vitest·tinypool(vitest 4 메이저), zod(4 메이저), prisma·@prisma/config·deepmerge-ts(deepmerge-ts 8 메이저), tar(8 메이저), image-size(2 메이저, metro 의존), decode-uri-component·query-string·expo-router·@react-navigation/core(수정본 0.5.1이 ESM 전용이라 query-string의 require가 깨짐 — 확인 후 제외), expo/react-native 계열 moderate(expo 58·RN 0.89 메이저).
+- 검증: lint·typecheck·전체 테스트(281+1044) PASS, api 빌드 PASS, gathering-admin vite 빌드 PASS, gathering-mobile `expo install --check` 최신·`expo-doctor` 18/18, `expo export --platform android` 성공. EAS 빌드 안 함.
+
 ## STEP19–20 (2026-12-16 KST)
 - #185(STEP18 오류·갭 보고서 `6d6274c`) develop 병합 `1d1d3aa`. #185 병합 후 Dev api 배포 `53a68855`·gathering-admin `a745a75d` SUCCESS, `/health` 200. 운영 미적용.
 - 이 PR (STEP19–20): 문서 정정 G-10(docs/gathering/20 P6-05 표기), G-11(TASK_QUEUE STEP02/#103 상태). 코드 결함 수정 없음. 재검증 lint·typecheck·전체 테스트(281+1044) PASS.

@@ -24,6 +24,7 @@
 | 15 | 이용권(연 60,000원/단체)·저장공간(50GB/단체) 정책 통합 | #179, #180 | DONE(코드·CI·dev 배포) — 실제 결제 BLOCKED(별도 승인) · 실기기 DEFERRED_TO_FINAL_QA |
 | 16–17 | 로컬 PHASE 7–8 통합·QA | P7, P8 | IN_PROGRESS — P7-01 #181, P7-02 #182, P8-01 #183, P8-02·P8-04 이 PR. P7-03 BLOCKED(유료 EAS 승인), P8-03 DEFERRED_TO_FINAL_QA, P8-05 BLOCKED(B-003) |
 | 18–20 | 오류 보고서·수정·재검증 | STEP18 #185, STEP19–20 이 PR | DONE(코드 결함 없음, 문서 G-10·G-11 정정, 재검증 PASS) — 보고서 docs/gathering/step18-error-gap-report.md. 의존성 취약점 G-09 보류, 승인 대기·최종 QA 항목 유지 |
+| G-09 | 의존성 취약점(메이저 없이 수정 가능한 것만) | 이 PR | 부분 완료 — 전체 100→68, 운영 96→84, 운영 critical 2→0. 메이저 필요 항목(vitest 4, zod 4, deepmerge-ts 8, tar 8, image-size 2, decode-uri-component ESM, expo 58)은 남김 |
 | 21–26 | main·운영 반영, Android/iOS 정식 빌드, 스토어 심사·출시, 최종 보고 | REL | TODO (각 단계 별도 승인) |
 기타: PR #109/#107 스모크 문서는 선행조건 아님(미병합 유지). PR #11/#22/#23은 오래된 기반 브랜치 대상이라 현재 develop과 무관 — 병합·삭제하지 않음.
 규칙: 한 번에 하나만 IN_PROGRESS. DONE은 PR·CI·테스트 증빙(`PROGRESS.md`, `TEST_RESULTS.md`)이 있을 때만.

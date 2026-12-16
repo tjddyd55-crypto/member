@@ -16,15 +16,14 @@ export default function LocalPresidentsScreen() {
         <Text style={styles.backLabel}>←</Text>
       </Pressable>
       <View style={styles.titles}>
-        <Text style={styles.title}>역대회장</Text>
-        <Text style={styles.subtitle}>현역 · 특우</Text>
+        <Text accessibilityLabel={`역대회장 · 현역 · 특우`} style={styles.title}>역대회장</Text>
       </View>
       <View style={styles.back} />
     </View>
   );
 
   return (
-    <Screen header={header} scroll={false}>
+    <Screen flush header={header} scroll={false}>
       <PresidentsPane />
     </Screen>
   );
@@ -37,11 +36,11 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: LOCAL_COLORS.navy,
     paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingVertical: 4,
   },
-  back: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  back: { width: 44, minHeight: 36, justifyContent: 'center', alignItems: 'center' },
   backLabel: { color: LOCAL_COLORS.paper, fontSize: 22 },
   titles: { flex: 1, minWidth: 0, alignItems: 'center' },
-  title: { color: LOCAL_COLORS.paper, fontSize: 20, fontWeight: '700' },
+  title: { color: LOCAL_COLORS.paper, fontSize: 17, fontWeight: '700' },
   subtitle: { color: LOCAL_COLORS.line, fontSize: 11 },
 });

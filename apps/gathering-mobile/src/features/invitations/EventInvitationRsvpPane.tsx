@@ -63,10 +63,10 @@ export function EventInvitationRsvpPane({
 const styles = StyleSheet.create({
   box: {
     flexDirection: 'row',
-    borderWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: theme.colors.border.default,
-    borderRadius: 12,
-    padding: 12,
+    paddingVertical: 10,
     gap: 12,
   },
   col: { flex: 1, gap: 2 },

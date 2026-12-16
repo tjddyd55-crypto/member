@@ -61,10 +61,9 @@ export default function LocalAdminImportScreen() {
         <Text style={styles.backLabel}>←</Text>
       </Pressable>
       <View style={styles.titles}>
-        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.title}>
+        <Text accessibilityLabel={`CSV · 엑셀`} numberOfLines={1} ellipsizeMode="tail" style={styles.title}>
           일괄 등록
         </Text>
-        <Text style={styles.subtitle}>CSV · 엑셀</Text>
       </View>
       <View style={styles.back} />
     </View>
@@ -72,7 +71,7 @@ export default function LocalAdminImportScreen() {
 
   if (status === 'loading') {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <LoadingState />
       </Screen>
     );
@@ -80,14 +79,14 @@ export default function LocalAdminImportScreen() {
 
   if (status === 'error' || !localId) {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <ErrorState message={message} onRetry={() => void resolveAdmin()} />
       </Screen>
     );
   }
 
   return (
-    <Screen header={header} scroll={false}>
+    <Screen flush header={header} scroll={false}>
       <AdminMemberImportPane localId={localId} />
     </Screen>
   );
@@ -100,11 +99,11 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: MEMBER_BOOK_COLORS.navy,
     paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingVertical: 4,
   },
-  back: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  back: { width: 44, minHeight: 36, justifyContent: 'center', alignItems: 'center' },
   backLabel: { color: '#ffffff', fontSize: 22 },
   titles: { flex: 1, minWidth: 0, alignItems: 'center' },
-  title: { color: '#ffffff', fontSize: 20, fontWeight: '700' },
+  title: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
   subtitle: { color: '#d9e0e7', fontSize: 11 },
 });

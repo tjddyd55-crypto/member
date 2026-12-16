@@ -45,7 +45,7 @@ export function PlanSummary({ groupId }: { groupId: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { padding: theme.space[16], borderRadius: theme.radius[8], backgroundColor: theme.colors.bg.subtle, gap: 4 },
+  card: { paddingVertical: theme.space[12], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border.default, gap: 4 },
   title: { fontSize: 15, fontWeight: '700', color: theme.colors.text.primary },
   line: { fontSize: 14, color: theme.colors.text.primary },
   warn: { fontSize: 13, color: '#b3261e' },

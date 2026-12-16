@@ -303,11 +303,11 @@ export function NoticesPane() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: LOCAL_COLORS.bg },
-  content: { padding: 16, paddingBottom: 40 },
+  content: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 40 },
   gate: { flex: 1, justifyContent: 'center', padding: 16 },
   backLink: { alignSelf: 'center', padding: 12 },
   listHeader: { gap: 10, marginBottom: 10 },
-  editor: { backgroundColor: LOCAL_COLORS.paper, borderRadius: 12, padding: 14, gap: 10, borderWidth: 1, borderColor: LOCAL_COLORS.line },
+  editor: { gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: LOCAL_COLORS.line },
   editorTitle: { color: LOCAL_COLORS.navy, fontWeight: '700', fontSize: 16 },
   input: {
     minHeight: 44,
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   linkLabel: { color: LOCAL_COLORS.navy, fontWeight: '600' },
   deleteLabel: { color: LOCAL_COLORS.errorChipInk, fontWeight: '600' },
   errorText: { color: LOCAL_COLORS.errorChipInk, fontSize: 13 },
-  card: { backgroundColor: LOCAL_COLORS.paper, borderRadius: 12, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: LOCAL_COLORS.line },
+  card: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: LOCAL_COLORS.line },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
   pinBadge: { color: LOCAL_COLORS.warningChipInk, backgroundColor: LOCAL_COLORS.warningChipBg, fontSize: 11, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
   audienceBadge: { color: LOCAL_COLORS.teal, backgroundColor: LOCAL_COLORS.green, fontSize: 11, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },

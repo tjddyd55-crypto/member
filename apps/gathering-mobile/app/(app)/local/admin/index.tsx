@@ -98,10 +98,9 @@ export default function LocalAdminHubScreen() {
         <Text style={styles.backLabel}>←</Text>
       </Pressable>
       <View style={styles.titles}>
-        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.title}>
+        <Text accessibilityLabel={`로컬 관리자`} numberOfLines={1} ellipsizeMode="tail" style={styles.title}>
           회원 관리
         </Text>
-        <Text style={styles.subtitle}>로컬 관리자</Text>
       </View>
       <View style={styles.back} />
     </View>
@@ -109,7 +108,7 @@ export default function LocalAdminHubScreen() {
 
   if (status === 'loading') {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <LoadingState />
       </Screen>
     );
@@ -117,14 +116,14 @@ export default function LocalAdminHubScreen() {
 
   if (status === 'error') {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <ErrorState message={message} onRetry={() => void load()} />
       </Screen>
     );
   }
 
   return (
-    <Screen header={header} scroll={false}>
+    <Screen flush header={header} scroll={false}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {[PLAN_MENU, ...(showSmsMenu ? [SMS_MENU] : []), ...MENU].map((item) => (
           <Pressable
@@ -158,12 +157,12 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: NAVY,
     paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingVertical: 4,
   },
-  back: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  back: { width: 44, minHeight: 36, justifyContent: 'center', alignItems: 'center' },
   backLabel: { color: '#ffffff', fontSize: 22 },
   titles: { flex: 1, minWidth: 0, alignItems: 'center' },
-  title: { color: '#ffffff', fontSize: 20, fontWeight: '700' },
+  title: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
   subtitle: { color: '#d9e0e7', fontSize: 11 },
   scroll: { flex: 1, backgroundColor: MEMBER_BOOK_COLORS.bg },
   content: { padding: 12, gap: 10 },

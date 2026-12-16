@@ -16,6 +16,7 @@ import {
   type LocalSuccessorPlanListItem,
   type LocalSuccessorPlanPreviewResponse,
 } from '../../api/client';
+import { DateTextField } from '../../design/pickers';
 import { Button, ErrorState, LoadingState, Notice } from '../../design/ui';
 import { MEMBER_BOOK_COLORS } from './member-book';
 import {
@@ -379,13 +380,7 @@ export function SuccessorPlansPane({ localId, membershipRole }: Props) {
                   <Text style={styles.memberHitName}>{m.name}</Text>
                 </Pressable>
               ))}
-              <TextInput
-                accessibilityLabel="효력일"
-                placeholder="효력일 YYYY-MM-DD (선택)"
-                value={effectiveInput}
-                onChangeText={setEffectiveInput}
-                style={styles.input}
-              />
+              <DateTextField label="효력일 (선택)" optional value={effectiveInput} onChange={setEffectiveInput} />
               <TextInput
                 accessibilityLabel="메모"
                 placeholder="메모 (선택)"
@@ -425,13 +420,7 @@ export function SuccessorPlansPane({ localId, membershipRole }: Props) {
 
               {canOwnerAct && editingPlanId === plan.id ? (
                 <View style={styles.inlineEdit}>
-                  <TextInput
-                    accessibilityLabel="효력일 수정"
-                    placeholder="YYYY-MM-DD"
-                    value={editEffectiveInput}
-                    onChangeText={setEditEffectiveInput}
-                    style={styles.input}
-                  />
+                  <DateTextField label="효력일" value={editEffectiveInput} onChange={setEditEffectiveInput} />
                   <View style={styles.formActions}>
                     <Button label="저장" loading={busy} onPress={() => void saveEffectiveDate(plan.id)} />
                     <Button label="취소" variant="secondary" onPress={() => setEditingPlanId(null)} />

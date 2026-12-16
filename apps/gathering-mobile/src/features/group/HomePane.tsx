@@ -262,11 +262,12 @@ function StatCard({
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: theme.space[12], paddingBottom: theme.space[16] },
+  stack: { gap: theme.space[8], paddingBottom: theme.space[16] },
   hero: {
-    gap: theme.space[8],
-    padding: theme.space[16],
-    borderRadius: theme.radius[12],
+    gap: 2,
+    paddingVertical: theme.space[12],
+    paddingHorizontal: theme.space[16],
+    marginHorizontal: -theme.layout.horizontalGutter,
     backgroundColor: NAVY,
   },
   heroTop: {
@@ -285,13 +286,13 @@ const styles = StyleSheet.create({
   chipText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   archiveLink: { marginLeft: 'auto' },
   archiveText: { color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '600' },
-  heroTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
-  heroSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: 14 },
+  heroTitle: { color: '#FFFFFF', fontSize: 19, fontWeight: '700' },
+  heroSubtitle: { display: 'none' },
   card: {
-    gap: theme.space[8],
-    padding: theme.space[12],
-    borderRadius: theme.radius[12],
-    backgroundColor: theme.colors.bg.subtle,
+    gap: theme.space[4],
+    paddingVertical: theme.space[8],
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.colors.border.default,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -314,11 +315,12 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flexGrow: 1,
-    flexBasis: '47%',
-    minHeight: 96,
-    gap: 4,
-    padding: theme.space[12],
-    borderRadius: theme.radius[12],
+    flexBasis: '22%',
+    minHeight: 64,
+    gap: 2,
+    paddingVertical: theme.space[8],
+    paddingHorizontal: theme.space[8],
+    borderRadius: theme.radius[8],
     backgroundColor: theme.colors.bg.subtle,
   },
   statNavy: { backgroundColor: NAVY },

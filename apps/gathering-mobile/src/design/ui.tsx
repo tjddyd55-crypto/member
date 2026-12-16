@@ -79,8 +79,11 @@ export function Screen({
   modal = false,
   scrollKey,
   scroll = true,
+  flush = false,
 }: {
   children: React.ReactNode;
+  /** 로컬 화면: 헤더·본문을 화면 가장자리까지 쓰고 바깥 여백(패널처럼 보이는 띠)을 없앤다. */
+  flush?: boolean;
   header?: React.ReactNode;
   footer?: React.ReactNode;
   modal?: boolean;
@@ -149,7 +152,7 @@ export function Screen({
       }
     >
       <KeyboardAvoidingView behavior={keyboardAvoidingBehavior(Platform.OS)} style={styles.flex}>
-        {header ? <View style={styles.header}>{header}</View> : null}
+        {header ? <View style={[styles.header, flush && styles.headerFlush]}>{header}</View> : null}
         <FormScrollContext.Provider value={formScroll}>
           {scroll ? (
             <View
@@ -172,13 +175,13 @@ export function Screen({
                   { paddingBottom: keyboardBottomPadding(keyboard?.height ?? 0) },
                 ]}
               >
-                <View ref={contentRef} collapsable={false} style={styles.content}>
+                <View ref={contentRef} collapsable={false} style={[styles.content, flush && styles.contentFlush]}>
                   {children}
                 </View>
               </ScrollView>
             </View>
           ) : (
-            <View style={[styles.content, styles.flex, { paddingBottom: theme.space[16] }]}>
+            <View style={[styles.content, styles.flex, { paddingBottom: theme.space[16] }, flush && styles.contentFlush]}>
               {children}
             </View>
           )}
@@ -328,6 +331,8 @@ const styles = StyleSheet.create({
   sheetBackdrop: { flex: 1, backgroundColor: '#0006' },
   sheetContent: { flex: 1, justifyContent: 'flex-end' },
   header: { paddingHorizontal: theme.layout.horizontalGutter, paddingTop: 8, gap: 8 },
+  headerFlush: { paddingHorizontal: 0, paddingTop: 0 },
+  contentFlush: { padding: 0, paddingBottom: 0 },
   content: {
     padding: theme.layout.horizontalGutter,
     gap: theme.space[16],

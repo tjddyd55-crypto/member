@@ -266,6 +266,12 @@ function WebPostcode({ onSelect }: { onSelect: (road: string) => void }) {
 
 const styles = StyleSheet.create({
   field: { gap: theme.space[8] },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  clear: { ...theme.typography.bodySmall, color: theme.colors.text.secondary, textDecorationLine: 'underline' },
+  pickRow: { flexDirection: 'row', gap: theme.space[8] },
+  pickDate: { flex: 1, minWidth: 0 },
+  pickTime: { minWidth: 104, alignItems: 'center' },
+  placeholder: { color: theme.colors.text.secondary },
   label: { ...theme.typography.bodySmall, color: theme.colors.text.primary, fontWeight: '500' },
   input: {
     minHeight: theme.layout.inputMinHeight,
@@ -301,3 +307,154 @@ const webInputStyle = {
   color: theme.colors.text.primary,
   backgroundColor: theme.colors.bg.default,
 };
+
+function parseDateText(value: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/.exec(value.trim());
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 0), Number(m[5] ?? 0), 0, 0);
+  if (d.getFullYear() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1 || d.getDate() !== Number(m[3])) return null;
+  return d;
+}
+
+function pad2(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+/**
+ * 문자열 값('YYYY-MM-DD' 또는 'YYYY-MM-DD HH:mm')을 그대로 유지하면서 달력·시간 선택으로 고르는 입력.
+ * mode='datetime'이면 날짜와 시간을 각각 고른다. optional이면 '지우기'로 빈 값으로 되돌릴 수 있다.
+ */
+export function DateTextField({
+  label,
+  value,
+  onChange,
+  mode = 'date',
+  optional = false,
+  placeholder,
+  testID,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  mode?: 'date' | 'datetime';
+  optional?: boolean;
+  placeholder?: string;
+  testID?: string;
+}) {
+  const insets = useSafeAreaInsets();
+  const [open, setOpen] = useState<null | 'date' | 'time'>(null);
+  const parsed = parseDateText(value);
+  const base = parsed ?? new Date();
+  const empty = !value.trim();
+  const dateText = parsed
+    ? formatKoreanDate(parsed)
+    : empty
+      ? (placeholder ?? (optional ? '날짜 선택 (선택)' : '날짜 선택'))
+      : value;
+  const timeText = parsed && mode === 'datetime' && /\d{2}:\d{2}$/.test(value.trim()) ? formatKoreanTime(parsed) : '시간 선택';
+
+  const commit = (next: Date, part: 'date' | 'time') => {
+    const merged = new Date(base);
+    if (part === 'date') merged.setFullYear(next.getFullYear(), next.getMonth(), next.getDate());
+    else merged.setHours(next.getHours(), next.getMinutes(), 0, 0);
+    const day = `${merged.getFullYear()}-${pad2(merged.getMonth() + 1)}-${pad2(merged.getDate())}`;
+    onChange(mode === 'datetime' ? `${day} ${pad2(merged.getHours())}:${pad2(merged.getMinutes())}` : day);
+  };
+
+  const change = (event: DateTimePickerEvent, selected?: Date) => {
+    const part = open ?? 'date';
+    if (Platform.OS === 'android') setOpen(null);
+    if (event.type === 'dismissed' || !selected) return;
+    commit(selected, part);
+  };
+
+  const webInput = (type: 'date' | 'time') =>
+    createElement('input', {
+      type,
+      'aria-label': type === 'date' ? label : `${label} 시간`,
+      value:
+        parsed && !(type === 'time' && empty)
+          ? type === 'date'
+            ? dateInputValue(parsed)
+            : timeInputValue(parsed)
+          : '',
+      onChange: (event: { target: { value: string } }) => {
+        const v = event.target.value;
+        if (!v) {
+          if (optional) onChange('');
+          return;
+        }
+        const next = type === 'date' ? dateFromDateInput(v, base) : timeFromTimeInput(v, base);
+        if (next) commit(next, type);
+      },
+      style: { ...webInputStyle, flex: 1, minWidth: 0 },
+    });
+
+  return (
+    <View style={styles.field} testID={testID}>
+      <View style={styles.labelRow}>
+        <Text style={styles.label}>{label}</Text>
+        {optional && !empty ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${label} 지우기`} onPress={() => onChange('')} hitSlop={8}>
+            <Text style={styles.clear}>지우기</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={styles.pickRow}>
+        {Platform.OS === 'web' ? (
+          webInput('date')
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${label} 날짜 선택`}
+            onPress={() => setOpen('date')}
+            style={[styles.input, styles.pickDate]}
+          >
+            <Text style={[styles.value, empty && styles.placeholder]} numberOfLines={1}>
+              📅 {dateText}
+            </Text>
+          </Pressable>
+        )}
+        {mode === 'datetime' ? (
+          Platform.OS === 'web' ? (
+            webInput('time')
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${label} 시간 선택`}
+              onPress={() => setOpen('time')}
+              style={[styles.input, styles.pickTime]}
+            >
+              <Text style={[styles.value, empty && styles.placeholder]} numberOfLines={1}>
+                {timeText}
+              </Text>
+            </Pressable>
+          )
+        ) : null}
+      </View>
+      {open && Platform.OS === 'android' ? (
+        <DateTimePicker locale="ko-KR" value={base} mode={open} display="default" onChange={change} />
+      ) : null}
+      {Platform.OS === 'ios' ? (
+        <Modal transparent visible={open !== null} animationType="slide" onRequestClose={() => setOpen(null)}>
+          <View style={styles.sheetBackdrop}>
+            <Pressable accessibilityRole="button" accessibilityLabel="닫기" style={styles.sheetDismiss} onPress={() => setOpen(null)} />
+            <View
+              style={[
+                styles.sheet,
+                {
+                  paddingBottom: theme.space[16] + insets.bottom,
+                  paddingLeft: theme.layout.horizontalGutter + insets.left,
+                  paddingRight: theme.layout.horizontalGutter + insets.right,
+                },
+              ]}
+            >
+              <DateTimePicker value={base} mode={open ?? 'date'} display="spinner" locale="ko-KR" onChange={change} />
+              <Button label="완료" variant="secondary" onPress={() => setOpen(null)} />
+            </View>
+          </View>
+        </Modal>
+      ) : null}
+    </View>
+  );
+}

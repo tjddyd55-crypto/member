@@ -52,10 +52,9 @@ export default function LocalHandoverHubScreen() {
         <Text style={styles.backLabel}>←</Text>
       </Pressable>
       <View style={styles.titles}>
-        <Text numberOfLines={1} ellipsizeMode="tail" style={styles.title}>
+        <Text accessibilityLabel={`차기 회장 지정·수락·미리보기`} numberOfLines={1} ellipsizeMode="tail" style={styles.title}>
           로컬 인계·권한
         </Text>
-        <Text style={styles.subtitle}>차기 회장 지정·수락·미리보기</Text>
       </View>
       <View style={styles.back} />
     </View>
@@ -63,7 +62,7 @@ export default function LocalHandoverHubScreen() {
 
   if (status === 'loading') {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <LoadingState />
       </Screen>
     );
@@ -71,14 +70,14 @@ export default function LocalHandoverHubScreen() {
 
   if (status === 'error') {
     return (
-      <Screen header={header}>
+      <Screen flush header={header}>
         <ErrorState message={message} onRetry={() => void load()} />
       </Screen>
     );
   }
 
   return (
-    <Screen header={header} scroll={false}>
+    <Screen flush header={header} scroll={false}>
       <LocalHandoverHubPane />
     </Screen>
   );
@@ -91,9 +90,9 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: NAVY,
     paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingVertical: 4,
   },
-  back: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  back: { width: 44, minHeight: 36, justifyContent: 'center', alignItems: 'center' },
   backLabel: { color: '#ffffff', fontSize: 22 },
   titles: { flex: 1, minWidth: 0, alignItems: 'center' },
   title: { color: '#ffffff', fontSize: 18, fontWeight: '700' },

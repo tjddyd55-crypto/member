@@ -109,7 +109,7 @@ describe('t48 화면 구조', () => {
     expect(media).toContain('<SelectCheckbox');
     expect(media).toContain("useInvalidatedRefresh(groupId, 'media', load, active)");
     expect(media).toContain('await load()');
-    expect(source('src/features/group/AppChrome.tsx')).toContain('eventDetail ?');
+    expect(source('src/features/group/AppChrome.tsx')).toContain('eventDetail ||');
   });
   it('t49 회원 행은 이름·소속·역할·전화와 작은 연락 버튼, 차단 메뉴를 유지한다', () => {
     const row = source('src/features/group/CompactMemberRow.tsx');

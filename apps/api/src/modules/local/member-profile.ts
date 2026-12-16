@@ -3,6 +3,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
+import { ensureMembershipProfile } from './membership-profile.js';
 import {
   DEFAULT_PRIVACY_VISIBILITY,
   PRIVACY_FIELD_KEYS,
@@ -258,8 +259,15 @@ export const localMemberProfileRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<LocalParams>('/api/local/:localId/me/profile', memberAuth, async (request) => {
     const access = request.localAccess!;
-    if (!access.memberProfileId) throw profileNotLinked();
-    return getMyProfile(request.params.localId, access.memberProfileId);
+    let memberProfileId = access.memberProfileId;
+    if (!memberProfileId) {
+      // 승인됐지만 프로필이 연결되지 않은 기존 회원: 내 정보를 열 때 연결한다.
+      memberProfileId = await prisma.$transaction((tx) =>
+        ensureMembershipProfile(tx, request.params.localId, access.membershipId),
+      );
+    }
+    if (!memberProfileId) throw profileNotLinked();
+    return getMyProfile(request.params.localId, memberProfileId);
   });
 
   app.put<LocalParams>('/api/local/:localId/me/privacy', memberAuth, async (request) => {

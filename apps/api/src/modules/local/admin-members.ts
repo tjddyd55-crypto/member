@@ -5,6 +5,7 @@ import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { currentAffiliation } from '../jc-org/affiliation.js';
 import { localPermissionGuard } from './access.js';
+import { ensureMembershipProfile } from './membership-profile.js';
 
 type LocalParams = { Params: { localId: string } };
 type MemberParams = { Params: { localId: string; membershipId: string } };
@@ -77,6 +78,7 @@ async function decideJoin(localId: string, membershipId: string, actorUserId: st
     }
 
     if (approval) {
+      await ensureMembershipProfile(tx, localId, membershipId);
       await tx.localMemberClassChange.create({
         data: {
           membershipId, localId, fromClass: null, toClass: approval.memberClass,

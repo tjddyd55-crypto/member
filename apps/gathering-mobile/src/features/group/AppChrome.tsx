@@ -19,6 +19,7 @@ import { api } from '../../api/client';
 import { dataVersion, subscribeInvalidation } from '../../state/invalidation';
 import { loadDrawerGroup } from './load-drawer-group';
 import { theme } from '../../theme';
+import { APP_NAME } from '../../copy';
 import {
   compactHeaderTitle,
   drawerSections,
@@ -44,6 +45,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const eventDetail =
     /\/groups\/[^/]+\/events\/[^/]+$/.test(pathname) && !pathname.endsWith('/new');
+  // 자체 남색 화면 헤더(뒤로 + 제목)가 있는 로컬 하위 화면은 앱바를 숨겨 헤더를 하나로 합친다.
+  const localSubScreen = /(?:^|\/)local\/.+/.test(pathname);
+  const hideAppBar = eventDetail || localSubScreen;
   const params = useGlobalSearchParams<{ groupId?: string; view?: string }>();
   const groupId =
     typeof params.groupId === 'string' && params.groupId !== 'create' ? params.groupId : undefined;
@@ -136,7 +140,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   return (
     <ChromeContext.Provider value>
       <View style={styles.root}>
-        {eventDetail ? (
+        {hideAppBar ? (
           <View style={{ height: insets.top }} />
         ) : (
           <View style={[styles.bar, { paddingTop: insets.top, paddingLeft: theme.layout.horizontalGutter + insets.left, paddingRight: theme.layout.horizontalGutter + insets.right }]}>
@@ -172,7 +176,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
               ]}
             >
               <View style={styles.drawerHeader}>
-                <Text style={styles.appTitle}>JCI KOREA</Text>
+                <Text style={styles.appTitle}>{APP_NAME}</Text>
                 <Pressable accessibilityRole="button" accessibilityLabel="메뉴 닫기" onPress={() => setOpen(false)} style={styles.close}>
                   <Ionicons name="close" size={24} color={theme.colors.text.primary} />
                 </Pressable>

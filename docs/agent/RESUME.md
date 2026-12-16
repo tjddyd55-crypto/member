@@ -1,3 +1,11 @@
+## 운영 반영 (2026-12-16 KST)
+- 사용자 승인(21:01 KST)으로 develop `e27b314`를 main에 반영. PR #190 병합 `dee11e8` (충돌 2개 파일은 develop 쪽 유지, 결과 트리는 develop과 동일). CI verify 통과.
+- 적용 전 운영 DB(gathering-postgres) 전체 백업 `pg_dump -Fc` 356,191 bytes, 68개 테이블. 저장소 밖 박스 `/workspace/jci-prod-backup/`에 보관, 로컬 복구로 확인.
+- 운영 gathering-api `b67f2ce1` SUCCESS, gathering-admin-prod `fbb8ccfc` SUCCESS. preDeploy `prisma migrate deploy`로 마이그레이션 24개 적용(25 → 49). 운영 api `/health` 200, admin 200.
+- 행 수: 기존 68개 테이블 중 감소 없음(`_prisma_migrations` 25 → 49만 증가). 테이블 68 → 93.
+- 임시 TCP 프록시는 작업 후 삭제 확인. 운영 환경변수는 추가하지 않음(GI 파트너 연동·juso·SMS는 미설정 시 503/mock/비활성).
+- 폰의 `kr.jcikorea.app`(JCI KOREA)과 `kr.jcikorea.app.qa`(JCI KOREA QA)는 둘 다 dev API 설정이라 운영 APK를 설치하지 않음.
+
 ## UI 기준 반영 (2026-12-16 KST)
 - #188 develop 병합 `19c90ed`. #188 병합 후 Dev api 배포 `fa166147`·gathering-admin `92bed708` SUCCESS, `/health` 200 (19:42 KST). 운영 미적용.
 - 이 PR: 사용자 UI 기준(t163u) — 중첩 카드 최소화(바깥 패널 제거·구분선/섹션 제목), 가로 폭 활용, 날짜·시간 입력은 달력/시간 선택. 로컬 화면 헤더 축소(부제 제거·높이 축소), 로그인 안내 박스 축소. 로컬 일정 등록 저장·취소 버튼을 폼 상단으로, 일정·공지 탭 고정, 회원수첩 검색 분야 칩 줄바꿈. 내 로컬 정보: 회원 프로필 미연결 시 오류 대신 안내 문구. 행사 상세의 초대장 응답·앱 출석은 계속 별도 표시.

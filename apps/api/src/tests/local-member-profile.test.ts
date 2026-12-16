@@ -111,6 +111,8 @@ afterAll(async () => {
       prisma.memberCompany.deleteMany({ where: { memberProfileId, localId: localIdIn } }),
       prisma.localMembership.deleteMany({ where: { userId, localId: localIdIn } }),
       prisma.memberProfile.deleteMany({ where: { id: memberProfileId } }),
+      prisma.privacySetting.deleteMany({ where: { localId: localIdIn } }),
+      prisma.memberProfile.deleteMany({ where: { localId: localIdIn } }),
       prisma.gatheringSession.deleteMany({ where: { userId } }),
       prisma.gatheringRecoveryCode.deleteMany({ where: { userId } }),
       prisma.gatheringLocalAffiliation.deleteMany({ where: { userId } }),
@@ -249,15 +251,22 @@ describe('로컬 회원 프로필 조회·공개범위', () => {
       where: { id: subjectMembership.id },
       data: { memberProfileId: null },
     });
-    expectError(
-      await app.inject({
-        method: 'GET',
-        url: `/api/local/${localId}/me/profile`,
-        headers: subject.headers,
+    // 승인됐지만 프로필이 없는 회원은 내 정보를 열 때 본인 프로필이 만들어져 연결된다.
+    const healed = await app.inject({
+      method: 'GET',
+      url: `/api/local/${localId}/me/profile`,
+      headers: subject.headers,
+    });
+    expect(healed.statusCode, healed.body).toBe(200);
+    const healedMembership = await prisma.localMembership.findUniqueOrThrow({
+      where: { id: subjectMembership.id },
+    });
+    expect(healedMembership.memberProfileId).not.toBeNull();
+    expect(
+      await prisma.memberProfile.findUniqueOrThrow({
+        where: { id: healedMembership.memberProfileId! },
       }),
-      404,
-      'MEMBER_PROFILE_NOT_LINKED',
-    );
+    ).toMatchObject({ localId, userId: subject.id, status: 'ACTIVE', weddingAnniversary: null });
 
     expectError(
       await app.inject({

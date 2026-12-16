@@ -23,7 +23,7 @@ describe('t50 compact UX', () => {
     expect(source('app/(app)/groups/[groupId]/index.tsx')).toContain('phoneDigits(member.phone');
   });
   it('calendar reuses the group timeline with group names and past divider', () => {
-    expect(source('app/(app)/calendar.tsx')).toContain('<EventsTimeline />');
+    expect(source('app/(app)/calendar.tsx')).toContain('<EventsTimeline includeLocal />');
     const timeline = source('src/features/schedule/EventsTimeline.tsx');
     expect(timeline).toContain('지난 일정');
     expect(timeline).toContain('<EventScheduleRow event={item}');

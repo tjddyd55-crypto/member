@@ -7,6 +7,7 @@ import {
 import { z } from 'zod';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
+import { ensureMembershipProfile } from '../local/membership-profile.js';
 import { jcOrgTransaction, missingOrg } from './write.js';
 
 const candidatePageSize = 50;
@@ -22,7 +23,8 @@ export const appointOwnerBody = z
     membershipId,
     memberClass: z.enum(['YB', 'OB']).optional(),
     identityVerified: z.literal(true),
-    note: memo,
+    // 확인 메모는 선택 입력 (미입력 시 빈 문자열 저장)
+    note: z.string().trim().max(300).optional(),
   })
   .strict();
 export const revokeOwnerBody = z.object({ membershipId, reason: memo }).strict();
@@ -244,7 +246,8 @@ export function appointLocalOwner(
       },
     });
     if (!updated.count) throw ineligibleMembership();
-    await recordAssignment(tx, actor, localId, input.membershipId, 'APPOINTED', input.note, {
+    await ensureMembershipProfile(tx, localId, input.membershipId);
+    await recordAssignment(tx, actor, localId, input.membershipId, 'APPOINTED', input.note ?? '', {
       memberClassSet: initialClass ?? null,
       approvedMembership: status === 'PENDING',
     });

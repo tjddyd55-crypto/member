@@ -28,7 +28,7 @@ describe('모바일 홈 화면 구조 (HA-11)', () => {
     expect(homePane).toContain('한눈에 보는 올해');
     expect(homeView).toContain('다가오는 행사');
     expect(homeView).toContain('최근 행사');
-    expect(homePane).toContain('빠른 실행');
+    expect(homePane).not.toContain('빠른 실행');
   });
 
   it('지난 기록 버튼은 hasArchive일 때만 렌더한다', () => {
@@ -36,10 +36,12 @@ describe('모바일 홈 화면 구조 (HA-11)', () => {
     expect(homePane).toContain('finance/archive');
   });
 
-  it('빠른 실행이 finance/add로 연결된다', () => {
-    expect(homeView).toContain('finance/add?type=expense');
-    expect(homeView).toContain('finance/add?sponsorship=1');
-    expect(homePane).toContain('quickActionTiles');
+  it('모임명 중복 없이 같은 배경의 두 열로 지표를 보여 준다', () => {
+    expect(homePane).not.toContain('{group.name}');
+    expect(homePane).not.toContain('quickActionTiles');
+    expect(homePane).not.toContain('statNavy');
+    expect(homePane).toContain("flexBasis: '46%'");
+    expect(homePane).toContain("openTab('finance')");
   });
 
   it('회계 연도가 없을 때는 잔액 카드를 숨기고, 연도가 있는데 잔액이 null이면 권한 없음을 보여 준다', () => {

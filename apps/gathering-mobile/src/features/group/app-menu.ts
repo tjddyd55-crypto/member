@@ -1,12 +1,14 @@
 import { APP_NAME } from '../../copy';
 export const GATHERING_TABS = ['홈', '회원', '일정', '사진', '자료실', '회계'] as const;
 
-export const GLOBAL_MENU_ROUTES = [
+// 로컬 공개 시 메뉴, 하단 탭, 전체 일정에 함께 복원한다.
+export const SHOW_LOCAL = false;
+export const GLOBAL_MENU_ROUTES = ([
   { id: 'local', label: '내 로컬', href: '/(app)/local' },
   { id: 'groups', label: '내 모임', href: '/(app)/groups' },
   { id: 'calendar', label: '전체 일정', href: '/(app)/calendar' },
   { id: 'profile', label: '내 정보 및 설정', href: '/(app)/profile' },
-] as const;
+] as const).filter((item) => SHOW_LOCAL || item.id !== 'local');
 
 export type GatheringSwitchTarget = {
   id: string;

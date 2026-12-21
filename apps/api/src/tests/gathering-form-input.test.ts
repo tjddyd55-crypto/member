@@ -10,11 +10,20 @@ import {
   keyboardScrollDelta,
   paidAtFromCalendarDate,
   POSTCODE_PAGE,
+  postcodePage,
   parsePostcodeMessage,
   uploadLinkStatus,
 } from '../../../gathering-mobile/src/features/forms/values';
 
 describe('모임 입력', () => {
+  it('검색어 전달과 검색 결과 없음, 기본 주소 선택을 지원한다', () => {
+    const html = postcodePage('  세종대로 110  ');
+    expect(html).toContain('q: "세종대로 110"');
+    expect(html).toContain('onsearch:');
+    expect(postcodePage('</script><script>alert(1)')).not.toContain('<script>alert(1)');
+    expect(parsePostcodeMessage('{"address":"서울 중구 세종대로 110"}')).toBe('서울 중구 세종대로 110');
+  });
+
   it('날짜와 시간은 피커 값으로 기존 시각 변환을 쓴다', () => {
     const startsAt = eventStartsAt(new Date(2026, 10, 20, 1, 2, 3), new Date(2026, 0, 1, 19, 30, 45));
     expect(startsAt).toBe(new Date('2026-11-20T19:30:00').toISOString());

@@ -1,3 +1,4 @@
+import { SHOW_INVITATIONS } from '../../../../../src/features/invitations/visibility';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
@@ -334,10 +335,10 @@ function EventDetail({
               </>
             ) : null}
             <Body>{attendanceSummary(event.counts)}</Body>
-            {actions.invitations ? (
+            {SHOW_INVITATIONS && actions.invitations ? (
               <EventInvitationRsvpPane groupId={groupId} eventId={eventId} appCounts={event.counts} />
             ) : null}
-            {actions.invitations ? (
+            {SHOW_INVITATIONS && actions.invitations ? (
               <Button
                 label="초대장"
                 variant="secondary"

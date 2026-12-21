@@ -93,8 +93,8 @@ export function composeAddress(road: string, detail: string) {
 
 export function parsePostcodeMessage(raw: string) {
   try {
-    const data = JSON.parse(raw) as { zonecode?: string; roadAddress?: string; jibunAddress?: string };
-    const address = data.roadAddress?.trim() || data.jibunAddress?.trim();
+    const data = JSON.parse(raw) as { zonecode?: string; roadAddress?: string; jibunAddress?: string; address?: string };
+    const address = data.roadAddress?.trim() || data.jibunAddress?.trim() || data.address?.trim();
     if (!address) return null;
     const zonecode = data.zonecode?.trim();
     return zonecode ? `(${zonecode}) ${address}` : address;
@@ -105,17 +105,22 @@ export function parsePostcodeMessage(raw: string) {
 
 export const POSTCODE_BASE_URL = 'https://postcode.map.kakao.com';
 
-export const POSTCODE_PAGE = `<!doctype html>
+export function postcodePage(keyword: string) {
+  const query = JSON.stringify(keyword.trim()).replace(/</g, '\\u003c');
+  return `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>.popup_foot, .postcode_notice, #postcode_notice { display: none !important; }</style>
+<style>html,body,#wrap{height:100%;margin:0}</style>
 </head>
 <body style="margin:0">
-<div id="wrap" style="width:100%;height:100vh"></div>
-<script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+<div id="wrap" style="width:100%;height:100%"></div>
+<script>function report(status){if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(status);}</script>
+<script onerror="report('failed')" src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 <script>
+try {
 new (window.kakao && window.kakao.Postcode ? window.kakao.Postcode : daum.Postcode)({
+  onsearch: function(data) { report(Number(data.count) === 0 ? 'empty' : 'results'); },
   oncomplete: function (data) {
-    var payload = { zonecode: data.zonecode || '', roadAddress: data.roadAddress || '', jibunAddress: data.jibunAddress || '' };
+    var payload = { zonecode: data.zonecode || '', roadAddress: data.roadAddress || '', jibunAddress: data.jibunAddress || '', address: data.address || '' };
     var raw = JSON.stringify(payload);
     if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
       window.ReactNativeWebView.postMessage(raw);
@@ -127,9 +132,13 @@ new (window.kakao && window.kakao.Postcode ? window.kakao.Postcode : daum.Postco
   useBannerLink: false,
   width: '100%',
   height: '100%'
-}).embed(document.getElementById('wrap'));
+}).embed(document.getElementById('wrap'), { q: ${query}, autoClose: false });
+} catch (error) { report('failed'); }
 </script>
 </body></html>`;
+}
+
+export const POSTCODE_PAGE = postcodePage('');
 
 export type UploadLinkState = {
   expiresAt: string;

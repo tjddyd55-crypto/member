@@ -97,8 +97,8 @@ function NativeUpdates({ children }: { children: ReactNode }) {
     <Check.Provider value={() => void check()}>
       {children}
       <Modal transparent visible={stage !== 'idle'} onRequestClose={later}>
-        <View style={{ flex: 1, backgroundColor: '#0006', justifyContent: 'center', padding: 24 }}>
-          <View style={{ backgroundColor: 'white', borderRadius: 20, padding: 24, gap: 14 }}>
+        <View style={{ flex: 1, backgroundColor: '#0006', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: 'white', borderRadius: 20, padding: 16, gap: 14 }}>
             <Text accessibilityRole="header" style={{ fontSize: 19, fontWeight: '700', color: '#19385f' }}>
               {stage === 'offer' ? '새로운 업데이트가 있습니다' :
                 stage === 'checking' ? '업데이트 확인 중' :

@@ -66,7 +66,6 @@ describe('모임 화면 배치', () => {
       }),
     ).toBeNull();
     expect(GLOBAL_MENU_ROUTES.map((item) => item.label)).toEqual([
-      '내 로컬',
       '내 모임',
       '전체 일정',
       '내 정보 및 설정',

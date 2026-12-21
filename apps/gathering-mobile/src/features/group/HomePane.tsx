@@ -1,7 +1,6 @@
 import { useInvalidatedRefresh, useRefreshLoad } from '../../state/useInvalidatedRefresh';
-import { useCallback, useState, type ComponentProps } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { GatheringGroupDetail, GatheringHomeSummary } from '@member/contracts';
 import { api } from '../../api/client';
@@ -11,15 +10,11 @@ import { formatWon } from '../finance/amount';
 import {
   balanceCardDisplay,
   featuredEventSection,
-  homeYearOperatingLabel,
   homeYearStatusLabel,
   officersBoardSubtitle,
   presidentHeadline,
-  quickActionTiles,
   type HomeTabView,
 } from './home-view';
-
-const NAVY = '#1B3A6B';
 
 function formatEventWhen(iso: string) {
   const date = new Date(iso);
@@ -31,23 +26,6 @@ function formatEventWhen(iso: string) {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-function quickActionIcon(key: string): ComponentProps<typeof Ionicons>['name'] {
-  switch (key) {
-    case 'EVENT_CREATE':
-      return 'calendar-outline';
-    case 'PHOTO_UPLOAD':
-      return 'images-outline';
-    case 'TRANSACTION_ADD':
-      return 'wallet-outline';
-    case 'SPONSORSHIP_ADD':
-      return 'gift-outline';
-    case 'MEMBER_MANAGE':
-      return 'people-outline';
-    default:
-      return 'ellipse-outline';
-  }
 }
 
 export function HomePane({ group }: { group: GatheringGroupDetail }) {
@@ -85,23 +63,29 @@ export function HomePane({ group }: { group: GatheringGroupDetail }) {
     return <EmptyState title="홈 정보가 없습니다" />;
   }
 
-  const yearOperating = homeYearOperatingLabel(home.year?.label);
   const statusChip = home.year ? homeYearStatusLabel(home.year.status) : null;
   const featured = featuredEventSection(home.nextEvent, home.recentEvent);
   const balance = balanceCardDisplay(home.balanceWon, Boolean(home.year));
-  const tiles = quickActionTiles(group.id, home.quickActions);
   const president = presidentHeadline(home.officers);
   const officersSubtitle = officersBoardSubtitle(home.year?.label, home.officers.count);
 
   return (
     <View style={styles.stack}>
-      <View style={styles.hero}>
-        <View style={styles.heroTop}>
-          {yearOperating ? (
-            <Text style={styles.heroYear}>{yearOperating}</Text>
-          ) : (
-            <Text style={styles.heroYear}>회계 연도 미설정</Text>
-          )}
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.sectionTitle}>올해 집행부</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/(app)/groups/${group.id}/settings?section=officers`)}
+          >
+            <Text style={styles.link}>전체 보기</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.presidentName}>
+          {president.title} · {president.name}
+        </Text>
+        <View style={styles.yearRow}>
+          <Text style={styles.eventMeta}>{officersSubtitle}</Text>
           {statusChip ? (
             <View style={styles.chip}>
               <Text style={styles.chipText}>{statusChip}</Text>
@@ -118,61 +102,45 @@ export function HomePane({ group }: { group: GatheringGroupDetail }) {
             </Pressable>
           ) : null}
         </View>
-        <Text style={styles.heroTitle}>{group.name}</Text>
-        <Text style={styles.heroSubtitle}>올해의 모임 현황</Text>
       </View>
 
       <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.sectionTitle}>올해 집행부</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push(`/(app)/groups/${group.id}/settings?section=officers`)}
-          >
-            <Text style={styles.link}>전체 보기</Text>
-          </Pressable>
+        <Text style={styles.sectionTitle}>한눈에 보는 올해</Text>
+        <View style={styles.statsGrid}>
+          <StatCard
+            label="회원"
+            value={`${home.counts.activeMembers}명`}
+            hint="현재 활동 회원"
+            onPress={() => openTab('members')}
+          />
+          <StatCard
+            label="행사"
+            value={`${home.counts.eventsThisYear}건`}
+            hint="올해 행사"
+            onPress={() => openTab('schedule')}
+          />
+          <StatCard
+            label="사진"
+            value={`${home.counts.photosThisYear}장`}
+            hint="올해 등록"
+            onPress={() => openTab('photos')}
+          />
+          {balance.mode === 'hidden' ? null : balance.mode === 'denied' ? (
+            <View style={styles.statCard} accessibilityLabel="현재 잔액 권한 없음">
+              <Text style={styles.statLabel}>현재 잔액</Text>
+              <Text style={styles.statDenied}>권한 없음</Text>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => openTab('finance')}
+              style={styles.statCard}
+            >
+              <Text style={styles.statLabel}>현재 잔액</Text>
+              <Text style={styles.statValue} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{formatWon(balance.amountWon)}</Text>
+            </Pressable>
+          )}
         </View>
-        <Text style={styles.presidentName}>
-          {president.title} · {president.name}
-        </Text>
-        <Text style={styles.eventMeta}>{officersSubtitle}</Text>
-      </View>
-
-      <Text style={styles.sectionHeading}>한눈에 보는 올해</Text>
-      <View style={styles.statsGrid}>
-        <StatCard
-          label="회원"
-          value={`${home.counts.activeMembers}명`}
-          hint="현재 활동 회원"
-          onPress={() => openTab('members')}
-        />
-        <StatCard
-          label="행사"
-          value={`${home.counts.eventsThisYear}건`}
-          hint="올해 행사"
-          onPress={() => openTab('schedule')}
-        />
-        <StatCard
-          label="사진"
-          value={`${home.counts.photosThisYear}장`}
-          hint="올해 등록"
-          onPress={() => openTab('photos')}
-        />
-        {balance.mode === 'hidden' ? null : balance.mode === 'denied' ? (
-          <View style={[styles.statCard, styles.statNavy]} accessibilityLabel="현재 잔액 권한 없음">
-            <Text style={styles.statLabelLight}>현재 잔액</Text>
-            <Text style={styles.statDenied}>권한 없음</Text>
-          </View>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => openTab('finance')}
-            style={[styles.statCard, styles.statNavy]}
-          >
-            <Text style={styles.statLabelLight}>현재 잔액</Text>
-            <Text style={styles.statValueLight}>{formatWon(balance.amountWon)}</Text>
-          </Pressable>
-        )}
       </View>
 
       {featured ? (
@@ -200,32 +168,6 @@ export function HomePane({ group }: { group: GatheringGroupDetail }) {
           <Text style={styles.eventMeta}>등록된 행사가 없습니다</Text>
         </View>
       )}
-
-      {tiles.length > 0 ? (
-        <>
-          <Text style={styles.sectionHeading}>빠른 실행</Text>
-          <View style={styles.quickGrid}>
-            {tiles.map((tile) => (
-              <Pressable
-                key={tile.key}
-                accessibilityRole="button"
-                accessibilityLabel={tile.label}
-                style={styles.quickTile}
-                onPress={() => {
-                  if (tile.nav.kind === 'tab') {
-                    openTab(tile.nav.view);
-                  } else {
-                    router.push(tile.nav.href);
-                  }
-                }}
-              >
-                <Ionicons name={quickActionIcon(tile.key)} size={22} color={NAVY} />
-                <Text style={styles.quickLabel}>{tile.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : null}
 
       {!home.year ? (
         <Notice>회계 연도가 아직 없습니다. 장부를 열면 올해 집계가 표시됩니다.</Notice>
@@ -255,44 +197,26 @@ function StatCard({
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.statCard}>
       <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statValue} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>{value}</Text>
       <Text style={styles.statHint}>{hint}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: theme.space[8], paddingBottom: theme.space[16] },
-  hero: {
-    gap: 2,
-    paddingVertical: theme.space[12],
-    paddingHorizontal: theme.space[16],
-    marginHorizontal: -theme.layout.horizontalGutter,
-    backgroundColor: NAVY,
-  },
-  heroTop: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: theme.space[8],
-  },
-  heroYear: { color: '#FFFFFF', fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  chip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-  chipText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
-  archiveLink: { marginLeft: 'auto' },
-  archiveText: { color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: '600' },
-  heroTitle: { color: '#FFFFFF', fontSize: 19, fontWeight: '700' },
-  heroSubtitle: { display: 'none' },
+  stack: { gap: theme.space[16], paddingBottom: theme.space[16] },
+  yearRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  chip: { backgroundColor: theme.colors.bg.subtle, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
+  chipText: { color: theme.colors.text.secondary, fontSize: 12, fontWeight: '600' },
+  archiveLink: { marginLeft: 'auto', paddingVertical: 8 },
+  archiveText: { color: theme.colors.text.primary, fontSize: 14, fontWeight: '600' },
   card: {
-    gap: theme.space[4],
-    paddingVertical: theme.space[8],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border.default,
+    gap: theme.space[8],
+    padding: theme.space[16],
+    borderRadius: theme.radius[12],
+    borderWidth: 1,
+    borderColor: theme.colors.border.default,
+    backgroundColor: theme.colors.bg.default,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -301,11 +225,6 @@ const styles = StyleSheet.create({
     gap: theme.space[8],
   },
   sectionTitle: { ...theme.typography.cardTitle, color: theme.colors.text.primary },
-  sectionHeading: {
-    marginTop: theme.space[4],
-    ...theme.typography.cardTitle,
-    color: theme.colors.text.primary,
-  },
   link: { fontSize: 14, fontWeight: '600', color: theme.colors.accent },
   presidentName: { fontSize: 16, fontWeight: '700', color: theme.colors.text.primary },
   statsGrid: {
@@ -315,40 +234,22 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flexGrow: 1,
-    flexBasis: '22%',
-    minHeight: 64,
+    flexBasis: '46%',
+    minWidth: 0,
+    minHeight: 84,
     gap: 2,
     paddingVertical: theme.space[8],
     paddingHorizontal: theme.space[8],
     borderRadius: theme.radius[8],
     backgroundColor: theme.colors.bg.subtle,
   },
-  statNavy: { backgroundColor: NAVY },
   statLabel: { fontSize: 13, fontWeight: '600', color: theme.colors.text.secondary },
-  statLabelLight: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
-  statValue: { fontSize: 20, fontWeight: '700', color: theme.colors.text.primary },
-  statValueLight: { fontSize: 20, fontWeight: '700', color: '#FFFFFF' },
-  statDenied: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
+  statLabel: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
+  statValue: { fontSize: 18, fontWeight: '700', color: theme.colors.text.primary },
+  statDenied: { fontSize: 16, fontWeight: '700', color: theme.colors.text.secondary },
   statHint: { fontSize: 12, color: theme.colors.text.secondary },
   eventRow: { gap: 4 },
   eventTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text.primary },
   eventMeta: { fontSize: 14, color: theme.colors.text.secondary },
-  quickGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.space[8],
-  },
-  quickTile: {
-    flexGrow: 1,
-    flexBasis: '30%',
-    minHeight: 72,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    padding: theme.space[8],
-    borderRadius: theme.radius[12],
-    backgroundColor: theme.colors.bg.subtle,
-  },
-  quickLabel: { fontSize: 12, fontWeight: '600', color: theme.colors.text.primary, textAlign: 'center' },
   reloadRow: { gap: theme.space[8] },
 });

@@ -284,8 +284,10 @@ function SummaryHalf({ label, hint, value }: { label: string; hint: string; valu
   return (
     <View style={styles.summaryHalf}>
       <Text style={styles.summaryLabel}>{label}</Text>
+      <Text style={styles.summaryValue} adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1}>
+        {value}
+      </Text>
       <Text style={styles.summaryHint}>{hint}</Text>
-      <Text style={styles.summaryValue}>{value}</Text>
     </View>
   );
 }
@@ -1054,7 +1056,7 @@ function dueLabel(status: string) {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: theme.space[12] },
+  stack: { gap: theme.space[16] },
   sectionTitle: { ...theme.typography.bodySmall, fontWeight: '700', color: theme.colors.text.primary },
   row: { gap: theme.space[8], flexDirection: 'row', flexWrap: 'wrap' },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
@@ -1080,18 +1082,20 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   summaryLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.primary },
-  summaryHint: { fontSize: 11, color: theme.colors.text.secondary },
-  summaryValue: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
+  summaryHint: { fontSize: 12, color: theme.colors.text.secondary },
+  summaryValue: { fontSize: 18, fontVariant: ['tabular-nums'], fontWeight: '700', color: theme.colors.text.primary },
   balanceCard: {
-    backgroundColor: '#1B3A6B',
+    backgroundColor: theme.colors.bg.default,
+    borderWidth: 1,
+    borderColor: theme.colors.border.default,
     borderRadius: theme.radius[12],
     padding: theme.space[12],
     gap: 6,
   },
-  balanceLabel: { color: '#E8EEF7', fontSize: 13, fontWeight: '600' },
-  balanceValue: { color: '#FFFFFF', fontSize: 26, fontWeight: '700' },
-  balanceNegative: { color: '#FFB4AB' },
-  balanceHint: { color: '#C5D4EB', fontSize: 11 },
+  balanceLabel: { color: theme.colors.text.secondary, fontSize: 14, fontWeight: '600' },
+  balanceValue: { color: theme.colors.text.primary, fontSize: 21, fontVariant: ['tabular-nums'], fontWeight: '700' },
+  balanceNegative: { color: '#B42318' },
+  balanceHint: { color: theme.colors.text.secondary, fontSize: 12 },
   mainTabs: {
     flexDirection: 'row',
     borderRadius: theme.radius[12],
@@ -1109,12 +1113,14 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: theme.colors.bg.subtle,
   },
-  filterChipOn: { backgroundColor: '#1B3A6B' },
+  filterChipOn: { backgroundColor: '#E1ECFA' },
   filterChipText: { fontSize: 13, fontWeight: '600', color: '#1B3A6B' },
-  filterChipTextOn: { color: '#FFFFFF' },
+  filterChipTextOn: { color: theme.colors.text.primary, fontWeight: '700' },
   actionRow: { gap: theme.space[8] },
   eventCard: {
-    backgroundColor: theme.colors.bg.subtle,
+    borderWidth: 1,
+    borderColor: theme.colors.border.default,
+    backgroundColor: theme.colors.bg.default,
     borderRadius: theme.radius[12],
     padding: theme.space[12],
     gap: 4,

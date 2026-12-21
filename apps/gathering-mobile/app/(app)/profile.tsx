@@ -1,3 +1,4 @@
+import { UpdateButton } from '../../src/updates/UpdateProvider';
 import { Alert, Keyboard } from 'react-native';
 import { useState } from 'react';
 import { router } from 'expo-router';
@@ -97,6 +98,7 @@ export default function ProfileScreen() {
         variant="text"
         onPress={() => router.push('/(app)/account-delete')}
       />
+      <UpdateButton />
       <Button label="로그아웃" variant="text" onPress={() => void logout()} />
     </Screen>
   );

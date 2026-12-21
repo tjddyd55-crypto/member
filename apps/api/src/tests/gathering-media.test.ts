@@ -121,7 +121,7 @@ async function createEvent(token: string, groupId: string, startsAt: string) {
 }
 
 describe('행사 사진·영상', () => {
-  it('종료일이 지난 행사에도 활성 회원이 사진 업로드를 예약할 수 있다', async () => {
+  it('종료일이 지난 행사에도 활성 회원이 사진을 올리고 앨범에서 확인할 수 있다', async () => {
     const owner = await register('지난행사회장');
     const member = await register('지난행사회원');
     const token = owner.tokens.accessToken;
@@ -140,7 +140,21 @@ describe('행사 사진·영상', () => {
       payload: { items: [{ kind: 'PHOTO', mimeType: 'image/jpeg', sizeBytes: 32 }] },
     });
     expect(result.statusCode).toBe(200);
-    expect(result.json()).toHaveProperty('items.0.uploadUrl');
+    const item = result.json().items[0];
+    expect(item.uploadUrl).toContain('https://storage.test/put/');
+    const row = await prisma.gatheringMediaAsset.findUniqueOrThrow({ where: { id: item.id } });
+    storage.put(`${row.storageKey}-pending`, jpeg(32));
+    const albumUrl = `/api/gathering/groups/${group.id}/events/${event.id}/media`;
+    const ready = await app.inject({
+      method: 'POST',
+      url: `${albumUrl}/${item.id}/complete`,
+      headers: auth(member.tokens.accessToken),
+      payload: { sizeBytes: 32 },
+    });
+    expect(ready.statusCode).toBe(200);
+    const album = await app.inject({ method: 'GET', url: albumUrl, headers: auth(token) });
+    expect(album.statusCode).toBe(200);
+    expect(album.json().items).toMatchObject([{ id: item.id, kind: 'PHOTO' }]);
   });
 
   it('mixes album cards by KST day and creation time and includes folder-only years', async () => {

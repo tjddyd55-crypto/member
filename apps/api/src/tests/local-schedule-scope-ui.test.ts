@@ -13,8 +13,8 @@ describe('로컬 일정 화면·전체 일정 화면 범위', () => {
     expect(pane).toContain('pastText');
   });
 
-  it('하단 전체 일정은 로컬 일정을 포함하고 로컬 행사 상세로 이동한다', () => {
-    expect(source('app/(app)/calendar.tsx')).toContain('<EventsTimeline includeLocal />');
+  it('전체 일정은 로컬 표시 설정을 따르고 기존 상세 경로를 보존한다', () => {
+    expect(source('app/(app)/calendar.tsx')).toContain('<EventsTimeline includeLocal={SHOW_LOCAL} />');
     const row = source('src/features/schedule/EventScheduleRow.tsx');
     expect(row).toContain("'/(app)/local/schedule/[eventId]'");
     expect(row).toContain("'로컬 · '");

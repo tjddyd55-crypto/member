@@ -111,6 +111,12 @@ function EventDetail({
     void load();
   }, [load]);
 
+  function selectTab(id: EventTab) {
+    setTab(id);
+    setMessage('');
+    setVisited((current) => (current.includes(id) ? current : [...current, id]));
+  }
+
   const edit = () => {
     if (!event) return;
     const location = splitEventLocation(event.place);
@@ -242,11 +248,7 @@ function EventDetail({
               accessibilityRole="tab"
               accessibilityState={{ selected: tab === id }}
               style={[styles.tab, tab === id && styles.selectedTab]}
-              onPress={() => {
-                setTab(id);
-                setMessage('');
-                setVisited((current) => (current.includes(id) ? current : [...current, id]));
-              }}
+              onPress={() => selectTab(id)}
             >
               <Text
                 adjustsFontSizeToFit
@@ -326,7 +328,10 @@ function EventDetail({
             {event.status === 'CANCELLED' ? <Body>취소된 행사</Body> : null}
             {event.description ? <Body>{event.description}</Body> : null}
             {event.status === 'SCHEDULED' && ended ? (
-              <Text style={styles.endedLabel}>종료된 일정</Text>
+              <>
+                <Text style={styles.endedLabel}>종료된 일정 · 참석 응답 마감</Text>
+                <Button label="사진·영상 올리기" variant="secondary" onPress={() => selectTab('media')} />
+              </>
             ) : null}
             <Body>{attendanceSummary(event.counts)}</Body>
             {actions.invitations ? (

@@ -11,6 +11,7 @@ import {
   resolveLocalScreenView,
   type LocalMeResponse,
 } from '../../../gathering-mobile/src/features/local/state';
+import { GLOBAL_BOTTOM_TABS } from '../../../gathering-mobile/src/features/group/global-bottom-tab';
 import { LOCAL_HOME_GRID_TILES } from '../../../gathering-mobile/src/features/local/local-home-tiles';
 
 const affiliation = {
@@ -49,14 +50,13 @@ describe('내 로컬 화면 상태 (서버 응답만 사용)', () => {
 });
 
 describe('내 로컬 UI 문자열·내비게이션', () => {
-  it('전역 메뉴 맨 앞에 내 로컬이 있다', () => {
+  it('메뉴와 하단 탭에서 로컬을 숨긴다', () => {
     expect(GLOBAL_MENU_ROUTES.map((item) => item.label)).toEqual([
-      '내 로컬',
       '내 모임',
       '전체 일정',
       '내 정보 및 설정',
     ]);
-    expect(GLOBAL_MENU_ROUTES[0].href).toBe('/(app)/local');
+    expect(GLOBAL_BOTTOM_TABS.map((tab) => tab.id)).toEqual(['groups', 'calendar', 'profile']);
   });
 
   it('로컬 경로 제목과 Android 뒤로 가기 상위 화면', () => {

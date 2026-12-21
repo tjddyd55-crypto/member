@@ -244,7 +244,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg.subtle,
   },
   statLabel: { fontSize: 13, fontWeight: '600', color: theme.colors.text.secondary },
-  statLabel: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
   statValue: { fontSize: 18, fontWeight: '700', color: theme.colors.text.primary },
   statDenied: { fontSize: 16, fontWeight: '700', color: theme.colors.text.secondary },
   statHint: { fontSize: 12, color: theme.colors.text.secondary },

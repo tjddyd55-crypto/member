@@ -1,12 +1,12 @@
 import { createElement, useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Platform, Pressable, StyleSheet, Text, type TextInput, View } from 'react-native';
+import { Keyboard, Linking, Modal, Platform, Pressable, StyleSheet, Text, type TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { WebView } from 'react-native-webview';
 import { theme } from '../theme';
 import {
   POSTCODE_BASE_URL,
-  POSTCODE_PAGE,
+  postcodePage,
   composeAddress,
   dateFromDateInput,
   dateInputValue,
@@ -88,6 +88,21 @@ export function AddressField({
   value: string;
   onChange: (next: string) => void;
 }) {
+  const [keyword, setKeyword] = useState('');
+  const [search, setSearch] = useState<{ query: string; html: string; baseUrl: string } | null>(null);
+  const [notice, setNotice] = useState('');
+  const failed = () => setNotice('주소 검색에 연결하지 못했습니다. 다시 검색하거나 주소를 직접 입력해 주세요.');
+  const submit = () => {
+    const query = keyword.trim();
+    if (query.length < 2) {
+      setNotice('도로명이나 건물명을 두 글자 이상 입력해 주세요.');
+      return;
+    }
+    Keyboard.dismiss();
+    setNotice('');
+    setSearch({ query, html: postcodePage(query), baseUrl: POSTCODE_BASE_URL });
+  };
+
   const [road, setRoad] = useState(value);
   const [detail, setDetail] = useState('');
   const [open, setOpen] = useState(false);
@@ -131,17 +146,19 @@ export function AddressField({
 
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          pendingFocus.current = false;
-          setOpen(true);
-        }}
-        style={styles.input}
-      >
-        <Text style={styles.value}>{road.trim() ? road : '주소 검색'}</Text>
-      </Pressable>
+      <TextField
+        label={label}
+        value={road}
+        placeholder="주소 직접 입력 또는 아래에서 검색"
+        onChangeText={(next) => apply(next, detail)}
+      />
+      <Button label="주소 검색" variant="secondary" onPress={() => {
+        pendingFocus.current = false;
+        setKeyword('');
+        setSearch(null);
+        setNotice('');
+        setOpen(true);
+      }} />
       <TextField
         ref={detailRef}
         label="상세 주소 (선택)"
@@ -157,36 +174,60 @@ export function AddressField({
       >
         <SafeAreaView style={styles.modal}>
           <Button label="닫기" variant="text" onPress={() => setOpen(false)} />
-          {Platform.OS === 'web' ? (
-            <WebPostcode onSelect={selectAddress} />
+          {notice ? <Text accessibilityLiveRegion="polite" style={styles.value}>{notice}</Text> : null}
+          {!search ? (
+            <View style={styles.field}>
+              <TextField label="도로명, 지번 또는 건물명" placeholder="예) 세종대로 110"
+                value={keyword} onChangeText={setKeyword} autoFocus returnKeyType="search"
+                onSubmitEditing={submit} maxLength={100} />
+              <Button label="검색" onPress={submit} />
+              <Button label="입력한 주소 그대로 사용" variant="secondary" disabled={!keyword.trim()}
+                onPress={() => selectAddress(keyword.trim())} />
+            </View>
           ) : (
-            <WebView
-              source={{ html: POSTCODE_PAGE, baseUrl: POSTCODE_BASE_URL }}
-              javaScriptEnabled
-              domStorageEnabled
-              originWhitelist={['*']}
-              setSupportMultipleWindows={false}
-              onShouldStartLoadWithRequest={({ url, isTopFrame, navigationType }) => {
-                if (url === 'about:blank') return true;
-                try {
-                  const { origin, protocol } = new URL(url);
-                  if (origin === POSTCODE_BASE_URL || origin === 'https://t1.kakaocdn.net') return true;
-                  if (
-                    (isTopFrame || navigationType === 'click') &&
-                    (protocol === 'http:' || protocol === 'https:')
-                  ) {
-                    void Linking.openURL(url).catch(() => undefined);
-                  }
-                } catch {
-                  return false;
-                }
-                return false;
-              }}
-              onMessage={(event) => {
-                const address = parsePostcodeMessage(event.nativeEvent.data);
-                if (address) selectAddress(address);
-              }}
-            />
+            <>
+              <Button label="다시 검색 · 직접 입력" variant="secondary" onPress={() => {
+                setSearch(null);
+                setNotice('');
+              }} />
+              {Platform.OS === 'web' ? (
+                <WebPostcode query={search.query} onSelect={selectAddress} onFailure={failed} />
+              ) : (
+                <WebView
+                  source={{ html: search.html, baseUrl: search.baseUrl }}
+                  onError={failed}
+                  nestedScrollEnabled
+                  javaScriptEnabled
+                  domStorageEnabled
+                  originWhitelist={['*']}
+                  setSupportMultipleWindows={false}
+                  onShouldStartLoadWithRequest={({ url, isTopFrame, navigationType }) => {
+                    if (url === 'about:blank') return true;
+                    try {
+                      const { origin, protocol } = new URL(url);
+                      if (origin === POSTCODE_BASE_URL || origin === 'https://postcode.map.daum.net' || origin === 'https://t1.kakaocdn.net') return true;
+                      if (
+                        (isTopFrame || navigationType === 'click') &&
+                        (protocol === 'http:' || protocol === 'https:')
+                      ) {
+                        void Linking.openURL(url).catch(() => undefined);
+                      }
+                    } catch {
+                      return false;
+                    }
+                    return false;
+                  }}
+                  onMessage={(event) => {
+                    const raw = event.nativeEvent.data;
+                    if (raw === 'failed') return failed();
+                    if (raw === 'empty') return setNotice('검색 결과가 없습니다. 도로명과 건물번호로 다시 검색해 주세요.');
+                    if (raw === 'results') return setNotice('');
+                    const address = parsePostcodeMessage(raw);
+                    if (address) selectAddress(address);
+                  }}
+                />
+              )}
+            </>
           )}
         </SafeAreaView>
       </Modal>
@@ -200,15 +241,17 @@ type PostcodeConstructor = new (options: {
   useBannerLink: boolean;
   width: string;
   height: string;
-}) => { embed: (container: HTMLDivElement) => void };
+}) => { embed: (container: HTMLDivElement, options: { q: string; autoClose: boolean }) => void };
 
-function WebPostcode({ onSelect }: { onSelect: (road: string) => void }) {
+function WebPostcode({ query, onSelect, onFailure }: { query: string; onFailure: () => void; onSelect: (road: string) => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const onSelectRef = useRef(onSelect);
+  const failureRef = useRef(onFailure);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
-  }, [onSelect]);
+    failureRef.current = onFailure;
+  }, [onSelect, onFailure]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -222,7 +265,8 @@ function WebPostcode({ onSelect }: { onSelect: (road: string) => void }) {
     let active = true;
     const embed = () => {
       const Postcode = getPostcode();
-      if (!active || containerRef.current !== container || !Postcode) return;
+      if (!active || containerRef.current !== container) return;
+      if (!Postcode) return failureRef.current();
 
       new Postcode({
         oncomplete: ({ zonecode, roadAddress, jibunAddress }) => {
@@ -234,7 +278,7 @@ function WebPostcode({ onSelect }: { onSelect: (road: string) => void }) {
         useBannerLink: false,
         width: '100%',
         height: '100%',
-      }).embed(container);
+      }).embed(container, { q: query, autoClose: false });
     };
 
     let script: HTMLScriptElement | undefined;
@@ -244,6 +288,7 @@ function WebPostcode({ onSelect }: { onSelect: (road: string) => void }) {
       script = document.createElement('script');
       script.src = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
       script.async = true;
+      script.onerror = () => { if (active) failureRef.current(); };
       script.addEventListener('load', embed);
       document.head.appendChild(script);
     }
@@ -254,7 +299,7 @@ function WebPostcode({ onSelect }: { onSelect: (road: string) => void }) {
       script?.remove();
       container.replaceChildren();
     };
-  }, []);
+  }, [query]);
 
   return createElement('div', {
     role: 'region',

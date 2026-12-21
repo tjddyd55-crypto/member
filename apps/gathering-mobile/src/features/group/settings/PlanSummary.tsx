@@ -1,3 +1,4 @@
+import { SHOW_INVITATIONS } from '../../invitations/visibility';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { api } from '../../../api/client';
@@ -38,7 +39,7 @@ export function PlanSummary({ groupId }: { groupId: string }) {
         <Text style={styles.warn}>지금은 새 자료를 올릴 수 없습니다. 기존 자료는 볼 수 있습니다.</Text>
       ) : null}
       <Text style={styles.note}>
-        단체당 연 {fee.toLocaleString('ko-KR')}원 · 저장공간 단체당 50GB · 초대장 무료 · 문자 별도 요금
+        단체당 연 {fee.toLocaleString('ko-KR')}원 · 저장공간 단체당 50GB{SHOW_INVITATIONS ? ' · 초대장 무료 · 문자 별도 요금' : ''}
       </Text>
     </View>
   );

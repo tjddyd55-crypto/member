@@ -30,3 +30,10 @@ export async function assertGatheringWritable(db: Db, groupId: string, now = new
     throw new AppError(409, decision.reason, MESSAGE[decision.reason]);
   }
 }
+
+// 사진·영상은 행사일과 이용권 기간에 관계없이 보관한다. 다른 쓰기 정책과 분리한다.
+export async function assertMediaWritable(db: Db, groupId: string) {
+  const group = await db.gatheringGroup.findUnique({ where: { id: groupId }, select: { suspendedAt: true } });
+  if (!group) throw new AppError(404, 'GROUP_NOT_FOUND', '모임을 찾을 수 없습니다.');
+  if (group.suspendedAt != null) throw new AppError(409, 'SUSPENDED', MESSAGE.SUSPENDED);
+}

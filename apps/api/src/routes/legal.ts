@@ -21,6 +21,18 @@ const escape = (text: string) =>
 
 export const legalRoutes: FastifyPluginAsync = async (app) => {
   for (const [path, policy] of Object.entries({
+    support: {
+      title: 'JCI KOREA 고객지원',
+      notice: `로그인 및 이용 문의는 ${businessInfo.businessEmail}로 보내 주세요.`,
+      paragraphs: [
+        '문의할 때 사용 중인 기기와 앱 버전, 오류가 발생한 화면을 알려 주세요. 비밀번호, 복구 코드, 초대 링크, 회원 개인정보는 보내지 마세요.',
+        '모임 참여 방법 — 가입하거나 로그인한 뒤 내 모임에서 ‘모임 찾기’를 선택하세요. 초대받은 모임 코드나 링크를 입력하고 ‘초대 확인’을 누르세요.',
+        '가입 승인 대기 — 승인이 필요한 모임은 집행부가 신청을 승인한 뒤 참여할 수 있습니다.',
+        '사진과 영상 — 행사가 끝난 뒤에도 업로드할 수 있습니다. 업로드가 되지 않으면 회원 권한과 모임 정지 여부, 남은 저장 공간을 확인하세요.',
+        '계정 삭제 방법과 보존되는 기록',
+        ...deletionPolicy.paragraphs.slice(0, -1),
+      ],
+    },
     privacy: privacyPolicy,
     terms: termsPolicy,
     'account-deletion': deletionPolicy,

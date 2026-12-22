@@ -139,6 +139,18 @@ async function cleanup() {
 }
 
 describe('STEP07 #115 UI 소스', () => {
+  it('전체 회계에서는 하나의 내역 추가 버튼으로 공통 입력 폼을 연다', () => {
+    const source = readFileSync(
+      new URL('../../../gathering-mobile/src/features/finance/AccountingMainPane.tsx', import.meta.url),
+      'utf8',
+    );
+    expect(source.match(/label="\+ 내역 추가"/g)).toHaveLength(1);
+    expect(source.match(/\/finance\/add/g)).toHaveLength(1);
+    expect(source).toContain('/finance/add`');
+    expect(source).not.toContain('+ 찬조·협찬 추가');
+    expect(source).not.toContain('+ 수입·지출 추가');
+  });
+
   it('EntryFormScreen이 summary.events 대신 financeEntryEvents 후보 API를 쓴다', () => {
     expect(entrySource).toContain('api.financeEntryEvents');
     expect(entrySource).not.toContain('summary?.events');

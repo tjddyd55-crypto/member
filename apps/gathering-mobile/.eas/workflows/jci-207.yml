@@ -1,4 +1,4 @@
-name: JCI Android production 207
+name: JCI Android production 207 (group code and finance)
 on:
   push:
     branches: ['ota/jci-207-29f8aff9']

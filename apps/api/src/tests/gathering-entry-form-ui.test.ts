@@ -44,7 +44,7 @@ describe('내역 추가 화면 (HA-09)', () => {
   });
 
   it('회계 메인 추가 버튼이 finance/add로 연결된다', () => {
-    expect(paneSource).toContain('finance/add?type=expense');
-    expect(paneSource).toContain('finance/add?sponsorship=1');
+    expect(paneSource).toContain('finance/add');
+    expect(paneSource).not.toContain('finance/add?');
   });
 });

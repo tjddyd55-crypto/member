@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import type { GatheringInvite, Prisma } from '@prisma/client';
 import type { GatheringInviteCreated } from '@member/contracts';
 import { AppError } from '../../lib/errors.js';
@@ -13,6 +14,7 @@ import {
   inviteLink,
   isStableGatheringInvite,
   randomToken,
+  gatheringJoinCode,
   sha256,
   stableGatheringInviteToken,
 } from './crypto.js';
@@ -223,4 +225,28 @@ export function assertInviteUsable(
   if (invite.maxUses != null && invite.useCount >= invite.maxUses) {
     throw new AppError(400, 'INVITE_EXHAUSTED', '초대 인원을 모두 사용했습니다.');
   }
+}
+
+export async function resolveGatheringCode(code: string) {
+  const invalid = () => new AppError(400, 'INVITE_INVALID', '모임 코드를 확인하거나 새 초대를 요청해 주세요.');
+  if (!/^[A-F0-9]{4}(-[A-F0-9]{4}){3}$/.test(code)) throw invalid();
+  const candidates = await prisma.gatheringInvite.findMany({
+    where: {
+      tokenHash: { startsWith: code.slice(0, 4).toLowerCase() },
+      revokedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    take: 65,
+  });
+  if (candidates.length > 64) throw invalid();
+  const matches = candidates.filter((item) =>
+    isStableGatheringInvite(item) && timingSafeEqual(
+      Buffer.from(gatheringJoinCode(stableGatheringInviteToken(item.id))),
+      Buffer.from(code),
+    ),
+  );
+  const invite = matches[0];
+  if (matches.length !== 1 || !invite) throw invalid();
+  assertInviteUsable(invite);
+  return { token: stableGatheringInviteToken(invite.id) };
 }

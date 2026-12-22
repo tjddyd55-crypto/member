@@ -1,3 +1,5 @@
+import { gatheringJoinCode } from '../crypto.js';
+import { joinPage } from '../join-page.js';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
@@ -21,6 +23,7 @@ import {
   getOrCreateGatheringInviteLink,
   listGatheringInvites,
   previewGatheringInvite,
+  resolveGatheringCode,
   revokeGatheringInvite,
 } from '../invite-service.js';
 import { linkManualMember, manageManualMember } from '../manual-members.js';
@@ -141,7 +144,21 @@ export const gatheringGroupRoutes: FastifyPluginAsync = async (app) => {
 
   app.post('/api/gathering/groups/:groupId/invite-link', auth, async (request) => {
     const params = groupParams.parse(request.params);
-    return getOrCreateGatheringInviteLink(requireGatheringUserId(request), params.groupId);
+    const { url } = await getOrCreateGatheringInviteLink(requireGatheringUserId(request), params.groupId);
+    return { url, code: gatheringJoinCode(url.slice(url.lastIndexOf('/') + 1)) };
+  });
+
+  app.post('/api/gathering/invite-code', auth, async (request, reply) => {
+    limitGatheringAuth(request, gatheringAuthLimiter);
+    const { code } = z.object({ code: z.string().length(19) }).strict().parse(request.body);
+    reply.header('Cache-Control', 'no-store');
+    return resolveGatheringCode(code);
+  });
+
+  app.get('/api/gathering/join', async (_request, reply) => {
+    return reply.header('Referrer-Policy', 'no-referrer')
+      .header('Cache-Control', 'no-store')
+      .type('text/html; charset=utf-8').send(joinPage);
   });
 
   app.post('/api/gathering/groups/:groupId/invites/:inviteId/revoke', auth, async (request) => {

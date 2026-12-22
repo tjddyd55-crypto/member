@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import type { GatheringMemberView } from '@member/contracts';
-import { api } from '../../../api/client';
+import { api, API_BASE } from '../../../api/client';
 import { Body, FormError, Button, ErrorState, LoadingState, Notice } from '../../../design/ui';
 import { useAppAlert } from '../../../design/dialog';
 import { useToast } from '../../../design/toast';
@@ -13,6 +13,7 @@ export function MembersSection({ groupId }: { groupId: string }) {
   const { alert, dialog } = useAppAlert();
   const [memberBusy, setMemberBusy] = useState(false);
   const [memberError, setMemberError] = useState('');
+  const [shownCode, setShownCode] = useState<{ group: string; code: string } | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteError, setInviteError] = useState('');
   const [canInvite, setCanInvite] = useState(false);
@@ -42,12 +43,16 @@ export function MembersSection({ groupId }: { groupId: string }) {
     void load();
   }, [load]);
 
-  const copyInviteLink = async () => {
+  const copyInviteLink = async (codeOnly = false) => {
     if (inviteBusy) return;
     setInviteBusy(true);
     setInviteError('');
     try {
-      const { url } = await api.inviteLink(groupId);
+      const { url: nativeUrl, code } = await api.inviteLink(groupId);
+      if (!code) throw new Error('모임 코드 서비스를 준비 중입니다.');
+      const token = nativeUrl.slice(nativeUrl.lastIndexOf('/') + 1);
+      const url = codeOnly ? code : `${API_BASE}/api/gathering/join#${code}/${token}`;
+      setShownCode({ group: groupId, code });
       await Clipboard.setStringAsync(url);
       toast('복사되었습니다');
     } catch (caught) {
@@ -86,6 +91,10 @@ export function MembersSection({ groupId }: { groupId: string }) {
             disabled={inviteBusy}
             onPress={() => void copyInviteLink()}
           />
+          <Button label="모임 코드 복사" variant="secondary" disabled={inviteBusy}
+            onPress={() => void copyInviteLink(true)} />
+          {shownCode?.group === groupId ? <Body>모임 코드 {shownCode.code}</Body> : null}
+          <Body>받는 분은 내 모임 → 모임 찾기에서 코드를 입력할 수 있습니다.</Body>
           {inviteError ? <FormError>{inviteError}</FormError> : null}
         </>
       ) : null}

@@ -65,8 +65,8 @@ describe('지난 기록 UI (HA-12)', () => {
   });
 
   it('올해 GroupFinancePane은 추가 버튼을 유지한다', () => {
-    expect(mainSource).toContain('+ 수입·지출 추가');
-    expect(mainSource).toContain('+ 찬조·협찬 추가');
+    expect(mainSource).toContain('+ 내역 추가');
+    expect(mainSource).not.toContain('+ 찬조·협찬 추가');
   });
 
   it('지난 연도 행사 장부에 year를 넘긴다', () => {

@@ -121,7 +121,7 @@ async function createEvent(token: string, groupId: string, startsAt: string) {
 }
 
 describe('행사 사진·영상', () => {
-  it('종료일이 지난 행사에도 활성 회원이 사진을 올리고 앨범에서 확인할 수 있다', async () => {
+  it('이용권이 없는 모임에서도 지난 행사에 사진·영상을 예약하고 사진을 앨범에서 확인한다', async () => {
     const owner = await register('지난행사회장');
     const member = await register('지난행사회원');
     const token = owner.tokens.accessToken;
@@ -133,6 +133,15 @@ describe('행사 사진·영상', () => {
       where: { id: event.id },
       data: { endsAt: new Date(Date.now() - 2 * 86400000) },
     });
+    await prisma.gatheringSubscriptionAudit.deleteMany({ where: { groupId: group.id } });
+    await prisma.gatheringSubscription.deleteMany({ where: { groupId: group.id } });
+    const videoReservation = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/groups/${group.id}/events/${event.id}/media/uploads`,
+      headers: auth(member.tokens.accessToken),
+      payload: { items: [{ kind: 'VIDEO', mimeType: 'video/mp4', sizeBytes: 32, durationMs: 5000 }] },
+    });
+    expect(videoReservation.statusCode).toBe(200);
     const result = await app.inject({
       method: 'POST',
       url: `/api/gathering/groups/${group.id}/events/${event.id}/media/uploads`,
@@ -966,7 +975,7 @@ describe('행사 사진·영상', () => {
     expect(unconfigured.json().error.code).toBe('STORAGE_UNCONFIGURED');
   });
 
-  it('인계 전과 중과 후에도 이용 기간이 있으면 올리고, 만료되면 새 업로드만 막으며 용량·비회원도 막힌다', async () => {
+  it('인계·이용권 만료와 무관하게 업로드하며 정지·용량·비회원 제한은 유지한다', async () => {
     const owner = await register('사진인계회장');
     const next = await register('사진차기회장');
     const outsider = await register('사진외부');
@@ -1074,16 +1083,20 @@ describe('행사 사진·영상', () => {
       data: { expiresAt: new Date(Date.now() - 60_000) },
     });
     const expired = await reserve();
-    expect(expired.statusCode).toBe(409);
-    expect(expired.json().error.code).toBe('ENTITLEMENT_REQUIRED');
-    expect((await reserveFolder()).statusCode).toBe(409);
+    expect(expired.statusCode).toBe(200);
+    expect((await reserveFolder()).statusCode).toBe(200);
     const expiredGuest = await app.inject({
       method: 'POST',
       url: `/api/gathering/public/uploads/${link.json().token}/reserve`,
       payload: { items: [{ kind: 'PHOTO', mimeType: 'image/jpeg', sizeBytes: 32 }] },
     });
-    expect(expiredGuest.statusCode).toBe(409);
-    expect(expiredGuest.json().error.code).toBe('ENTITLEMENT_REQUIRED');
+    expect(expiredGuest.statusCode).toBe(200);
+    await prisma.gatheringGroup.update({ where: { id: group.id }, data: { suspendedAt: new Date() } });
+    const suspended = await reserve();
+    expect(suspended.statusCode).toBe(409);
+    expect(suspended.json().error.code).toBe('SUSPENDED');
+    expect((await reserveFolder()).json().error.code).toBe('SUSPENDED');
+    await prisma.gatheringGroup.update({ where: { id: group.id }, data: { suspendedAt: null } });
 
     await prisma.gatheringSubscription.updateMany({
       where: { groupId: group.id },

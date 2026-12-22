@@ -80,7 +80,7 @@ async function createEvent(token: string, groupId: string) {
 }
 
 describe('모임 이용권', () => {
-  it('운영자만 수동으로 부여하고, 만료 뒤에는 새 업로드가 거절되며 파일은 지우지 않는다', async () => {
+  it('운영자만 수동으로 부여하고, 만료 뒤에도 사진을 허용하고 영수증은 거절하며 파일은 지우지 않는다', async () => {
     const owner = await register('이용회장');
     const group = await createGroup(owner.tokens.accessToken);
     const event = await createEvent(owner.tokens.accessToken, group.id);
@@ -145,8 +145,13 @@ describe('모임 이용권', () => {
       headers: auth(owner.tokens.accessToken),
       payload: { items: [{ kind: 'PHOTO', mimeType: 'image/jpeg', sizeBytes: 24 }] },
     });
-    expect(expiredUpload.statusCode).toBe(409);
-    expect(expiredUpload.json().error.code).toBe('ENTITLEMENT_REQUIRED');
+    expect(expiredUpload.statusCode).toBe(200);
+    const expiredView = await app.inject({
+      method: 'GET',
+      url: `/api/gathering/groups/${group.id}/subscription`,
+      headers: auth(owner.tokens.accessToken),
+    });
+    expect(expiredView.json()).toMatchObject({ uploadsAllowed: true, suspended: false, otherWritesAllowed: false });
     const download = await app.inject({
       method: 'GET',
       url: `/api/gathering/groups/${group.id}/media/${assetId}/download`,

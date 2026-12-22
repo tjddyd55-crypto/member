@@ -62,7 +62,7 @@ async function register(name: string) {
 }
 
 describe('이용 기간과 정지의 조회·쓰기 경계', () => {
-  it('만료와 정지는 새 쓰기와 확정을 막고, 조회·다운로드와 생성자·인계·예전 금액은 남긴다', async () => {
+  it('만료 시 사진·영상만 허용하고 정지는 쓰기와 확정을 막고, 조회·다운로드와 생성자·인계·예전 금액은 남긴다', async () => {
     expect(ANNUAL_GROUP_FEE_WON).toBe(30_000);
     const owner = await register('경계회장');
     const successor = await register('경계차기');
@@ -225,7 +225,7 @@ describe('이용 기간과 정지의 조회·쓰기 경계', () => {
       url: `/api/gathering/groups/${groupId}/subscription`,
       headers: auth(owner.tokens.accessToken),
     });
-    expect(expiredView.json().uploadsAllowed).toBe(false);
+    expect(expiredView.json().uploadsAllowed).toBe(true);
     expect(expiredView.json().status).toBe('EXPIRED');
 
     await prisma.gatheringSubscription.update({
@@ -293,17 +293,21 @@ async function expectWrites(
     { method: 'PUT', url: `/api/gathering/groups/${groupId}/transactions/${transactionId}`, payload: { direction: 'INCOME', label: '고친 수입', amountWon: 1000, paidAt: new Date().toISOString() } },
     { method: 'DELETE', url: `/api/gathering/groups/${groupId}/transactions/${transactionId}` },
     { method: 'POST', url: `/api/gathering/groups/${groupId}/events/${eventId}/media/uploads`, payload: { items: [{ kind: 'PHOTO', mimeType: 'image/jpeg', sizeBytes: 8 }] } },
-    { method: 'POST', url: `/api/gathering/groups/${groupId}/events/${eventId}/media/${pendingId}/complete`, payload: { sizeBytes: 40 } },
     { method: 'POST', url: `/api/gathering/groups/${groupId}/events/${eventId}/media/${pendingId}/resume` },
+    { method: 'POST', url: `/api/gathering/groups/${groupId}/events/${eventId}/media/${pendingId}/complete`, payload: { sizeBytes: 40 } },
     { method: 'POST', url: `/api/gathering/groups/${groupId}/folders/${folderId}/media/uploads`, payload: { items: [{ kind: 'PHOTO', mimeType: 'image/jpeg', sizeBytes: 8 }] } },
-    { method: 'POST', url: `/api/gathering/groups/${groupId}/folders/${folderId}/media/${folderAssetId}/complete`, payload: { sizeBytes: 24 } },
     { method: 'POST', url: `/api/gathering/groups/${groupId}/folders/${folderId}/media/${folderAssetId}/resume` },
+    { method: 'POST', url: `/api/gathering/groups/${groupId}/folders/${folderId}/media/${folderAssetId}/complete`, payload: { sizeBytes: 24 } },
     { method: 'POST', url: `/api/gathering/groups/${groupId}/events/${eventId}/receipts/uploads`, payload: { items: [{ mimeType: 'application/pdf', sizeBytes: 12 }] } },
     { method: 'POST', url: `/api/gathering/groups/${groupId}/events/${eventId}/receipts/${pendingReceiptId}/complete`, payload: { sizeBytes: 28 } },
     { method: 'PATCH', url: `/api/gathering/groups/${groupId}/receipts/${readyReceiptId}`, payload: { transactionId: null } },
   ];
   for (const call of calls) {
     const res = await app.inject({ method: call.method as 'POST', url: call.url, headers, payload: call.payload });
+    if (code === 'ENTITLEMENT_REQUIRED' && call.url.includes('/media/')) {
+      expect(res.statusCode, call.url).toBe(200);
+      continue;
+    }
     expect(res.statusCode, `${call.method} ${call.url}`).toBe(409);
     expect(res.json().error.code, `${call.method} ${call.url}`).toBe(code);
   }
@@ -312,15 +316,15 @@ async function expectWrites(
     url: `/api/gathering/public/uploads/${publicToken}/reserve`,
     payload: { items: [{ kind: 'PHOTO', mimeType: 'image/jpeg', sizeBytes: 8 }] },
   });
-  expect(guestReserve.statusCode).toBe(409);
-  expect(guestReserve.json().error.code).toBe(code);
+  expect(guestReserve.statusCode).toBe(code === 'SUSPENDED' ? 409 : 200);
+  if (code === 'SUSPENDED') expect(guestReserve.json().error.code).toBe(code);
   const guestComplete = await app.inject({
     method: 'POST',
     url: `/api/gathering/public/uploads/${publicToken}/complete`,
     payload: { assetId: guestId, sizeBytes: 16 },
   });
-  expect(guestComplete.statusCode).toBe(409);
-  expect(guestComplete.json().error.code).toBe(code);
+  expect(guestComplete.statusCode).toBe(code === 'SUSPENDED' ? 409 : 200);
+  if (code === 'SUSPENDED') expect(guestComplete.json().error.code).toBe(code);
 }
 
 async function expectReads(token: string, groupId: string, eventId: string, mediaId: string, receiptId: string) {

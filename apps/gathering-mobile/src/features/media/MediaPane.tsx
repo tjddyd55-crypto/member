@@ -209,17 +209,24 @@ export function MediaPane({
   };
 
   useEffect(() => {
-    let active = true;
-    void api
-      .subscription(groupId)
-      .then((row) => {
-        if (active) setWritesAllowed(row.uploadsAllowed);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
+    if (!active) return;
+    let sequence = 0;
+    const refreshAccess = () => {
+      const request = ++sequence;
+      void api.subscription(groupId).then((row) => {
+        if (request === sequence) setWritesAllowed(row.uploadsAllowed);
+      }).catch(() => undefined);
     };
-  }, [groupId]);
+    setWritesAllowed(undefined);
+    refreshAccess();
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshAccess();
+    });
+    return () => {
+      sequence++;
+      listener.remove();
+    };
+  }, [groupId, active]);
 
   const uploadReason = uploadBlockReason({
     destinationCount: 1,

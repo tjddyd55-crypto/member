@@ -974,8 +974,14 @@ export const api = {
       },
     );
   },
+  resolveInviteCode(code: string) {
+    return request<{ token: string }>('/api/gathering/invite-code', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    });
+  },
   inviteLink(groupId: string) {
-    return request<{ url: string }>(`/api/gathering/groups/${groupId}/invite-link`, {
+    return request<{ url: string; code?: string }>(`/api/gathering/groups/${groupId}/invite-link`, {
       method: 'POST',
       body: JSON.stringify({}),
     });

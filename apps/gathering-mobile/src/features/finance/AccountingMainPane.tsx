@@ -383,18 +383,11 @@ function AllLedgerTab({
         <Button label="더 보기" variant="text" loading={loading} onPress={onLoadMore} />
       ) : null}
       {writable ? (
-        <View style={styles.actionRow}>
-          <Button
-            label="+ 수입·지출 추가"
-            variant="primary"
-            onPress={() => router.push(`/(app)/groups/${groupId}/finance/add?type=expense`)}
-          />
-          <Button
-            label="+ 찬조·협찬 추가"
-            variant="secondary"
-            onPress={() => router.push(`/(app)/groups/${groupId}/finance/add?sponsorship=1`)}
-          />
-        </View>
+        <Button
+          label="+ 내역 추가"
+          variant="primary"
+          onPress={() => router.push(`/(app)/groups/${groupId}/finance/add`)}
+        />
       ) : null}
       {readOnly && !writable ? <Notice>{READ_ONLY_CLOSED_NOTICE}</Notice> : null}
       {selectedTransaction ? (
@@ -1116,7 +1109,6 @@ const styles = StyleSheet.create({
   filterChipOn: { backgroundColor: '#E1ECFA' },
   filterChipText: { fontSize: 13, fontWeight: '600', color: '#1B3A6B' },
   filterChipTextOn: { color: theme.colors.text.primary, fontWeight: '700' },
-  actionRow: { gap: theme.space[8] },
   eventCard: {
     borderWidth: 1,
     borderColor: theme.colors.border.default,

@@ -63,3 +63,9 @@ export function isStableGatheringUploadLink(link: { id: string; tokenHash: strin
 export function uploadLinkPublicPath(token: string) {
   return `/api/gathering/public/uploads/${token}`;
 }
+
+export function gatheringJoinCode(token: string) {
+  const locator = sha256(token).slice(0, 4);
+  const proof = sha256('join-code-v1:' + token).slice(0, 12);
+  return (locator + proof).toUpperCase().match(/.{4}/g)!.join('-');
+}

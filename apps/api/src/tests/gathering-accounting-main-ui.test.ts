@@ -33,9 +33,9 @@ describe('회계 메인 화면 구조 (HA-08)', () => {
     expect(pane).toContain('찬조·협찬은 반영되지 않음');
     expect(pane).not.toContain('기초잔액');
   });
-  it('하단 추가 버튼 2개를 노출한다', () => {
-    expect(mainSource).toContain('+ 수입·지출 추가');
-    expect(mainSource).toContain('+ 찬조·협찬 추가');
+  it('하단 추가 버튼 1개를 노출한다', () => {
+    expect(mainSource).toContain('+ 내역 추가');
+    expect(mainSource).not.toContain('+ 찬조·협찬 추가');
   });
   it('빈 장부 목록을 미로드 신호로 재요청하지 않는다', () => {
     expect(mainSource).not.toMatch(

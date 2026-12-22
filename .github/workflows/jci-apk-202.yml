@@ -1,0 +1,55 @@
+name: JCI Android test APK 202
+on:
+  push:
+    branches: ['test/jci-apk-202-1222']
+    paths: ['.github/workflows/jci-apk-202.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      EXPO_PUBLIC_API_BASE_URL: https://gathering-api-production.up.railway.app
+      EXPO_PUBLIC_APP_VARIANT: production
+      EXPO_PUBLIC_EAS_PROJECT_ID: f5a017a3-82f8-4d73-bc8a-ecd249e994f3
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 70b9fc4342157e9a95db1ef0bd06b7f084144898
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - working-directory: apps/gathering-mobile
+        run: |
+          set -eu
+          npm run eas-build-post-install
+          sed -i "s/name: APP_DISPLAY_NAME,/name: 'JCI KOREA TEST',/;s/package: ANDROID_PACKAGE,/package: 'kr.jcikorea.app.test202',/;s/scheme: 'jcikorea'/scheme: 'jcikoreatest202'/; /updates: {/a\    requestHeaders: { 'expo-channel-name': 'production' }," app.config.ts
+          npx expo prebuild --platform android --no-install --clean
+          cd android
+          rm -f app/debug.keystore
+          keytool -genkeypair -keystore app/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=JCI Test 202'
+          bash gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a -Porg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+      - name: Verify package and signature
+        run: |
+          set -eu
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cp apps/gathering-mobile/android/app/build/outputs/apk/release/app-release.apk JCI-KOREA-TEST.apk
+          "$B/apksigner" verify --print-certs JCI-KOREA-TEST.apk
+          "$B/aapt" dump badging JCI-KOREA-TEST.apk > badging.txt
+          grep "^package: name='kr.jcikorea.app.test202'" badging.txt
+          grep "application-label:'JCI KOREA TEST'" badging.txt
+          sha256sum JCI-KOREA-TEST.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JCI-KOREA-TEST
+          path: JCI-KOREA-TEST.apk
+          retention-days: 3
+          compression-level: 0

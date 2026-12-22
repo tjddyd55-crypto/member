@@ -121,7 +121,7 @@ async function createEvent(token: string, groupId: string, startsAt: string) {
 }
 
 describe('행사 사진·영상', () => {
-  it('종료일이 지난 행사에도 활성 회원이 사진을 올리고 앨범에서 확인할 수 있다', async () => {
+  it('이용권이 없는 모임에서도 지난 행사에 사진·영상을 예약하고 사진을 앨범에서 확인한다', async () => {
     const owner = await register('지난행사회장');
     const member = await register('지난행사회원');
     const token = owner.tokens.accessToken;
@@ -133,6 +133,15 @@ describe('행사 사진·영상', () => {
       where: { id: event.id },
       data: { endsAt: new Date(Date.now() - 2 * 86400000) },
     });
+    await prisma.gatheringSubscriptionAudit.deleteMany({ where: { groupId: group.id } });
+    await prisma.gatheringSubscription.deleteMany({ where: { groupId: group.id } });
+    const videoReservation = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/groups/${group.id}/events/${event.id}/media/uploads`,
+      headers: auth(member.tokens.accessToken),
+      payload: { items: [{ kind: 'VIDEO', mimeType: 'video/mp4', sizeBytes: 32, durationMs: 5000 }] },
+    });
+    expect(videoReservation.statusCode).toBe(200);
     const result = await app.inject({
       method: 'POST',
       url: `/api/gathering/groups/${group.id}/events/${event.id}/media/uploads`,

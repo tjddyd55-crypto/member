@@ -22,7 +22,7 @@ export function uploadBlockReason(input: {
   writesAllowed?: boolean;
 }) {
   if (input.writesAllowed === false) {
-    return '이용 기간이 끝나거나 모임이 정지되어 새 사진·영상을 올릴 수 없습니다.';
+    return '모임이 정지되어 새 사진·영상을 올릴 수 없습니다.';
   }
   if (input.destinationCount === 0) {
     return '업로드 대상 없음';

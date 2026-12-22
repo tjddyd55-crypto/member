@@ -26,6 +26,9 @@ export default function GroupsScreen() {
   const [items, setItems] = useState<GatheringGroupSummary[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
+  const [finding, setFinding] = useState(false);
+  const [looking, setLooking] = useState(false);
+  const [inviteError, setInviteError] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [nextEvents, setNextEvents] = useState<Record<string, GatheringEventView> | null>(null);
 
@@ -68,12 +71,42 @@ export default function GroupsScreen() {
     }, [load, query]),
   );
 
+  const findGroup = async () => {
+    if (looking) return;
+    setLooking(true);
+    setInviteError('');
+    try {
+      const raw = inviteCode.trim();
+      const compact = raw.replace(/[\s-]/g, '').toUpperCase();
+      const code = /^[0-9A-F]{16}$/.test(compact) ? compact.match(/.{4}/g)?.join('-') : null;
+      const token = code
+        ? (await api.resolveInviteCode(code)).token
+        : raw.split(/invite\/|join#[A-F0-9-]{19}\//).pop() ?? '';
+      if (!/^[A-Za-z0-9_-]{20,128}$/.test(token)) throw new Error('모임 코드 또는 초대 링크를 확인해 주세요.');
+      router.push(`/invite/${encodeURIComponent(token)}`);
+    } catch (error) {
+      setInviteError(error instanceof Error ? error.message : '모임을 찾지 못했습니다.');
+    } finally {
+      setLooking(false);
+    }
+  };
+
   return (
     <Screen>
       <Title>{APP_NAME}</Title>
+      <Button label="모임 찾기" onPress={() => setFinding(!finding)} />
+      {finding ? (
+        <>
+          <TextField label="모임 코드 또는 초대 링크" value={inviteCode}
+            onChangeText={(value) => { setInviteCode(value); setInviteError(''); }}
+            autoCapitalize="none" autoCorrect={false} onSubmitEditing={() => void findGroup()} />
+          <Button label="초대 확인" disabled={looking} onPress={() => void findGroup()} />
+          {inviteError ? <Body>{inviteError}</Body> : null}
+        </>
+      ) : null}
       <Body>내 모임</Body>
       <TextField
-        label="모임 검색"
+        label="내 모임 검색"
         value={query}
         onChangeText={setQuery}
         onSubmitEditing={() => void load(query)}
@@ -86,7 +119,7 @@ export default function GroupsScreen() {
       {status === 'ready' && items.length === 0 ? (
         <EmptyState
           title="참여 중인 모임이 없습니다"
-          description="모임을 만들거나 초대 코드로 들어가세요."
+          description="모임 찾기에서 받은 코드를 입력하거나 모임을 만드세요."
         />
       ) : null}
       {items.map((item) => (
@@ -110,29 +143,8 @@ export default function GroupsScreen() {
         </Pressable>
       ))}
       <Button label="모임 만들기" onPress={() => router.push('/(app)/groups/create')} />
-      <TextField
-        label="초대 코드"
-        value={inviteCode}
-        onChangeText={setInviteCode}
-        autoCapitalize="none"
-      />
-      <Button
-        label="초대 코드로 참여"
-        variant="secondary"
-        onPress={() => {
-          const token = normalizeInviteToken(inviteCode);
-          if (token) router.push(`/invite/${encodeURIComponent(token)}`);
-        }}
-      />
     </Screen>
   );
-}
-
-function normalizeInviteToken(raw: string) {
-  const trimmed = raw.trim();
-  const marker = 'invite/';
-  const index = trimmed.lastIndexOf(marker);
-  return index >= 0 ? trimmed.slice(index + marker.length) : trimmed;
 }
 
 const styles = StyleSheet.create({

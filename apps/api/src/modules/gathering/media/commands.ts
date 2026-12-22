@@ -17,7 +17,7 @@ import { prisma } from '../../../lib/prisma.js';
 import { assertPermission, requireGroupMember, type GroupAccess } from '../access.js';
 import { writeGatheringAudit } from '../audit.js';
 import { GatheringAuditAction } from '../constants.js';
-import { assertGatheringWritable } from '../entitlement.js';
+import { assertMediaWritable } from '../entitlement.js';
 import { lockGroup } from '../locks.js';
 import { gatheringUploadLimiter } from '../rate-limit.js';
 import {
@@ -84,7 +84,7 @@ export async function createFolderMediaUploads(
     await lockGroup(tx, groupId);
     await requireFolder(tx, groupId, folderId);
     const now = new Date();
-    await assertGatheringWritable(tx, groupId, now);
+    await assertMediaWritable(tx, groupId);
     const usage = await loadBillableUsage(tx, groupId, now);
     const additionalBytes = prepared.reduce((sum, item) => sum + item.sizeBytes, 0);
     const decision = evaluateUpload({
@@ -122,7 +122,7 @@ export async function completeFolderMediaUpload(
   const access = await requireGroupMember(userId, groupId);
   assertPermission(access, 'MEDIA_UPLOAD');
   return withFolderUpload(userId, groupId, folderId, assetId, async (tx) => {
-    await assertGatheringWritable(tx, groupId);
+    await assertMediaWritable(tx, groupId);
     const asset = await requireOwnedPendingOrReady(userId, groupId, assetId, { folderId }, tx);
     if (asset.status === 'READY') return revalidateReady(asset, userId);
     await assertPendingStillValid(asset.storageKey, asset.createdAt, asset.sizeBytes, sizeBytes);
@@ -153,7 +153,7 @@ export async function completeMediaUpload(
 ) {
   const access = await requireGroupMember(userId, groupId);
   assertPermission(access, 'MEDIA_UPLOAD');
-  await assertGatheringWritable(prisma, groupId);
+  await assertMediaWritable(prisma, groupId);
   const asset = await requireOwnedPendingOrReady(userId, groupId, assetId, { eventId });
   if (asset.status === 'READY') return revalidateReady(asset, userId);
   await assertPendingStillValid(asset.storageKey, asset.createdAt, asset.sizeBytes, sizeBytes);
@@ -203,7 +203,7 @@ async function resignOwnedUpload(
   db: Prisma.TransactionClient = prisma,
 ) {
   await requireGroupMember(userId, groupId);
-  await assertGatheringWritable(db, groupId);
+  await assertMediaWritable(db, groupId);
   const asset = await requireOwnedPendingOrReady(userId, groupId, assetId, scope, db);
   if (asset.status === 'READY') {
     const checked = await revalidateReady(asset, userId);
@@ -303,7 +303,7 @@ async function reserveUploads(
   const now = new Date();
   return prisma.$transaction(async (tx) => {
     await lockGroup(tx, groupId);
-    await assertGatheringWritable(tx, groupId, now);
+    await assertMediaWritable(tx, groupId);
     const usage = await loadBillableUsage(tx, groupId, now);
     const additionalBytes = items.reduce((sum, item) => sum + item.sizeBytes, 0);
     const decision = evaluateUpload({
@@ -611,6 +611,7 @@ async function requirePosterAsset(userId: string, groupId: string, assetId: stri
   });
   if (!asset) throw new AppError(404, 'MEDIA_NOT_FOUND', '사진·영상을 찾을 수 없습니다.');
   assertCanDelete(access, asset.uploaderUserId);
+  await assertMediaWritable(prisma, groupId);
   if (asset.kind !== 'VIDEO')
     throw new AppError(400, 'VIDEO_REQUIRED', '영상만 썸네일을 올릴 수 있습니다.');
   assertGatheringStorageConfigured();

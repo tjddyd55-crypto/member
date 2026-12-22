@@ -71,7 +71,9 @@ export async function readSubscription(userId: string, groupId: string) {
     quotaBytes: latest ? Number(latest.storageQuotaBytes) : STORAGE_QUOTA_BYTES,
     usedBytes: billableStorageBytes(usage),
     suspended: !writes.allowed && writes.reason === 'SUSPENDED',
-    uploadsAllowed: writes.allowed,
+    // Existing gallery clients read uploadsAllowed before opening the picker.
+    uploadsAllowed: writes.allowed || writes.reason === 'ENTITLEMENT_REQUIRED',
+    otherWritesAllowed: writes.allowed,
     policy: ORGANIZATION_PLAN_POLICY,
   };
 }

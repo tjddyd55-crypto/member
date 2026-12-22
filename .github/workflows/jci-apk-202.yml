@@ -36,7 +36,7 @@ jobs:
           cd android
           rm -f app/debug.keystore
           keytool -genkeypair -keystore app/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=JCI Test 202'
-          bash gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a -Porg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          bash gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a -Porg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=4g"
       - name: Verify package and signature
         run: |
           set -eu

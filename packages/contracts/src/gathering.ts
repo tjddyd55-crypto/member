@@ -631,6 +631,10 @@ export type GatheringTransactionView = {
   adjustment: boolean;
   fiscalYear: number;
   locked?: boolean;
+  /** 관련 회원 (회원 목록에서 선택) */
+  relatedMembershipId?: string | null;
+  /** 관련 회원 직접 입력 이름 */
+  counterpartyName?: string | null;
 };
 
 export type GatheringReceiptView = {

@@ -1,86 +1,101 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { GatheringLedgerItem } from '@member/contracts';
-import { theme } from '../../theme';
-import { ledgerRowColors, presentLedgerRow } from './ledger-view';
+import { presentLedgerRow } from './ledger-view';
+import { financeAmountColor, financeColors, financeTypography } from './financeTheme';
 
+/**
+ * 재무 거래 행 (평면·전체 너비, 카드 중첩 없음).
+ * - variant 'ledger' (회계 탭 전체 내역): 날짜 · 항목명 · 구분(· 관련 행사) · 금액 · 메모
+ * - variant 'event' (행사 재무·영수증): 날짜 · 항목명 · 금액 · 메모만 (행사명·구분 라벨 생략)
+ * 색상은 financeTheme SSOT를 따른다.
+ */
 export function AccountingLedgerRow({
   item,
   eventTitles,
+  variant = 'ledger',
 }: {
   item: GatheringLedgerItem;
   eventTitles: Readonly<Record<string, string>>;
+  variant?: 'ledger' | 'event';
 }) {
   const row = presentLedgerRow(item, eventTitles);
-  const colors = ledgerRowColors(row.sponsorshipRow);
+  const eventMode = variant === 'event';
+  const amountColor = financeAmountColor(row.amountKind);
+  const detail = eventMode ? row.detail : null;
   return (
-    <View
-      style={[
-        styles.row,
-        colors.borderColor
-          ? { backgroundColor: colors.backgroundColor, borderWidth: 1, borderColor: colors.borderColor }
-          : styles.rowPlain,
-      ]}
-    >
-      <View style={styles.top}>
-        <Text style={styles.date}>{row.dateLabel}</Text>
-        <View style={styles.badgeRow}>
-          {row.badges.map((badge) => (
-            <Text key={badge} style={styles.badge}>
-              {badge}
+    <View style={styles.row}>
+      <View style={styles.main}>
+        <View style={styles.left}>
+          <View style={styles.topLine}>
+            <Text style={styles.date}>{row.dateLabel}</Text>
+            {!eventMode
+              ? row.badges.map((badge) => (
+                  <Text key={badge} style={styles.badge}>
+                    {badge}
+                  </Text>
+                ))
+              : null}
+          </View>
+          <Text style={styles.title} numberOfLines={2}>
+            {row.title}
+          </Text>
+          {!eventMode ? (
+            <View style={styles.meta}>
+              <Text
+                style={[
+                  styles.kind,
+                  row.sponsorshipRow && { color: financeColors.sponsorship, fontWeight: '600' },
+                ]}
+              >
+                {row.kindLabel}
+              </Text>
+              {row.eventLabel ? <Text style={styles.event}>· {row.eventLabel}</Text> : null}
+            </View>
+          ) : null}
+          {detail ? (
+            <Text style={styles.memo} numberOfLines={2}>
+              {detail}
             </Text>
-          ))}
+          ) : null}
+          {row.memo ? (
+            <Text style={styles.memo} numberOfLines={2}>
+              메모: {row.memo}
+            </Text>
+          ) : null}
         </View>
+        <Text style={[styles.amount, { color: amountColor }]} numberOfLines={1}>
+          {row.amountLabel}
+        </Text>
       </View>
-      <Text style={styles.title} numberOfLines={2}>
-        {row.title}
-      </Text>
-      <View style={styles.meta}>
-        <Text style={styles.kind}>{row.kindLabel}</Text>
-        {row.eventLabel ? <Text style={styles.event}>· {row.eventLabel}</Text> : null}
-      </View>
-      <Text
-        style={[
-          styles.amount,
-          row.amountTone === 'negative' && styles.amountNegative,
-          row.amountTone === 'muted' && styles.amountMuted,
-        ]}
-      >
-        {row.amountLabel}
-      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    borderRadius: theme.radius[12],
-    padding: theme.space[12],
-    gap: theme.space[8],
-  },
-  rowPlain: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border.default,
-    borderRadius: 0,
-    paddingHorizontal: 0,
+    borderBottomColor: financeColors.divider,
+    paddingVertical: 10,
+    backgroundColor: 'transparent',
   },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  date: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  main: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  left: { flex: 1, gap: 2 },
+  topLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  date: { ...financeTypography.meta, color: financeColors.meta },
   badge: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#8B6914',
-    backgroundColor: '#F5EFE0',
+    color: financeColors.sectionLabel,
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingVertical: 1,
     borderRadius: 4,
     overflow: 'hidden',
   },
-  title: { ...theme.typography.body, color: theme.colors.text.primary, fontWeight: '600' },
-  meta: { flexDirection: 'row', flexWrap: 'wrap' },
-  kind: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
-  event: { ...theme.typography.bodySmall, color: theme.colors.text.secondary },
-  amount: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
-  amountNegative: { color: '#B42318' },
-  amountMuted: { color: theme.colors.text.secondary, fontWeight: '500' },
+  title: { ...financeTypography.itemTitle, color: financeColors.itemTitle },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  kind: { ...financeTypography.meta, color: financeColors.meta },
+  event: { ...financeTypography.meta, color: financeColors.metaLight },
+  memo: { ...financeTypography.meta, color: financeColors.meta },
+  amount: { ...financeTypography.amount, textAlign: 'right' },
 });

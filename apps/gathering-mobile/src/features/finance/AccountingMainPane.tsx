@@ -36,6 +36,8 @@ import { duesPaidLine, partitionDues } from './dues-tab-view';
 import { fiscalRange } from './fiscal-year';
 import { formatLedgerDate } from './ledger-view';
 import { AccountingLedgerRow } from './AccountingLedgerRow';
+import { MemberOrDirectInputField } from './MemberOrDirectInputField';
+import { SponsorshipProviderPickerSheet } from './SponsorshipProviderPickerSheet';
 import { financeAmountColor, financeColors } from './financeTheme';
 import { canOpenSponsorshipEditor, sponsorshipEditHref } from './sponsorship-edit';
 import {
@@ -932,6 +934,26 @@ export function TransactionEditorModal({
   const [direction, setDirection] = useState<'INCOME' | 'EXPENSE'>(selected?.direction ?? 'EXPENSE');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  /** 관련 회원: 회원 목록에서 고른 회원 id (직접 입력이면 null) */
+  const [relatedMemberId, setRelatedMemberId] = useState<string | null>(selected?.relatedMembershipId ?? null);
+  /** 관련 회원 입력칸에 보이는 이름 (직접 입력 또는 선택한 회원 이름) */
+  const [relatedText, setRelatedText] = useState(selected?.counterpartyName ?? '');
+  const [relatedMembers, setRelatedMembers] = useState<GatheringMemberView[]>([]);
+  const [relatedPickerOpen, setRelatedPickerOpen] = useState(false);
+
+  useEffect(() => {
+    void api
+      .members(groupId)
+      .then((res) => {
+        setRelatedMembers(res.items);
+        const id = selected?.relatedMembershipId;
+        if (id) {
+          const name = res.items.find((m) => m.membershipId === id)?.displayName;
+          if (name) setRelatedText((prev) => prev || name);
+        }
+      })
+      .catch(() => undefined);
+  }, [groupId, selected?.relatedMembershipId]);
   const duesHint = direction === 'INCOME' ? duesEntryNotice(label.trim()) : null;
 
   const save = async () => {
@@ -956,6 +978,9 @@ export function TransactionEditorModal({
         note: note.trim() || null,
         adjustment: selected?.adjustment,
         year: summaryYear,
+        // 수정 시 관련 회원을 빼먹으면 서버가 비우므로 항상 함께 보낸다 (입력칸을 비우면 해제)
+        relatedMembershipId: relatedMemberId,
+        counterpartyName: relatedMemberId ? null : relatedText.trim() || null,
       };
       if (selected) await api.updateTransaction(groupId, selected.id, body);
       else await api.createGeneralTransaction(groupId, body);
@@ -991,6 +1016,17 @@ export function TransactionEditorModal({
           value={formatAmountInput(amount)}
           onChangeText={(raw) => setAmount(formatAmountInput(raw))}
           keyboardType="number-pad"
+        />
+        <MemberOrDirectInputField
+          label="관련 회원 (선택)"
+          accessibilityLabel="관련 회원"
+          value={relatedText}
+          linked={relatedMemberId !== null}
+          onChangeText={(value) => {
+            setRelatedText(value);
+            setRelatedMemberId(null);
+          }}
+          onPressSelect={() => setRelatedPickerOpen(true)}
         />
         <TextField label="비고" value={note} onChangeText={setNote} multiline maxLength={500} />
         {duesHint ? <Notice>{duesHint}</Notice> : null}
@@ -1038,6 +1074,15 @@ export function TransactionEditorModal({
           </Pressable>
         ) : null}
         <Button label="닫기" disabled={saving} variant="text" onPress={onClose} />
+        <SponsorshipProviderPickerSheet
+          visible={relatedPickerOpen}
+          members={relatedMembers}
+          onClose={() => setRelatedPickerOpen(false)}
+          onPick={(member) => {
+            setRelatedMemberId(member.membershipId);
+            setRelatedText(member.displayName);
+          }}
+        />
         {dialog}
       </Screen>
     </Modal>

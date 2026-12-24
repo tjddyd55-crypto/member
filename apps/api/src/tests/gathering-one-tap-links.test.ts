@@ -5,6 +5,7 @@ import { buildApp } from '../app.js';
 import { prisma } from '../lib/prisma.js';
 import { gatheringAuthLimiter } from '../modules/gathering/rate-limit.js';
 import {
+  gatheringJoinCode,
   inviteLink,
   stableGatheringInviteToken,
   stableGatheringUploadToken,
@@ -191,7 +192,7 @@ describe('STEP06 #112 원터치 링크', () => {
     ));
   });
 
-  it('승인 필요 모임의 초대 승인 흐름을 유지한다', async () => {
+  it('예전 초대 승인 설정이 켜진 모임도 초대 링크로 승인 없이 바로 가입한다', async () => {
     const owner = await register('승인원터치');
     const guest = await register('승인대기');
     const group = await createGroup(owner.tokens.accessToken, '승인 원터치');
@@ -200,16 +201,62 @@ describe('STEP06 #112 원터치 링크', () => {
       data: { inviteRequiresApproval: true },
     });
     const url = await inviteLinkUrl(owner.tokens.accessToken, group.id);
+    const token = tokenFromInviteUrl(url);
+    const preview = await app.inject({ method: 'GET', url: `/api/gathering/invites/${token}` });
+    expect(preview.json().requiresApproval).toBe(false);
     const accepted = await app.inject({
       method: 'POST',
-      url: `/api/gathering/invites/${tokenFromInviteUrl(url)}/accept`,
+      url: `/api/gathering/invites/${token}/accept`,
       headers: authHeader(guest.tokens.accessToken),
       payload: { directoryConsent: true },
     });
-    expect(accepted.json().status).toBe('PENDING');
+    expect(accepted.json()).toMatchObject({ groupId: group.id, status: 'ACTIVE' });
+    const membership = await prisma.gatheringMembership.findUniqueOrThrow({
+      where: { groupId_userId: { groupId: group.id, userId: guest.user.id } },
+    });
+    expect(membership.status).toBe('ACTIVE');
   });
 
-  it('링크 복사 후 모임 승인 설정을 켜면 같은 안정 링크도 현재 설정(승인 대기)을 따른다', async () => {
+  it('예전 초대 승인 설정이 켜진 모임도 모임 코드로 승인 없이 바로 가입한다', async () => {
+    const owner = await register('코드승인회장');
+    const guest = await register('코드가입회원');
+    const group = await createGroup(owner.tokens.accessToken, '코드 승인 모임');
+    await prisma.gatheringGroup.update({
+      where: { id: group.id },
+      data: { inviteRequiresApproval: true },
+    });
+    const link = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/groups/${group.id}/invite-link`,
+      headers: authHeader(owner.tokens.accessToken),
+      payload: {},
+    });
+    expect(link.statusCode).toBe(200);
+    const code = link.json().code as string;
+    expect(code).toBe(gatheringJoinCode(tokenFromInviteUrl(link.json().url as string)));
+    const resolved = await app.inject({
+      method: 'POST',
+      url: '/api/gathering/invite-code',
+      headers: authHeader(guest.tokens.accessToken),
+      payload: { code },
+    });
+    expect(resolved.statusCode).toBe(200);
+    const accepted = await app.inject({
+      method: 'POST',
+      url: `/api/gathering/invites/${resolved.json().token}/accept`,
+      headers: authHeader(guest.tokens.accessToken),
+      payload: { directoryConsent: true },
+    });
+    expect(accepted.json()).toMatchObject({ groupId: group.id, status: 'ACTIVE' });
+    const inside = await app.inject({
+      method: 'GET',
+      url: `/api/gathering/groups/${group.id}`,
+      headers: authHeader(guest.tokens.accessToken),
+    });
+    expect(inside.statusCode).toBe(200);
+  });
+
+  it('링크 복사 후 모임 승인 설정을 켜도 같은 안정 링크로 바로 가입한다', async () => {
     const owner = await register('설정변경원터치');
     const guest = await register('설정변경대기');
     const group = await createGroup(owner.tokens.accessToken, '설정변경 원터치');
@@ -224,14 +271,14 @@ describe('STEP06 #112 원터치 링크', () => {
     });
     const token = tokenFromInviteUrl(url);
     const preview = await app.inject({ method: 'GET', url: `/api/gathering/invites/${token}` });
-    expect(preview.json().requiresApproval).toBe(true);
+    expect(preview.json().requiresApproval).toBe(false);
     const accepted = await app.inject({
       method: 'POST',
       url: `/api/gathering/invites/${token}/accept`,
       headers: authHeader(guest.tokens.accessToken),
       payload: { directoryConsent: true },
     });
-    expect(accepted.json().status).toBe('PENDING');
+    expect(accepted.json().status).toBe('ACTIVE');
   });
 
   it('INVITE_MANAGE 없는 회원은 403이다', async () => {

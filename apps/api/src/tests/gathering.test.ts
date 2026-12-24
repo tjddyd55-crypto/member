@@ -339,7 +339,7 @@ describe('모임 테넌트와 초대', () => {
     expect(afterItems.find((item) => item.id === thirdId)?.revokedAt).toBeTruthy();
   });
 
-  it('승인이 필요한 초대는 승인 전에 모임 내부를 열지 않는다', async () => {
+  it('승인 필요로 만든 예전 초대 링크로도 승인 없이 바로 가입한다', async () => {
     const owner = await register('승인회장');
     const guest = await register('대기손님');
     const group = await createGroup(owner.body.tokens.accessToken, '승인 모임');
@@ -355,28 +355,7 @@ describe('모임 테넌트와 초대', () => {
       headers: authHeader(guest.body.tokens.accessToken),
       payload: { directoryConsent: true },
     });
-    expect(accepted.json().status).toBe('PENDING');
-
-    const hidden = await app.inject({
-      method: 'GET',
-      url: `/api/gathering/groups/${group.id}`,
-      headers: authHeader(guest.body.tokens.accessToken),
-    });
-    expect(hidden.statusCode).toBe(403);
-
-    const pending = await app.inject({
-      method: 'GET',
-      url: `/api/gathering/groups/${group.id}/members?status=PENDING`,
-      headers: authHeader(owner.body.tokens.accessToken),
-    });
-    const membershipId = pending.json().items[0].membershipId as string;
-    const approved = await app.inject({
-      method: 'POST',
-      url: `/api/gathering/groups/${group.id}/members/${membershipId}/decision`,
-      headers: authHeader(owner.body.tokens.accessToken),
-      payload: { decision: 'APPROVE' },
-    });
-    expect(approved.statusCode).toBe(200);
+    expect(accepted.json().status).toBe('ACTIVE');
 
     const visible = await app.inject({
       method: 'GET',

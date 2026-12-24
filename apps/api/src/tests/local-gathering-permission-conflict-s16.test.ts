@@ -147,7 +147,12 @@ describe('STEP16 로컬·모임 권한 분리', () => {
       headers: pendingGuest.headers,
       payload: { directoryConsent: true },
     });
-    expect(pendingJoin.json().status).toBe('PENDING');
+    // 초대 가입은 이제 항상 바로 활성되므로, 승인 대기 회원은 직접 만들어 권한 분리를 확인한다.
+    expect(pendingJoin.json().status).toBe('ACTIVE');
+    await prisma.gatheringMembership.update({
+      where: { groupId_userId: { groupId: group.id, userId: pendingGuest.id } },
+      data: { status: 'PENDING', joinedAt: null },
+    });
     const pendingList = await app.inject({
       method: 'GET',
       url: `/api/gathering/groups/${group.id}/members?status=PENDING`,

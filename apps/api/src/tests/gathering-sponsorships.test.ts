@@ -524,4 +524,66 @@ describe('찬조·협찬 API', () => {
     expect(listed.statusCode).toBe(200);
     expect(listed.json().items.some((row: { id: string }) => row.id === sponsorshipId)).toBe(false);
   });
+
+  it('수입·지출 없이 찬조·협찬만 연결된 행사도 행사별 장부 목록에 포함된다', async () => {
+    const owner = await register('찬조장부회장');
+    const token = owner.tokens.accessToken;
+    const group = await createGroup(token, '찬조 행사별 장부');
+    const year = group.financeYear.year;
+    const base = `/api/gathering/groups/${group.id}`;
+    const occurredAt = `${year}-11-29T03:00:00.000Z`;
+    const createEvent = async (title: string) => {
+      const res = await app.inject({
+        method: 'POST',
+        url: `${base}/events`,
+        headers: auth(token),
+        payload: { title, startsAt: occurredAt },
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json().id as string;
+    };
+    const chanjoEventId = await createEvent('김선창회장 어머님 칠순잔치 및 송년회');
+    const hyeopEventId = await createEvent('협찬만 있는 행사');
+    await createEvent('기록 없는 행사');
+    const sponsorPath = `${base}/finance/years/${year}/sponsorships`;
+    for (const payload of [
+      { kind: 'CHANJO', title: '2차 커피 빵', providerName: '김도훈', eventId: chanjoEventId, valueWon: null, occurredAt },
+      { kind: 'HYEOPCHAN', title: '생수 협찬', providerName: '외부 업체', eventId: hyeopEventId, valueWon: 50_000, occurredAt },
+      { kind: 'CHANJO', title: '행사 없는 찬조', providerName: '이몽룡', valueWon: null, occurredAt },
+    ]) {
+      const res = await app.inject({ method: 'POST', url: sponsorPath, headers: auth(token), payload });
+      expect(res.statusCode).toBe(200);
+    }
+
+    const summary = await app.inject({ method: 'GET', url: `${base}/finance?year=${year}`, headers: auth(token) });
+    expect(summary.statusCode).toBe(200);
+    const body = summary.json();
+    // 잔액 미반영 정책: 찬조·협찬은 총수입/총지출/잔액에 섞이지 않는다.
+    expect(body).toMatchObject({ incomeWon: 0, expenseWon: 0, balanceWon: body.openingBalanceWon });
+    const events = body.events as Array<Record<string, unknown>>;
+    expect(events).toHaveLength(2);
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        eventId: chanjoEventId, title: '김선창회장 어머님 칠순잔치 및 송년회',
+        incomeWon: 0, expenseWon: 0, netWon: 0, sponsorshipCount: 1,
+      }),
+      expect.objectContaining({
+        eventId: hyeopEventId, title: '협찬만 있는 행사',
+        incomeWon: 0, expenseWon: 0, netWon: 0, sponsorshipCount: 1,
+      }),
+    ]));
+
+    // 행사별 상세 장부는 해당 행사의 찬조·협찬 내역을 그대로 내려준다.
+    const detail = await app.inject({
+      method: 'GET',
+      url: `${base}/finance/years/${year}/events/${chanjoEventId}/ledger`,
+      headers: auth(token),
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json()).toMatchObject({ incomeWon: 0, expenseWon: 0, balanceWon: 0 });
+    expect(detail.json().transactions).toEqual([]);
+    expect(detail.json().sponsorships).toEqual([
+      expect.objectContaining({ kind: 'CHANJO', title: '2차 커피 빵', providerName: '김도훈', valueWon: null }),
+    ]);
+  });
 });

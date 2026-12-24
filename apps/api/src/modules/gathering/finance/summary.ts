@@ -39,7 +39,11 @@ export async function financeSummary(userId: string, groupId: string, year?: num
     loadPresentInput(financeYear),
     prisma.gatheringSponsorship.findMany({
       where: { financeYearId: financeYear.id, deletedAt: null },
-      select: { valueWon: true },
+      select: {
+        valueWon: true,
+        eventId: true,
+        event: { select: { id: true, title: true, startsAt: true, deletedAt: true } },
+      },
     }),
   ]);
   const presentTotals = presentYearTotals(presentInput);
@@ -85,7 +89,7 @@ export async function financeSummary(userId: string, groupId: string, year?: num
       paidAt: row.paidAt?.toISOString() ?? null,
       status: row.status,
     })),
-    events: eventTotals(transactions),
+    events: eventTotals(transactions, sponsorshipRows),
     general: {
       incomeWon: totals.generalIncomeWon,
       expenseWon: totals.generalExpenseWon,
@@ -116,6 +120,16 @@ async function selectYear(groupId: string, year?: number) {
   return open;
 }
 
+type EventTotal = {
+  eventId: string;
+  title: string;
+  incomeWon: number;
+  expenseWon: number;
+  netWon: number;
+  startsAt?: string;
+  sponsorshipCount?: number;
+};
+
 function eventTotals(
   transactions: Array<{
     eventId: string | null;
@@ -123,8 +137,12 @@ function eventTotals(
     amountWon: number;
     event: { id: string; title: string } | null;
   }>,
+  sponsorships: Array<{
+    eventId: string | null;
+    event: { id: string; title: string; startsAt: Date; deletedAt: Date | null } | null;
+  }> = [],
 ) {
-  const grouped = new Map<string, { eventId: string; title: string; incomeWon: number; expenseWon: number; netWon: number }>();
+  const grouped = new Map<string, EventTotal>();
   for (const row of transactions) {
     if (row.eventId === null || row.event === null) continue;
     const current = grouped.get(row.eventId) ?? {
@@ -137,6 +155,21 @@ function eventTotals(
     if (row.direction === 'INCOME') current.incomeWon += row.amountWon;
     else current.expenseWon += row.amountWon;
     current.netWon = current.incomeWon - current.expenseWon;
+    grouped.set(row.eventId, current);
+  }
+  // 행사별 장부: 수입·지출 없이 찬조·협찬만 연결된 행사도 목록에 포함한다.
+  // 찬조·협찬 금액은 잔액 미반영 정책대로 수입·지출·잔액 합계에 더하지 않고 건수만 센다.
+  for (const row of sponsorships) {
+    if (row.eventId === null || row.event === null || row.event.deletedAt !== null) continue;
+    const current = grouped.get(row.eventId) ?? {
+      eventId: row.eventId,
+      title: row.event.title,
+      incomeWon: 0,
+      expenseWon: 0,
+      netWon: 0,
+      startsAt: row.event.startsAt.toISOString(),
+    };
+    current.sponsorshipCount = (current.sponsorshipCount ?? 0) + 1;
     grouped.set(row.eventId, current);
   }
   return [...grouped.values()];

@@ -5,7 +5,7 @@ import { prisma } from '../../lib/prisma.js';
 import { writeGatheringAudit } from './audit.js';
 import { GatheringAuditAction } from './constants.js';
 import { sha256 } from './crypto.js';
-import { assertInviteUsable, effectiveInviteRequiresApproval } from './invite-service.js';
+import { assertInviteUsable } from './invite-service.js';
 
 export async function acceptGatheringInvite(userId: string, token: string) {
   const profile = await prisma.gatheringProfile.findUnique({ where: { userId } });
@@ -25,12 +25,9 @@ async function acceptInside(tx: Prisma.TransactionClient, userId: string, token:
   const matched = user.phone && await tx.gatheringMembership.findFirst({
     where: { groupId: invite.groupId, userId: null, status: 'ACTIVE', manualPhone: user.phone },
   });
-  const group = await tx.gatheringGroup.findUniqueOrThrow({
-    where: { id: invite.groupId },
-    select: { inviteRequiresApproval: true },
-  });
-  const requiresApproval = effectiveInviteRequiresApproval(invite, group);
-  const status = requiresApproval || matched ? 'PENDING' : 'ACTIVE';
+  // 초대 링크·코드로 들어오면 모임의 기존 초대 승인 설정과 관계없이 바로 가입한다.
+  // 같은 휴대폰 번호의 기존(직접 등록) 회원 기록 연결 확인만 승인 대기로 남긴다.
+  const status = matched ? 'PENDING' : 'ACTIVE';
   const membership = await upsertMembership(tx, invite.groupId, userId, status);
   if (status === 'ACTIVE') {
     await ensureMemberRole(tx, invite.groupId, membership.id, userId);

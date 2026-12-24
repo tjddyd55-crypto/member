@@ -195,7 +195,7 @@ export async function previewGatheringInvite(token: string) {
   if (!group) throw new AppError(400, 'INVITE_INVALID', '초대 링크가 유효하지 않습니다.');
   return {
     groupName: group.name,
-    requiresApproval: effectiveInviteRequiresApproval(invite, group),
+    requiresApproval: false,
     expiresAt: invite.expiresAt.toISOString(),
   };
 }

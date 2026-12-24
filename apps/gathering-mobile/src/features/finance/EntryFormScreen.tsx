@@ -36,11 +36,8 @@ import {
 } from './sponsorship-form';
 import { SponsorshipProviderPickerSheet } from './SponsorshipProviderPickerSheet';
 import { ProgressBar } from '../../design/ProgressBar';
-import {
-  ENTRY_EVENT_NONE_LABEL,
-  findEntryEvent,
-  formatEntryEventLabel,
-} from './entry-form-events';
+import { findEntryEvent, formatEntryEventLabel } from './entry-form-events';
+import { EventPickerField } from './EventPickerField';
 
 export type EntrySegment = 'income' | 'expense' | 'sponsorship';
 
@@ -495,7 +492,7 @@ export function EntryFormScreen({
               <Notice>{eventsError}</Notice>
             ) : null
           ) : (
-            <EntryEventPicker
+            <EventPickerField
               events={entryEvents}
               loading={eventsLoading}
               error={eventsError}
@@ -600,7 +597,7 @@ export function EntryFormScreen({
               <Notice>{eventsError}</Notice>
             ) : null
           ) : (
-            <EntryEventPicker
+            <EventPickerField
               events={entryEvents}
               loading={eventsLoading}
               error={eventsError}
@@ -699,57 +696,6 @@ export function EntryFormScreen({
   );
 }
 
-function EntryEventPicker({
-  events,
-  loading,
-  error,
-  selectedId,
-  onSelect,
-  onRetry,
-}: {
-  events: GatheringFinanceEntryEvent[];
-  loading: boolean;
-  error: string;
-  selectedId: string | null;
-  onSelect: (eventId: string | null) => void;
-  onRetry: () => void;
-}) {
-  if (loading) return <LoadingState />;
-  if (error) {
-    return (
-      <View style={styles.stack}>
-        <Notice>{error}</Notice>
-        <Button label="다시 시도" variant="text" onPress={onRetry} />
-      </View>
-    );
-  }
-  return (
-    <>
-      <Body>관련 행사 (선택)</Body>
-      {events.length === 0 ? <EmptyState title="등록된 일정이 없습니다" /> : null}
-      <View style={styles.chipRow}>
-        <Pressable
-          accessibilityRole="button"
-          style={[styles.chip, !selectedId ? styles.chipActive : null]}
-          onPress={() => onSelect(null)}
-        >
-          <Text style={styles.chipText}>{ENTRY_EVENT_NONE_LABEL}</Text>
-        </Pressable>
-        {events.map((event) => (
-          <Pressable
-            key={event.id}
-            accessibilityRole="button"
-            style={[styles.chip, selectedId === event.id ? styles.chipActive : null]}
-            onPress={() => onSelect(event.id)}
-          >
-            <Text style={styles.chipText}>{formatEntryEventLabel(event)}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   title: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: theme.colors.text.primary },
   stack: { gap: theme.space[12] },
@@ -777,18 +723,5 @@ const styles = StyleSheet.create({
     padding: theme.space[12],
   },
   sponsorBannerText: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.primary },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: theme.radius[12],
-    borderWidth: 1,
-    borderColor: theme.colors.border.default,
-  },
-  chipActive: {
-    borderColor: theme.colors.accent,
-    backgroundColor: theme.colors.bg.subtle,
-  },
-  chipText: { ...theme.typography.bodySmall, color: theme.colors.text.primary },
   readOnlyEvent: { ...theme.typography.body, fontWeight: '600', color: theme.colors.text.primary },
 });

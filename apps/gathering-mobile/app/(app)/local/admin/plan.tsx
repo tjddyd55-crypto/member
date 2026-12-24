@@ -117,12 +117,8 @@ export default function LocalAdminPlanScreen() {
         ) : null}
       </View>
       <View style={styles.card}>
-        <Text style={styles.label}>요금 안내</Text>
-        <Text style={styles.value}>단체당 연 {plan.policy.annualFeeWon.toLocaleString('ko-KR')}원</Text>
+        <Text style={styles.label}>저장공간 기준</Text>
         <Text style={styles.value}>저장공간 단체당 {gb(plan.policy.storageQuotaBytes)}</Text>
-        {plan.policy.invitationFree ? <Text style={styles.value}>초대장 제작·링크 공유 무료</Text> : null}
-        {plan.policy.smsBilledSeparately ? <Text style={styles.value}>문자는 별도 요금</Text> : null}
-        <Text style={styles.note}>앱 안 결제는 아직 제공하지 않습니다. 갱신은 운영 담당자에게 문의해 주세요.</Text>
       </View>
     </Screen>
   );
@@ -137,7 +133,6 @@ const styles = StyleSheet.create({
   card: { margin: 12, padding: 14, borderRadius: 12, backgroundColor: '#fff', gap: 4 },
   label: { marginTop: 6, fontSize: 12, color: '#667' },
   value: { fontSize: 15, color: '#122' },
-  note: { marginTop: 8, fontSize: 12, color: '#667' },
   warn: { marginTop: 8, fontSize: 13, color: '#b3261e' },
   bar: { marginTop: 6, height: 8, borderRadius: 4, backgroundColor: '#e3e6ee', overflow: 'hidden' },
   barFill: { height: 8, backgroundColor: NAVY },

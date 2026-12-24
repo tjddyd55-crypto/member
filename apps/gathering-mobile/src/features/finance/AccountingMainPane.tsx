@@ -36,6 +36,7 @@ import { duesPaidLine, partitionDues } from './dues-tab-view';
 import { fiscalRange } from './fiscal-year';
 import { formatLedgerDate } from './ledger-view';
 import { AccountingLedgerRow } from './AccountingLedgerRow';
+import { financeAmountColor, financeColors } from './financeTheme';
 import { canOpenSponsorshipEditor, sponsorshipEditHref } from './sponsorship-edit';
 import {
   duesEntryNotice,
@@ -192,11 +193,13 @@ export function GroupFinancePane({
               label="총수입"
               hint={readOnly ? READ_ONLY_INCOME_HINT : '올해 누적 수입 · 이월금 포함'}
               value={formatWon(totals.totalIncomeWon)}
+              color={financeAmountColor('income')}
             />
             <SummaryHalf
               label="총지출"
               hint={readOnly ? READ_ONLY_EXPENSE_HINT : '올해 누적 지출'}
               value={formatWon(totals.totalExpenseWon)}
+              color={financeAmountColor('expense')}
             />
           </View>
           <View style={styles.balanceCard}>
@@ -206,7 +209,7 @@ export function GroupFinancePane({
             <Text
               style={[
                 styles.balanceValue,
-                totals.balanceWon < 0 && styles.balanceNegative,
+                { color: financeAmountColor('balance', totals.balanceWon < 0) },
               ]}
             >
               {formatWon(totals.balanceWon)}
@@ -280,11 +283,11 @@ export function GroupFinancePane({
   );
 }
 
-function SummaryHalf({ label, hint, value }: { label: string; hint: string; value: string }) {
+function SummaryHalf({ label, hint, value, color }: { label: string; hint: string; value: string; color: string }) {
   return (
     <View style={styles.summaryHalf}>
       <Text style={styles.summaryLabel}>{label}</Text>
-      <Text style={styles.summaryValue} adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1}>
+      <Text style={[styles.summaryValue, { color }]} adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1}>
         {value}
       </Text>
       <Text style={styles.summaryHint}>{hint}</Text>
@@ -1050,7 +1053,7 @@ function dueLabel(status: string) {
 
 const styles = StyleSheet.create({
   stack: { gap: theme.space[16] },
-  sectionTitle: { ...theme.typography.bodySmall, fontWeight: '700', color: theme.colors.text.primary },
+  sectionTitle: { ...theme.typography.bodySmall, fontWeight: '700', color: financeColors.sectionLabel },
   row: { gap: theme.space[8], flexDirection: 'row', flexWrap: 'wrap' },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   headerText: { flex: 1, gap: 4 },
@@ -1074,8 +1077,8 @@ const styles = StyleSheet.create({
     padding: theme.space[12],
     gap: 4,
   },
-  summaryLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.primary },
-  summaryHint: { fontSize: 12, color: theme.colors.text.secondary },
+  summaryLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: financeColors.sectionLabel },
+  summaryHint: { fontSize: 12, color: financeColors.meta },
   summaryValue: { fontSize: 18, fontVariant: ['tabular-nums'], fontWeight: '700', color: theme.colors.text.primary },
   balanceCard: {
     backgroundColor: theme.colors.bg.default,
@@ -1085,10 +1088,10 @@ const styles = StyleSheet.create({
     padding: theme.space[12],
     gap: 6,
   },
-  balanceLabel: { color: theme.colors.text.secondary, fontSize: 14, fontWeight: '600' },
+  balanceLabel: { color: financeColors.sectionLabel, fontSize: 14, fontWeight: '600' },
   balanceValue: { color: theme.colors.text.primary, fontSize: 21, fontVariant: ['tabular-nums'], fontWeight: '700' },
   balanceNegative: { color: '#B42318' },
-  balanceHint: { color: theme.colors.text.secondary, fontSize: 12 },
+  balanceHint: { color: financeColors.meta, fontSize: 12 },
   mainTabs: {
     flexDirection: 'row',
     borderRadius: theme.radius[12],

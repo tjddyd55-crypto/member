@@ -17,10 +17,10 @@ import {
   Screen,
 } from '../../design/ui';
 import { theme } from '../../theme';
+import { financeAmountColor, financeColors, financeTypography } from './financeTheme';
 import { formatWon } from './amount';
 import { AccountingLedgerRow } from './AccountingLedgerRow';
 import { canOpenSponsorshipEditor, sponsorshipEditHref } from './sponsorship-edit';
-import { EVENT_SPONSORSHIP_NOTICE } from './event-ledger-view';
 import { formatLedgerDate } from './ledger-view';
 import { TransactionEditorModal } from './AccountingMainPane';
 import { financeYearOfInstant } from './year-of-instant';
@@ -168,14 +168,14 @@ export function EventLedgerDetailPane({
         >
           <View style={styles.summaryCell}>
             <Text style={styles.summaryLabel}>수입</Text>
-            <Text style={styles.summaryValue} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>
+            <Text style={[styles.summaryValue, { color: financeAmountColor('income') }]} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>
               {formatWon(ledger.incomeWon)}
             </Text>
           </View>
           <View style={styles.summaryDivider} />
           <View style={styles.summaryCell}>
             <Text style={styles.summaryLabel}>지출</Text>
-            <Text style={styles.summaryValue} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>
+            <Text style={[styles.summaryValue, { color: financeAmountColor('expense') }]} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>
               {formatWon(ledger.expenseWon)}
             </Text>
           </View>
@@ -183,7 +183,7 @@ export function EventLedgerDetailPane({
           <View style={styles.summaryCell}>
             <Text style={styles.summaryLabel}>잔액</Text>
             <Text
-              style={[styles.summaryValue, ledger.balanceWon < 0 && styles.summaryNegative]}
+              style={[styles.summaryValue, { color: financeAmountColor('balance', ledger.balanceWon < 0) }]}
               adjustsFontSizeToFit
               minimumFontScale={0.7}
               numberOfLines={1}
@@ -207,7 +207,7 @@ export function EventLedgerDetailPane({
           const txn = item.transaction;
           const canEdit = writable && txn && !txn.locked;
           if (!canEdit) {
-            return <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />;
+            return <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} variant="event" />;
           }
           return (
             <Pressable
@@ -215,7 +215,7 @@ export function EventLedgerDetailPane({
               accessibilityRole="button"
               onPress={() => setSelectedTransaction(txn!)}
             >
-              <AccountingLedgerRow item={item} eventTitles={eventTitles} />
+              <AccountingLedgerRow item={item} eventTitles={eventTitles} variant="event" />
             </Pressable>
           );
         })}
@@ -223,13 +223,12 @@ export function EventLedgerDetailPane({
         <Text style={styles.sectionTitle}>
           찬조·협찬 (잔액 미반영 {sponsorItems.length}건)
         </Text>
-        <Notice>{EVENT_SPONSORSHIP_NOTICE}</Notice>
         {sponsorItems.length === 0 ? <EmptyState title="찬조·협찬 기록이 없습니다" /> : null}
         {sponsorItems.map((item) => {
           const sponsorshipId = item.sponsorshipId ?? item.sponsorship?.id;
           const canEdit = canOpenSponsorshipEditor(writable) && Boolean(sponsorshipId);
           if (!canEdit) {
-            return <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} />;
+            return <AccountingLedgerRow key={item.id} item={item} eventTitles={eventTitles} variant="event" />;
           }
           return (
             <Pressable
@@ -238,7 +237,7 @@ export function EventLedgerDetailPane({
               accessibilityLabel="찬조·협찬 수정"
               onPress={() => router.push(sponsorshipEditHref(groupId, sponsorshipId!))}
             >
-              <AccountingLedgerRow item={item} eventTitles={eventTitles} />
+              <AccountingLedgerRow item={item} eventTitles={eventTitles} variant="event" />
             </Pressable>
           );
         })}
@@ -293,15 +292,14 @@ const styles = StyleSheet.create({
   },
   summaryCell: { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: theme.space[8] },
   summaryDivider: { width: 1, backgroundColor: theme.colors.border.default },
-  summaryLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.secondary },
+  summaryLabel: { ...financeTypography.meta, fontWeight: '600', color: financeColors.sectionLabel },
   summaryValue: {
     fontSize: 17,
     fontVariant: ['tabular-nums'],
     fontWeight: '700',
-    color: theme.colors.text.primary,
+    color: financeColors.balance,
   },
-  summaryNegative: { color: '#B42318' },
-  summaryMeta: { fontSize: 12, color: theme.colors.text.secondary, marginTop: -theme.space[4] },
-  sectionTitle: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
+  summaryMeta: { fontSize: 12, color: financeColors.meta, marginTop: -theme.space[4] },
+  sectionTitle: { ...financeTypography.sectionLabel, color: financeColors.sectionLabel, marginTop: theme.space[4] },
   action: { marginTop: theme.space[8] },
 });

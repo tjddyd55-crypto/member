@@ -242,7 +242,12 @@ function EventDetail({
           )}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.tabStrip}
+          contentContainerStyle={styles.tabs}
+        >
           {EVENT_TABS.map(([id, label]) => (
             <Pressable
               key={id}
@@ -485,7 +490,13 @@ const styles = StyleSheet.create({
   backLabel: { fontSize: 22, color: theme.colors.text.secondary },
   edit: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },
   editLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.primary.default },
-  tabs: { flexGrow: 1, flexDirection: 'row', gap: 2 },
+  // 책갈피(인덱스) 탭: 탭 뒤 바탕은 살짝 들어간 회색 면, 선택된 탭은 아래 본문과 같은 흰색으로 이어진다.
+  tabStrip: {
+    backgroundColor: '#EEF2F6',
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+  },
+  tabs: { flexGrow: 1, flexDirection: 'row', gap: 2, alignItems: 'flex-end' },
   tab: {
     flex: 1,
     minWidth: 80,
@@ -495,14 +506,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
-    backgroundColor: '#ECEFF3',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
+    borderColor: 'transparent',
+    borderBottomColor: '#E2E8F0',
+    backgroundColor: '#E8EEF5',
   },
-  tabLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.text.secondary },
-  selectedLabel: { color: theme.colors.text.primary },
+  tabLabel: { fontSize: 14, fontWeight: '600', color: '#64748B' },
+  selectedLabel: { color: '#0F172A', fontWeight: '700' },
   selectedTab: {
-    backgroundColor: theme.colors.bg.subtle,
-    borderTopWidth: 2,
-    borderColor: theme.colors.text.primary,
+    backgroundColor: theme.colors.bg.default,
+    borderColor: '#E2E8F0',
+    borderBottomColor: theme.colors.bg.default,
   },
   content: {
     paddingVertical: 12,

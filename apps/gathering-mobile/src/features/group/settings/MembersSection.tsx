@@ -94,7 +94,7 @@ export function MembersSection({ groupId }: { groupId: string }) {
           <Button label="모임 코드 복사" variant="secondary" disabled={inviteBusy}
             onPress={() => void copyInviteLink(true)} />
           {shownCode?.group === groupId ? <Body>모임 코드 {shownCode.code}</Body> : null}
-          <Body>받는 분은 내 모임 → 모임 찾기에서 코드를 입력할 수 있습니다.</Body>
+          <Body>받는 분은 내 모임 화면 위 입력칸에 코드를 입력할 수 있습니다.</Body>
           {inviteError ? <FormError>{inviteError}</FormError> : null}
         </>
       ) : null}

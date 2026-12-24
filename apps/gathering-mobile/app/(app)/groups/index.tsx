@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import type { GatheringGroupSummary } from '@member/contracts';
 import { api } from '../../../src/api/client';
-import { APP_NAME, visibleRoleLabels } from '../../../src/copy';
+import { visibleRoleLabels } from '../../../src/copy';
 import {
   nextEventsByGroup,
   nextScheduleLabel,
@@ -16,26 +16,22 @@ import {
   ErrorState,
   LoadingState,
   Screen,
-  TextField,
-  Title,
 } from '../../../src/design/ui';
 import { theme } from '../../../src/theme';
 
 export default function GroupsScreen() {
-  const [query, setQuery] = useState('');
   const [items, setItems] = useState<GatheringGroupSummary[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
-  const [finding, setFinding] = useState(false);
   const [looking, setLooking] = useState(false);
   const [inviteError, setInviteError] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [nextEvents, setNextEvents] = useState<Record<string, GatheringEventView> | null>(null);
 
-  const load = useCallback(async (q?: string) => {
+  const load = useCallback(async () => {
     setStatus('loading');
     try {
-      const result = await api.groups(q);
+      const result = await api.groups();
       setItems(result.items);
       setStatus('ready');
       void loadNextEvents();
@@ -67,8 +63,8 @@ export default function GroupsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void load(query);
-    }, [load, query]),
+      void load();
+    }, [load]),
   );
 
   const findGroup = async () => {
@@ -93,33 +89,59 @@ export default function GroupsScreen() {
 
   return (
     <Screen>
-      <Title>{APP_NAME}</Title>
-      <Button label="모임 찾기" onPress={() => setFinding(!finding)} />
-      {finding ? (
-        <>
-          <TextField label="모임 코드 또는 초대 링크" value={inviteCode}
-            onChangeText={(value) => { setInviteCode(value); setInviteError(''); }}
-            autoCapitalize="none" autoCorrect={false} onSubmitEditing={() => void findGroup()} />
-          <Button label="초대 확인" disabled={looking} onPress={() => void findGroup()} />
-          {inviteError ? <Body>{inviteError}</Body> : null}
-        </>
-      ) : null}
-      <Body>내 모임</Body>
-      <TextField
-        label="내 모임 검색"
-        value={query}
-        onChangeText={setQuery}
-        onSubmitEditing={() => void load(query)}
-      />
-      <Button label="검색" variant="secondary" onPress={() => void load(query)} />
-      {status === 'loading' ? <LoadingState /> : null}
+      <View style={styles.inviteRow}>
+        <TextInput
+          accessibilityLabel="초대 링크 또는 초대 코드"
+          placeholder="초대 링크 또는 초대 코드 입력"
+          placeholderTextColor={theme.colors.text.disabled}
+          value={inviteCode}
+          onChangeText={(value) => {
+            setInviteCode(value);
+            setInviteError('');
+          }}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="go"
+          onSubmitEditing={() => void findGroup()}
+          style={styles.inviteInput}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="초대 확인"
+          disabled={looking}
+          onPress={() => void findGroup()}
+          style={({ pressed }) => [
+            styles.confirmButton,
+            pressed && { backgroundColor: theme.colors.primary.pressed },
+            looking && styles.disabled,
+          ]}
+        >
+          <Text style={styles.confirmLabel}>확인</Text>
+        </Pressable>
+      </View>
+      {inviteError ? <Body>{inviteError}</Body> : null}
+
+      <View style={styles.listHeader}>
+        <Text accessibilityRole="header" style={styles.listTitle}>
+          내 모임
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(app)/groups/create')}
+          hitSlop={8}
+          style={styles.createLink}
+        >
+          <Text style={styles.createLinkLabel}>+ 모임 만들기</Text>
+        </Pressable>
+      </View>
+      {status === 'loading' && items.length === 0 ? <LoadingState /> : null}
       {status === 'error' ? (
-        <ErrorState message={message} onRetry={() => void load(query)} />
+        <ErrorState message={message} onRetry={() => void load()} />
       ) : null}
       {status === 'ready' && items.length === 0 ? (
         <EmptyState
           title="참여 중인 모임이 없습니다"
-          description="모임 찾기에서 받은 코드를 입력하거나 모임을 만드세요."
+          description="위에 받은 초대 링크나 초대 코드를 입력하거나 모임을 만드세요."
         />
       ) : null}
       {items.map((item) => (
@@ -142,12 +164,43 @@ export default function GroupsScreen() {
           </Text>
         </Pressable>
       ))}
-      <Button label="모임 만들기" onPress={() => router.push('/(app)/groups/create')} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  inviteRow: { flexDirection: 'row', alignItems: 'stretch', gap: theme.space[8] },
+  inviteInput: {
+    flex: 1,
+    minHeight: theme.layout.inputMinHeight,
+    borderWidth: 1,
+    borderColor: theme.colors.border.default,
+    borderRadius: theme.radius[12],
+    paddingHorizontal: theme.layout.horizontalGutter,
+    ...theme.typography.body,
+    color: theme.colors.text.primary,
+    backgroundColor: theme.colors.bg.default,
+  },
+  confirmButton: {
+    minWidth: 72,
+    minHeight: theme.layout.inputMinHeight,
+    paddingHorizontal: theme.space[16],
+    borderRadius: theme.radius[12],
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.colors.primary.default,
+  },
+  confirmLabel: { ...theme.typography.button, color: theme.colors.text.onPrimary },
+  disabled: { opacity: 0.5 },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: theme.space[8],
+  },
+  listTitle: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
+  createLink: { minHeight: 36, justifyContent: 'center', paddingHorizontal: theme.space[4] },
+  createLinkLabel: { ...theme.typography.bodySmall, fontWeight: '700', color: '#1B3A6B' },
   card: {
     borderWidth: 1,
     borderColor: theme.colors.border.default,

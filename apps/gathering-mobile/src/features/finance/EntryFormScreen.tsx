@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { router } from 'expo-router';
@@ -36,9 +36,9 @@ import {
   type SponsorshipDraft,
 } from './sponsorship-form';
 import { SponsorshipProviderPickerSheet } from './SponsorshipProviderPickerSheet';
+import { MemberOrDirectInputField } from './MemberOrDirectInputField';
 import { ProgressBar } from '../../design/ProgressBar';
 import { EventPickerField } from './EventPickerField';
-import { financeColors } from './financeTheme';
 
 export type EntrySegment = 'income' | 'expense' | 'sponsorship';
 
@@ -80,6 +80,8 @@ export function EntryFormScreen({
   const [txnPaidOn, setTxnPaidOn] = useState(() => new Date());
   const [txnEventId, setTxnEventId] = useState<string | null>(null);
   const [txnRelatedMember, setTxnRelatedMember] = useState<GatheringMemberView | null>(null);
+  /** 관련 회원 입력칸에 보이는 이름 (직접 입력 또는 선택한 회원 이름) */
+  const [txnRelatedText, setTxnRelatedText] = useState('');
   const [memberPickerFor, setMemberPickerFor] = useState<'provider' | 'related' | null>(null);
   const [members, setMembers] = useState<GatheringMemberView[]>([]);
   const [entryEvents, setEntryEvents] = useState<GatheringFinanceEntryEvent[]>([]);
@@ -317,7 +319,13 @@ export function EntryFormScreen({
         paidAt: paidAtFromCalendarDate(txnPaidOn),
         note: txnNote.trim() || null,
       };
-      if (txnRelatedMember) body.relatedMembershipId = txnRelatedMember.membershipId;
+      if (txnRelatedMember) {
+        // 회원 목록에서 고른 경우: 회원 연결
+        body.relatedMembershipId = txnRelatedMember.membershipId;
+      } else if (txnRelatedText.trim()) {
+        // 직접 입력한 이름: 기존 counterpartyName 필드에 저장
+        body.counterpartyName = txnRelatedText.trim();
+      }
       const eventId = lockEventContext && initialEventId ? initialEventId : txnEventId;
       if (eventId) {
         await api.createTransaction(groupId, eventId, body);
@@ -491,17 +499,18 @@ export function EntryFormScreen({
               onRetry={() => void loadEntryEvents()}
             />
           )}
-          <Body>관련 회원 (선택)</Body>
-          <View style={styles.row}>
-            <Button
-              label={txnRelatedMember ? txnRelatedMember.displayName : '회원 선택'}
-              variant="secondary"
-              onPress={() => setMemberPickerFor('related')}
-            />
-            {txnRelatedMember ? (
-              <Button label="선택 해제" variant="text" onPress={() => setTxnRelatedMember(null)} />
-            ) : null}
-          </View>
+          <MemberOrDirectInputField
+            label="관련 회원 (선택)"
+            accessibilityLabel="관련 회원"
+            value={txnRelatedText}
+            linked={txnRelatedMember !== null}
+            onChangeText={(value) => {
+              // 직접 고치면 회원 연결을 풀고 입력한 이름으로 저장한다
+              setTxnRelatedText(value);
+              setTxnRelatedMember(null);
+            }}
+            onPressSelect={() => setMemberPickerFor('related')}
+          />
           <TextField label="비고" value={txnNote} onChangeText={setTxnNote} multiline maxLength={500} />
           {duesHint ? <Notice>{duesHint}</Notice> : null}
           <Button label="저장" loading={saving} onPress={() => void saveTransaction()} />
@@ -514,30 +523,18 @@ export function EntryFormScreen({
             value={sponsorDraft.occurredOn}
             onChange={(next) => setSponsorDraft((prev) => ({ ...prev, occurredOn: next }))}
           />
-          <Body>제공자</Body>
-          <View style={styles.providerRow}>
-            <TextInput
-              accessibilityLabel="제공자"
-              placeholder="이름 직접 입력 또는 회원 선택"
-              placeholderTextColor={financeColors.metaLight}
-              value={providerText}
-              onChangeText={(value) => {
-                // 직접 고치면 회원 연결을 풀고 입력한 이름으로 저장한다
-                setProviderText(value);
-                setSponsorDraft((prev) => ({ ...prev, providerMembershipId: null, providerName: value }));
-              }}
-              maxLength={60}
-              style={styles.providerInput}
-            />
-            <Button
-              label="회원 선택"
-              variant="secondary"
-              onPress={() => setMemberPickerFor('provider')}
-            />
-          </View>
-          {sponsorDraft.providerMembershipId ? (
-            <Text style={styles.providerLinked}>회원 목록에서 선택됨 · 이름을 고치면 직접 입력으로 바뀝니다</Text>
-          ) : null}
+          <MemberOrDirectInputField
+            label="제공자"
+            accessibilityLabel="제공자"
+            value={providerText}
+            linked={Boolean(sponsorDraft.providerMembershipId)}
+            onChangeText={(value) => {
+              // 직접 고치면 회원 연결을 풀고 입력한 이름으로 저장한다
+              setProviderText(value);
+              setSponsorDraft((prev) => ({ ...prev, providerMembershipId: null, providerName: value }));
+            }}
+            onPressSelect={() => setMemberPickerFor('provider')}
+          />
           <TextField
             label="항목명"
             value={sponsorDraft.title}
@@ -616,6 +613,7 @@ export function EntryFormScreen({
             }));
           } else if (memberPickerFor === 'related') {
             setTxnRelatedMember(member);
+            setTxnRelatedText(member.displayName);
           }
         }}
       />
@@ -645,17 +643,4 @@ const styles = StyleSheet.create({
   },
   segmentLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.primary },
   segmentLabelActive: { color: '#fff' },
-  providerRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space[8] },
-  providerInput: {
-    flex: 1,
-    minHeight: theme.layout.inputMinHeight,
-    borderWidth: 1,
-    borderColor: theme.colors.border.default,
-    borderRadius: theme.radius[12],
-    paddingHorizontal: theme.layout.horizontalGutter,
-    ...theme.typography.body,
-    color: financeColors.itemTitle,
-    backgroundColor: theme.colors.bg.default,
-  },
-  providerLinked: { ...theme.typography.bodySmall, color: financeColors.meta },
 });

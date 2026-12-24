@@ -20,10 +20,8 @@ export function BasicSection({ groupId }: { groupId: string }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const [name, setName] = useState('');
-  const [approval, setApproval] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [nameError, setNameError] = useState('');
-  const [toggleError, setToggleError] = useState('');
 
   const selectedYear = useRef<number | undefined>(undefined);
   const hasData = useRef(false);
@@ -39,11 +37,10 @@ export function BasicSection({ groupId }: { groupId: string }) {
       ]);
       setGroup(nextGroup);
       setSummary(nextSummary);
-      // 저장하지 않은 이름 입력은 연도 선택·초대 승인 토글 등 다른 갱신으로 덮어쓰지 않는다.
+      // 저장하지 않은 이름 입력은 연도 선택 등 다른 갱신으로 덮어쓰지 않는다.
       const previous = serverName.current;
       setName((draft) => (draft === previous ? nextGroup.name : draft));
       serverName.current = nextGroup.name;
-      setApproval(nextGroup.inviteRequiresApproval);
       hasData.current = true;
       setStatus('ready');
     } catch (error) {
@@ -78,18 +75,6 @@ export function BasicSection({ groupId }: { groupId: string }) {
     }
   };
 
-  const toggleApproval = async () => {
-    if (saveBusy) return;
-    setToggleError('');
-    try {
-      const next = await api.updateGroup(groupId, { inviteRequiresApproval: !approval });
-      setApproval(next.inviteRequiresApproval);
-      setGroup(next);
-    } catch (caught) {
-      setToggleError(caught instanceof Error ? caught.message : '초대 승인 설정을 바꾸지 못했습니다.');
-    }
-  };
-
   const selected = summary?.years.find((item) => item.year === summary.year) ?? null;
 
   if (status === 'loading') return <LoadingState />;
@@ -101,12 +86,6 @@ export function BasicSection({ groupId }: { groupId: string }) {
       {nameValidation && nameChanged ? <FormError>{nameValidation}</FormError> : null}
       {nameError ? <FormError>{nameError}</FormError> : null}
       <Button label="저장" disabled={!canSaveName} onPress={() => void saveName()} />
-      <Button
-        label={approval ? '초대 승인 끄기' : '초대 승인 켜기'}
-        variant="secondary"
-        onPress={() => void toggleApproval()}
-      />
-      {toggleError ? <FormError>{toggleError}</FormError> : null}
       {group && summary && selected ? (
         <>
           <Body>회계연도는 매년 1월 1일부터 12월 31일까지입니다 (자동).</Body>

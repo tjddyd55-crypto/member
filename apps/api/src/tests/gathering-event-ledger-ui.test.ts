@@ -40,7 +40,9 @@ describe('HA-10 모바일 회계 UI', () => {
 
   it('행사 상세 안내·버튼·eventId 쿼리', () => {
     expect(eventDetailSource).toContain('EVENT_SPONSORSHIP_NOTICE');
-    expect(eventDetailSource).toContain('찬조·협찬 기록');
+    // 찬조·협찬 기록 버튼은 + 거래 추가와 같은 입력 화면으로 가서 제거됨 (목록 제목·빈 상태 문구는 유지)
+    expect(eventDetailSource).not.toContain('label="찬조·협찬 기록"');
+    expect(eventDetailSource).toContain('찬조·협찬 (잔액 미반영');
     expect(eventDetailSource).toContain('+ 거래 추가');
     expect(eventDetailSource).toContain('eventContext');
     expect(addSource).toContain('initialEventId');

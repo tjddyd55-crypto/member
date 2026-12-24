@@ -244,21 +244,12 @@ export function EventLedgerDetailPane({
         })}
 
         {writable ? (
-          <View style={styles.actionRow}>
-            <View style={styles.actionItem}>
-            <Button
-              label="찬조·협찬 기록"
-              variant="secondary"
-              onPress={() => router.push(financeAddHref(groupId, eventId, { sponsorship: true }, eventContext))}
-            />
-            </View>
-            <View style={styles.actionItem}>
+          <View style={styles.action}>
             <Button
               label="+ 거래 추가"
               variant="primary"
               onPress={() => router.push(financeAddHref(groupId, eventId, { type: 'expense' }, eventContext))}
             />
-            </View>
           </View>
         ) : null}
       </View>
@@ -312,6 +303,5 @@ const styles = StyleSheet.create({
   summaryNegative: { color: '#B42318' },
   summaryMeta: { fontSize: 12, color: theme.colors.text.secondary, marginTop: -theme.space[4] },
   sectionTitle: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
-  actionRow: { flexDirection: 'row', gap: theme.space[8], marginTop: theme.space[8] },
-  actionItem: { flex: 1 },
+  action: { marginTop: theme.space[8] },
 });

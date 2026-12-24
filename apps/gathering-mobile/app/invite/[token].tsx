@@ -12,7 +12,6 @@ export default function InviteScreen() {
   const token = typeof params.token === 'string' ? params.token : '';
   const { user, profile } = useAuth();
   const [groupName, setGroupName] = useState<string | null>(null);
-  const [requiresApproval, setRequiresApproval] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const [matchedManualMember, setMatchedManualMember] = useState(false);
@@ -32,7 +31,6 @@ export default function InviteScreen() {
       .previewInvite(token)
       .then((preview) => {
         setGroupName(preview.groupName);
-        setRequiresApproval(preview.requiresApproval);
         setStatus('ready');
       })
       .catch((error: unknown) => {
@@ -94,9 +92,6 @@ export default function InviteScreen() {
         <>
           <Body>{groupName ?? ''}에 참여합니다.</Body>
           <Notice>{DIRECTORY_CONSENT}</Notice>
-          {requiresApproval ? (
-            <Notice>이 모임은 협의회장 또는 총무의 승인이 있어야 들어갑니다.</Notice>
-          ) : null}
           <Button label="동의하고 참여" onPress={() => void accept()} loading={joining} />
         </>
       ) : null}

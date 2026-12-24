@@ -22,7 +22,7 @@ describe('내역 추가 화면 (HA-09)', () => {
   it('세그먼트 라벨 3개를 노출한다', () => {
     expect(entrySource).toContain("'수입'");
     expect(entrySource).toContain("'지출'");
-    expect(entrySource).toContain("'찬조·협찬'");
+    expect(entrySource).toContain("'스폰'");
   });
 
   it('찬조 안내 배너·수량·찬조/협찬 구분·거래처/지급 대상을 두지 않는다 (JCI-23)', () => {

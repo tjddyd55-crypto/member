@@ -47,7 +47,7 @@ describe('HA-10 모바일 회계 UI', () => {
     expect(eventDetailSource).toContain('financeTheme');
     // 찬조·협찬 기록 버튼은 + 거래 추가와 같은 입력 화면으로 가서 제거됨 (목록 제목·빈 상태 문구는 유지)
     expect(eventDetailSource).not.toContain('label="찬조·협찬 기록"');
-    expect(eventDetailSource).toContain('찬조·협찬 (잔액 미반영');
+    expect(eventDetailSource).toContain('스폰 (잔액 미반영');
     expect(eventDetailSource).toContain('+ 거래 추가');
     expect(eventDetailSource).toContain('eventContext');
     expect(addSource).toContain('initialEventId');
@@ -61,7 +61,7 @@ describe('HA-10 모바일 회계 UI', () => {
   });
 
   it('회원 찬조 이력과 미납 표기', () => {
-    expect(membersTabSource).toContain('찬조·협찬 이력');
+    expect(membersTabSource).toContain('스폰 이력');
     expect(memberSponsorRoute).toContain('memberSponsorships');
     expect(mainSource).toContain('미납 회원');
     expect(mainSource).toContain('partitionDues');

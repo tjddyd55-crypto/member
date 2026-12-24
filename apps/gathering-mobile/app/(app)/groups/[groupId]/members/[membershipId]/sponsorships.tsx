@@ -69,7 +69,7 @@ export default function MemberSponsorshipsScreen() {
       setItems(page.items);
       setStatus('ready');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '찬조·협찬 이력을 불러오지 못했습니다.');
+      setMessage(error instanceof Error ? error.message : '스폰 이력을 불러오지 못했습니다.');
       setStatus('error');
     }
   }, [groupId, membershipId, year]);
@@ -90,7 +90,7 @@ export default function MemberSponsorshipsScreen() {
 
   return (
     <Screen scroll>
-      <Text style={styles.title}>찬조·협찬 이력</Text>
+      <Text style={styles.title}>스폰 이력</Text>
       <Body>{memberName}</Body>
       {years.length > 0 ? (
         <View style={styles.yearRow}>
@@ -116,7 +116,7 @@ export default function MemberSponsorshipsScreen() {
       {status === 'error' ? <ErrorState message={message} onRetry={() => void load()} /> : null}
       {message && status === 'ready' ? <Notice>{message}</Notice> : null}
       {status === 'ready' && items.length === 0 ? (
-        <EmptyState title="이 연도에 찬조·협찬 기록이 없습니다" />
+        <EmptyState title="이 연도에 스폰 기록이 없습니다" />
       ) : null}
       {status === 'ready'
         ? items.map((row) => {
@@ -133,7 +133,7 @@ export default function MemberSponsorshipsScreen() {
               <Pressable
                 key={row.id}
                 accessibilityRole="button"
-                accessibilityLabel="찬조·협찬 수정"
+                accessibilityLabel="스폰 수정"
                 onPress={() => router.push(sponsorshipEditHref(groupId, row.id))}
               >
                 <AccountingLedgerRow item={item} eventTitles={eventTitles} />

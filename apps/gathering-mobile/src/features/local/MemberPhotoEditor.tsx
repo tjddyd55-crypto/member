@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
@@ -10,6 +10,7 @@ import {
 } from '@member/gathering-domain';
 import { api } from '../../api/client';
 import { putPreparedFile } from '../media/prepare';
+import { canOpenMediaPicker } from '../media/picker-access';
 import { MemberPhoto } from './MemberPhoto';
 import { computeCenterCrop3x4 } from './member-photo-crop';
 import { LOCAL_COLORS } from './local-tokens';
@@ -48,8 +49,11 @@ export function MemberPhotoEditor({
 
   const runUpload = useCallback(async () => {
     setMessage(null);
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
+    const canOpen = await canOpenMediaPicker(
+      Platform.OS,
+      ImagePicker.requestMediaLibraryPermissionsAsync,
+    );
+    if (!canOpen) {
       setMessage('사진 접근 권한이 필요합니다.');
       return;
     }

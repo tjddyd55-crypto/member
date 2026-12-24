@@ -3,6 +3,9 @@ import * as FileSystem from 'expo-file-system/legacy';
 
 export async function requestDownloadPermission() {
   if (Platform.OS === 'web') return true;
+  // Android 10+ writes app-created files to MediaStore without storage permissions,
+  // and READ_MEDIA_IMAGES/READ_MEDIA_VIDEO are removed from the manifest.
+  if (Platform.OS === 'android' && Number(Platform.Version) >= 29) return true;
   const library = await import('expo-media-library');
   return (await library.requestPermissionsAsync(true, ['photo', 'video'])).granted;
 }

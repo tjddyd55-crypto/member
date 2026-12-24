@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { router } from 'expo-router';
@@ -31,18 +31,17 @@ import { fileName, receiptMime } from './receipt-mime';
 import {
   sponsorshipDraftToBody,
   sponsorshipViewToDraft,
+  sponsorshipContentFromDraft,
+  sponsorshipContentToFields,
   type SponsorshipDraft,
-  type SponsorshipKind,
 } from './sponsorship-form';
 import { SponsorshipProviderPickerSheet } from './SponsorshipProviderPickerSheet';
 import { ProgressBar } from '../../design/ProgressBar';
-import { findEntryEvent, formatEntryEventLabel } from './entry-form-events';
 import { EventPickerField } from './EventPickerField';
+import { financeColors } from './financeTheme';
 
 export type EntrySegment = 'income' | 'expense' | 'sponsorship';
 
-const SPONSORSHIP_NOTICE_BG = '#FBF6EC';
-const SPONSORSHIP_NOTICE_BORDER = '#ECDCB8';
 
 type PendingAttachment = {
   uri: string;
@@ -80,7 +79,6 @@ export function EntryFormScreen({
   const [txnNote, setTxnNote] = useState('');
   const [txnPaidOn, setTxnPaidOn] = useState(() => new Date());
   const [txnEventId, setTxnEventId] = useState<string | null>(null);
-  const [txnCounterparty, setTxnCounterparty] = useState('');
   const [txnRelatedMember, setTxnRelatedMember] = useState<GatheringMemberView | null>(null);
   const [memberPickerFor, setMemberPickerFor] = useState<'provider' | 'related' | null>(null);
   const [members, setMembers] = useState<GatheringMemberView[]>([]);
@@ -100,7 +98,14 @@ export function EntryFormScreen({
     occurredOn: new Date(),
     eventId: null,
   }));
-  const [providerManual, setProviderManual] = useState(false);
+  /** 제공자 입력칸에 보이는 이름 (직접 입력 또는 선택한 회원 이름) */
+  const [providerText, setProviderText] = useState('');
+  /** 찬조·협찬 '내용 또는 금액' 입력칸 원문 */
+  const [sponsorContent, setSponsorContent] = useState('');
+  /** 수정 화면에서 불러온 원래 '내용 또는 금액' (바꾸지 않았으면 기존 내용·금액·수량 유지) */
+  const sponsorContentInitialRef = useRef('');
+  const sponsorDraftRef = useRef(sponsorDraft);
+  sponsorDraftRef.current = sponsorDraft;
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   const [uploadProgress, setUploadProgress] = useState<{
     index: number;
@@ -122,7 +127,10 @@ export function EntryFormScreen({
           return;
         }
         setSponsorDraft(sponsorshipViewToDraft(row));
-        setProviderManual(!row.providerMembershipId);
+        setProviderText(row.providerName ?? '');
+        const content = sponsorshipContentFromDraft(sponsorshipViewToDraft(row));
+        sponsorContentInitialRef.current = content;
+        setSponsorContent(content);
         setSegment('sponsorship');
       }
     } catch (error) {
@@ -150,7 +158,14 @@ export function EntryFormScreen({
   }, [segment, lockEventContext, initialEventId]);
 
   useEffect(() => {
-    void api.members(groupId).then((res) => setMembers(res.items));
+    void api.members(groupId).then((res) => {
+      setMembers(res.items);
+      setProviderText((prev) => {
+        if (prev) return prev;
+        const id = sponsorDraftRef.current.providerMembershipId;
+        return id ? (res.items.find((m) => m.membershipId === id)?.displayName ?? '') : prev;
+      });
+    });
   }, [groupId]);
 
   const loadEntryEvents = useCallback(async () => {
@@ -194,7 +209,6 @@ export function EntryFormScreen({
 
   const yearClosed = summary?.status === 'CLOSED';
   const financeYear = summary?.year;
-  const lockedEvent = findEntryEvent(entryEvents, lockEventContext ? initialEventId : null);
 
   const duesHint = useMemo(
     () => (segment === 'income' ? duesEntryNotice(txnLabel.trim()) : null),
@@ -291,11 +305,6 @@ export function EntryFormScreen({
       setFormError('금액은 1원 이상의 정수로 입력해 주세요.');
       return;
     }
-    const counterparty = txnCounterparty.trim();
-    if (counterparty.length > 60) {
-      setFormError('거래처 이름은 60자 이하여야 합니다.');
-      return;
-    }
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
@@ -309,7 +318,6 @@ export function EntryFormScreen({
         note: txnNote.trim() || null,
       };
       if (txnRelatedMember) body.relatedMembershipId = txnRelatedMember.membershipId;
-      if (counterparty) body.counterpartyName = counterparty;
       const eventId = lockEventContext && initialEventId ? initialEventId : txnEventId;
       if (eventId) {
         await api.createTransaction(groupId, eventId, body);
@@ -333,11 +341,16 @@ export function EntryFormScreen({
       setFormError('회계 연도를 확인하지 못했습니다.');
       return;
     }
+    const unchanged = editingSponsorship && sponsorContent.trim() === sponsorContentInitialRef.current.trim();
+    const content = sponsorshipContentToFields(sponsorContent);
     const draft: SponsorshipDraft = {
       ...sponsorDraft,
+      description: unchanged ? sponsorDraft.description : content.description,
+      valueAmount: unchanged ? sponsorDraft.valueAmount : content.valueAmount,
       eventId: lockEventContext && initialEventId ? initialEventId : sponsorDraft.eventId,
-      providerMembershipId: providerManual ? null : sponsorDraft.providerMembershipId,
-      providerName: providerManual ? sponsorDraft.providerName : '',
+      // 회원을 골랐으면 회원 연결, 아니면 입력칸의 이름을 직접 입력 제공자로 저장
+      providerMembershipId: sponsorDraft.providerMembershipId,
+      providerName: sponsorDraft.providerMembershipId ? '' : providerText,
     };
     const built = sponsorshipDraftToBody(draft);
     if (!built.ok) {
@@ -458,17 +471,6 @@ export function EntryFormScreen({
       </View>
       )}
 
-      {segment === 'sponsorship' ? (
-        <View
-          style={[
-            styles.sponsorBanner,
-            { backgroundColor: SPONSORSHIP_NOTICE_BG, borderColor: SPONSORSHIP_NOTICE_BORDER },
-          ]}
-        >
-          <Text style={styles.sponsorBannerText}>찬조·협찬은 잔액에 반영되지 않습니다</Text>
-        </View>
-      ) : null}
-
       {segment !== 'sponsorship' ? (
         <View style={styles.stack}>
           <DateTimeField label="거래 날짜" mode="date" value={txnPaidOn} onChange={setTxnPaidOn} />
@@ -479,19 +481,7 @@ export function EntryFormScreen({
             onChangeText={(raw) => setTxnAmount(formatAmountInput(raw))}
             keyboardType="number-pad"
           />
-          <TextField label="비고" value={txnNote} onChangeText={setTxnNote} multiline maxLength={500} />
-          {lockEventContext ? (
-            lockedEvent ? (
-              <>
-                <Body>관련 행사</Body>
-                <Text style={styles.readOnlyEvent}>{formatEntryEventLabel(lockedEvent)}</Text>
-              </>
-            ) : eventsLoading ? (
-              <LoadingState />
-            ) : eventsError ? (
-              <Notice>{eventsError}</Notice>
-            ) : null
-          ) : (
+          {lockEventContext ? null : (
             <EventPickerField
               events={entryEvents}
               loading={eventsLoading}
@@ -501,12 +491,6 @@ export function EntryFormScreen({
               onRetry={() => void loadEntryEvents()}
             />
           )}
-          <TextField
-            label={segment === 'expense' ? '지급 대상' : '거래처'}
-            value={txnCounterparty}
-            onChangeText={setTxnCounterparty}
-            maxLength={60}
-          />
           <Body>관련 회원 (선택)</Body>
           <View style={styles.row}>
             <Button
@@ -518,6 +502,7 @@ export function EntryFormScreen({
               <Button label="선택 해제" variant="text" onPress={() => setTxnRelatedMember(null)} />
             ) : null}
           </View>
+          <TextField label="비고" value={txnNote} onChangeText={setTxnNote} multiline maxLength={500} />
           {duesHint ? <Notice>{duesHint}</Notice> : null}
           <Button label="저장" loading={saving} onPress={() => void saveTransaction()} />
         </View>
@@ -529,83 +514,30 @@ export function EntryFormScreen({
             value={sponsorDraft.occurredOn}
             onChange={(next) => setSponsorDraft((prev) => ({ ...prev, occurredOn: next }))}
           />
-          <Body>구분</Body>
-          <View style={styles.row}>
-            {(
-              [
-                ['CHANJO', '찬조'],
-                ['HYEOPCHAN', '협찬'],
-              ] as const
-            ).map(([kind, label]) => (
-              <Button
-                key={kind}
-                label={label}
-                variant={sponsorDraft.kind === kind ? 'primary' : 'secondary'}
-                onPress={() => setSponsorDraft((prev) => ({ ...prev, kind: kind as SponsorshipKind }))}
-              />
-            ))}
-          </View>
           <Body>제공자</Body>
-          <View style={styles.row}>
+          <View style={styles.providerRow}>
+            <TextInput
+              accessibilityLabel="제공자"
+              placeholder="이름 직접 입력 또는 회원 선택"
+              placeholderTextColor={financeColors.metaLight}
+              value={providerText}
+              onChangeText={(value) => {
+                // 직접 고치면 회원 연결을 풀고 입력한 이름으로 저장한다
+                setProviderText(value);
+                setSponsorDraft((prev) => ({ ...prev, providerMembershipId: null, providerName: value }));
+              }}
+              maxLength={60}
+              style={styles.providerInput}
+            />
             <Button
               label="회원 선택"
-              variant={!providerManual ? 'primary' : 'secondary'}
-              onPress={() => {
-                setProviderManual(false);
-                setSponsorDraft((prev) => ({ ...prev, providerName: '' }));
-              }}
-            />
-            <Button
-              label="직접 입력"
-              variant={providerManual ? 'primary' : 'secondary'}
-              onPress={() => {
-                setProviderManual(true);
-                setSponsorDraft((prev) => ({ ...prev, providerMembershipId: null }));
-              }}
+              variant="secondary"
+              onPress={() => setMemberPickerFor('provider')}
             />
           </View>
-          {providerManual ? (
-            <TextField
-              label="제공자 이름"
-              value={sponsorDraft.providerName}
-              onChangeText={(value) => setSponsorDraft((prev) => ({ ...prev, providerName: value }))}
-              maxLength={60}
-            />
-          ) : (
-            <View style={styles.row}>
-              <Button
-                label={
-                  sponsorDraft.providerMembershipId
-                    ? members.find((m) => m.membershipId === sponsorDraft.providerMembershipId)
-                        ?.displayName ?? '회원 선택됨'
-                    : '회원 선택'
-                }
-                variant="secondary"
-                onPress={() => setMemberPickerFor('provider')}
-              />
-            </View>
-          )}
-          {lockEventContext ? (
-            lockedEvent ? (
-              <>
-                <Body>관련 행사</Body>
-                <Text style={styles.readOnlyEvent}>{formatEntryEventLabel(lockedEvent)}</Text>
-              </>
-            ) : eventsLoading ? (
-              <LoadingState />
-            ) : eventsError ? (
-              <Notice>{eventsError}</Notice>
-            ) : null
-          ) : (
-            <EventPickerField
-              events={entryEvents}
-              loading={eventsLoading}
-              error={eventsError}
-              selectedId={sponsorDraft.eventId}
-              onSelect={(eventId) => setSponsorDraft((prev) => ({ ...prev, eventId }))}
-              onRetry={() => void loadEntryEvents()}
-            />
-          )}
+          {sponsorDraft.providerMembershipId ? (
+            <Text style={styles.providerLinked}>회원 목록에서 선택됨 · 이름을 고치면 직접 입력으로 바뀝니다</Text>
+          ) : null}
           <TextField
             label="항목명"
             value={sponsorDraft.title}
@@ -613,26 +545,11 @@ export function EntryFormScreen({
             maxLength={80}
           />
           <TextField
-            label="내용 (선택)"
-            value={sponsorDraft.description}
-            onChangeText={(description) => setSponsorDraft((prev) => ({ ...prev, description }))}
-            multiline
+            label="내용 또는 금액 (선택)"
+            placeholder="예: 100,000 또는 생수 2박스"
+            value={sponsorContent}
+            onChangeText={setSponsorContent}
             maxLength={500}
-          />
-          <TextField
-            label="금액 또는 추정가액 (선택)"
-            value={formatAmountInput(sponsorDraft.valueAmount)}
-            onChangeText={(raw) =>
-              setSponsorDraft((prev) => ({ ...prev, valueAmount: formatAmountInput(raw) }))
-            }
-            keyboardType="number-pad"
-          />
-          <TextField
-            label="수량 (선택)"
-            value={sponsorDraft.quantity}
-            onChangeText={(quantity) => setSponsorDraft((prev) => ({ ...prev, quantity }))}
-            maxLength={40}
-            placeholder="예: 2개"
           />
           <Body>사진·증빙 (선택)</Body>
           <View style={styles.row}>
@@ -657,6 +574,16 @@ export function EntryFormScreen({
             multiline
             maxLength={500}
           />
+          {lockEventContext ? null : (
+            <EventPickerField
+              events={entryEvents}
+              loading={eventsLoading}
+              error={eventsError}
+              selectedId={sponsorDraft.eventId}
+              onSelect={(eventId) => setSponsorDraft((prev) => ({ ...prev, eventId }))}
+              onRetry={() => void loadEntryEvents()}
+            />
+          )}
           <Button label="저장" loading={saving} onPress={() => void saveSponsorship()} />
           {editingSponsorship ? (
             <Pressable
@@ -681,6 +608,7 @@ export function EntryFormScreen({
         onClose={() => setMemberPickerFor(null)}
         onPick={(member) => {
           if (memberPickerFor === 'provider') {
+            setProviderText(member.displayName);
             setSponsorDraft((prev) => ({
               ...prev,
               providerMembershipId: member.membershipId,
@@ -717,11 +645,17 @@ const styles = StyleSheet.create({
   },
   segmentLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.primary },
   segmentLabelActive: { color: '#fff' },
-  sponsorBanner: {
+  providerRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space[8] },
+  providerInput: {
+    flex: 1,
+    minHeight: theme.layout.inputMinHeight,
     borderWidth: 1,
+    borderColor: theme.colors.border.default,
     borderRadius: theme.radius[12],
-    padding: theme.space[12],
+    paddingHorizontal: theme.layout.horizontalGutter,
+    ...theme.typography.body,
+    color: financeColors.itemTitle,
+    backgroundColor: theme.colors.bg.default,
   },
-  sponsorBannerText: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.primary },
-  readOnlyEvent: { ...theme.typography.body, fontWeight: '600', color: theme.colors.text.primary },
+  providerLinked: { ...theme.typography.bodySmall, color: financeColors.meta },
 });

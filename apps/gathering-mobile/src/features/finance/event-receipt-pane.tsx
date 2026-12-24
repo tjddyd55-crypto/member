@@ -9,6 +9,7 @@ import type { GatheringReceiptView } from '@member/contracts';
 import { api } from '../../api/client';
 import { Body, Button, ErrorState, LoadingState, Notice } from '../../design/ui';
 import { theme } from '../../theme';
+import { financeColors, financeTypography } from './financeTheme';
 import { canOpenMediaPicker } from '../media/picker-access';
 import { MediaViewer } from '../media/MediaViewer';
 import { prepareAsset, putPreparedFile } from '../media/prepare';
@@ -195,7 +196,7 @@ export function EventReceiptPane({
   return (
     <View style={styles.stack}>
       {!viewer ? dialog : null}
-      <Text style={styles.line}>영수증</Text>
+      <Text style={styles.sectionTitle}>영수증</Text>
       {message ? <Notice>{message}</Notice> : null}
       {receiptUploadMessage ? <Notice>{receiptUploadMessage}</Notice> : null}
       {receipts.length === 0 ? <Body>등록된 영수증이 없습니다</Body> : null}
@@ -261,5 +262,6 @@ const styles = StyleSheet.create({
   stack: { gap: theme.space[12] },
   row: { gap: theme.space[8], flexDirection: 'row', flexWrap: 'wrap' },
   line: { ...theme.typography.body, color: theme.colors.text.primary },
+  sectionTitle: { ...financeTypography.sectionLabel, color: financeColors.sectionLabel },
   thumb: { width: 96, height: 96, borderRadius: theme.radius[12] },
 });

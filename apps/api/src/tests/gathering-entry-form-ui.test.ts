@@ -21,16 +21,29 @@ describe('내역 추가 화면 (HA-09)', () => {
     expect(entrySource).toContain("'찬조·협찬'");
   });
 
-  it('찬조 잔액 미반영 안내와 선택 필드 문구를 쓴다', () => {
-    expect(entrySource).toContain('잔액에 반영되지 않습니다');
-    expect(entrySource).toContain('금액 또는 추정가액 (선택)');
-    expect(entrySource).toContain('내용 (선택)');
-    expect(entrySource).toContain('수량 (선택)');
+  it('찬조 안내 배너·수량·찬조/협찬 구분·거래처/지급 대상을 두지 않는다 (JCI-23)', () => {
+    expect(entrySource).not.toContain('잔액에 반영되지 않습니다');
+    expect(entrySource).not.toContain('수량 (선택)');
+    expect(entrySource).not.toContain("'HYEOPCHAN', '협찬'");
+    expect(entrySource).not.toContain('지급 대상');
+    expect(entrySource).not.toContain('거래처');
+    expect(entrySource).toContain('내용 또는 금액 (선택)');
+    expect(entrySource).toContain('관련 회원 (선택)');
   });
 
-  it('제공자 회원 선택·직접 입력 토글을 둔다', () => {
+  it('제공자는 기본 직접 입력 + 오른쪽 회원 선택 버튼 하나로 둔다 (JCI-23)', () => {
     expect(entrySource).toContain('회원 선택');
-    expect(entrySource).toContain('직접 입력');
+    expect(entrySource).not.toContain('label="직접 입력"');
+    expect(entrySource).toContain('styles.providerRow');
+    expect(entrySource).toContain('accessibilityLabel="제공자"');
+  });
+
+  it('행사 안에서 연 입력 화면은 관련 행사를 숨기고 eventId는 그대로 저장한다 (JCI-23)', () => {
+    expect(entrySource).not.toContain('관련 행사</Body>');
+    expect(entrySource).not.toContain('readOnlyEvent');
+    expect(entrySource.match(/\{lockEventContext \? null : \(/g)).toHaveLength(2);
+    expect(entrySource).toContain('lockEventContext && initialEventId ? initialEventId : txnEventId');
+    expect(entrySource).toContain('lockEventContext && initialEventId ? initialEventId : sponsorDraft.eventId');
   });
 
   it('저장 중복 방지 savingRef·saving 가드를 쓴다', () => {

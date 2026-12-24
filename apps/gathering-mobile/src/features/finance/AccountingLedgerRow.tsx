@@ -7,6 +7,7 @@ import { financeAmountColor, financeColors, financeTypography } from './financeT
  * 재무 거래 행 (평면·전체 너비, 카드 중첩 없음).
  * - variant 'ledger' (회계 탭 전체 내역): 날짜 · 항목명 · 구분(· 관련 행사) · 금액 · 메모
  * - variant 'event' (행사 재무·영수증): 날짜 · 항목명 · 금액 · 메모만 (행사명·구분 라벨 생략)
+ * 스폰 행은 두 variant 모두 항목명 아래에 '제공자 이름'을 함께 보여 준다.
  * 색상은 financeTheme SSOT를 따른다.
  */
 export function AccountingLedgerRow({
@@ -51,6 +52,11 @@ export function AccountingLedgerRow({
               </Text>
               {row.eventLabel ? <Text style={styles.event}>· {row.eventLabel}</Text> : null}
             </View>
+          ) : null}
+          {row.providerName ? (
+            <Text style={styles.provider} numberOfLines={1}>
+              제공자 {row.providerName}
+            </Text>
           ) : null}
           {detail ? (
             <Text style={styles.memo} numberOfLines={2}>
@@ -97,5 +103,6 @@ const styles = StyleSheet.create({
   kind: { ...financeTypography.meta, color: financeColors.meta },
   event: { ...financeTypography.meta, color: financeColors.metaLight },
   memo: { ...financeTypography.meta, color: financeColors.meta },
+  provider: { ...financeTypography.meta, color: financeColors.sectionLabel, fontWeight: '600' },
   amount: { ...financeTypography.amount, textAlign: 'right' },
 });

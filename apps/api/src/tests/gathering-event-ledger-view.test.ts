@@ -145,6 +145,6 @@ describe('행사 장부 표시 (HA-10)', () => {
   });
 
   it('찬조 안내 문구를 고정한다', () => {
-    expect(EVENT_SPONSORSHIP_NOTICE).toContain('현금 협찬은 수입으로 따로 기록합니다.');
+    expect(EVENT_SPONSORSHIP_NOTICE).toContain('현금 스폰은 수입으로 따로 기록합니다.');
   });
 });

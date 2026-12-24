@@ -6,7 +6,7 @@ import type {
 } from '@member/contracts';
 
 export const EVENT_SPONSORSHIP_NOTICE =
-  '찬조·협찬은 기록용이며 수입·지출·잔액에 포함되지 않습니다. 현금 협찬은 수입으로 따로 기록합니다.';
+  '스폰은 기록용이며 수입·지출·잔액에 포함되지 않습니다. 현금 스폰은 수입으로 따로 기록합니다.';
 
 export function eventBalanceWon(incomeWon: number, expenseWon: number): number {
   return incomeWon - expenseWon;
@@ -50,7 +50,7 @@ export function formatEventCardMeta(event: {
 }): string | null {
   const parts: string[] = [];
   if (typeof event.sponsorshipCount === 'number' && event.sponsorshipCount > 0) {
-    parts.push(`찬조 ${event.sponsorshipCount}건`);
+    parts.push(`스폰 ${event.sponsorshipCount}건`);
   }
   if (typeof event.receiptCount === 'number' && event.receiptCount > 0) {
     parts.push(`영수증 ${event.receiptCount}장`);

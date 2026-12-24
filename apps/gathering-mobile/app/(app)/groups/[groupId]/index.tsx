@@ -381,7 +381,7 @@ function MembersPane({
             <View style={styles.memberActions}>
               {canFinanceRead ? (
                 <Button
-                  label="찬조·협찬 이력"
+                  label="스폰 이력"
                   variant="text"
                   onPress={() => {
                     const membershipId = memberMenu.membershipId;

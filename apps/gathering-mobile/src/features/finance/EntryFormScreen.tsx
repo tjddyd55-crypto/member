@@ -125,7 +125,7 @@ export function EntryFormScreen({
         const page = await api.yearSponsorships(groupId, result.year);
         const row = page.items.find((item) => item.id === sponsorshipId);
         if (!row) {
-          setLoadError('찬조·협찬 기록을 찾을 수 없습니다.');
+          setLoadError('스폰 기록을 찾을 수 없습니다.');
           return;
         }
         setSponsorDraft(sponsorshipViewToDraft(row));
@@ -380,7 +380,7 @@ export function EntryFormScreen({
       }
       router.back();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : '찬조·협찬을 저장하지 못했습니다.');
+      setFormError(error instanceof Error ? error.message : '스폰을 저장하지 못했습니다.');
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -389,7 +389,7 @@ export function EntryFormScreen({
 
   const removeSponsorship = () => {
     if (!sponsorshipId || savingRef.current) return;
-    alert('이 찬조·협찬 기록을 삭제할까요?', undefined, [
+    alert('이 스폰 기록을 삭제할까요?', undefined, [
       { text: '취소', style: 'cancel' },
       {
         text: '삭제',
@@ -438,7 +438,7 @@ export function EntryFormScreen({
   if (yearClosed) {
     return (
       <Screen scroll>
-        <Text style={styles.title}>{editingSponsorship ? '찬조·협찬 수정' : '내역 추가'}</Text>
+        <Text style={styles.title}>{editingSponsorship ? '스폰 수정' : '내역 추가'}</Text>
         <Notice>
           {editingSponsorship
             ? '마감된 회계연도의 기록은 수정·삭제할 수 없습니다.'
@@ -452,14 +452,14 @@ export function EntryFormScreen({
 
   return (
     <Screen scroll>
-      <Text style={styles.title}>{editingSponsorship ? '찬조·협찬 수정' : '내역 추가'}</Text>
+      <Text style={styles.title}>{editingSponsorship ? '스폰 수정' : '내역 추가'}</Text>
       {editingSponsorship ? null : (
       <View style={styles.segmentRow}>
         {(
           [
             ['income', '수입'],
             ['expense', '지출'],
-            ['sponsorship', '찬조·협찬'],
+            ['sponsorship', '스폰'],
           ] as const
         ).map(([key, label]) => (
           <Pressable

@@ -48,7 +48,7 @@ describe('찬조·협찬 수정·삭제 UI', () => {
     );
     for (const file of [main, eventLedger, members]) {
       expect(file).toContain('sponsorshipEditHref');
-      expect(file).toContain("accessibilityLabel=\"찬조·협찬 수정\"");
+      expect(file).toContain("accessibilityLabel=\"스폰 수정\"");
       expect(file).toContain('canOpenSponsorshipEditor');
     }
     expect(main).toContain("item.entryType === 'SPONSORSHIP'");
@@ -64,7 +64,7 @@ describe('찬조·협찬 수정·삭제 UI', () => {
     expect(add).toContain('sponsorshipId');
     expect(entry).toContain('api.updateSponsorship');
     expect(entry).toContain('.deleteSponsorship');
-    expect(entry).toContain('이 찬조·협찬 기록을 삭제할까요?');
+    expect(entry).toContain('이 스폰 기록을 삭제할까요?');
     expect(entry).toContain('마감된 회계연도의 기록은 수정·삭제할 수 없습니다.');
     expect(client).toContain("method: 'PATCH'");
     expect(client).toContain('deleteSponsorship');

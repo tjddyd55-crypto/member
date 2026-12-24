@@ -7,7 +7,7 @@ export const LEDGER_FILTER_CHIPS: ReadonlyArray<{ type: LedgerFilterType; label:
   { type: 'all', label: '전체' },
   { type: 'income', label: '수입' },
   { type: 'expense', label: '지출' },
-  { type: 'sponsorship', label: '찬조·협찬' },
+  { type: 'sponsorship', label: '스폰' },
 ];
 
 export type LedgerRowPresentation = {
@@ -54,10 +54,7 @@ export function duesEntryNotice(label: string) {
 
 function kindLabelFor(item: GatheringLedgerItem): string {
   if (item.entryType === 'SPONSORSHIP') {
-    const kind = item.sponsorship?.kind;
-    if (kind === 'CHANJO') return '찬조';
-    if (kind === 'HYEOPCHAN') return '협찬';
-    return '찬조·협찬';
+    return '스폰';
   }
   if (item.entryType === 'CARRY_OVER_HANDOVER' || item.kind === 'CARRY_OVER') return '이월';
   if (item.entryType === 'DEFICIT_CARRY_OVER') return '이월';

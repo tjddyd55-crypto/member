@@ -221,9 +221,9 @@ export function EventLedgerDetailPane({
         })}
 
         <Text style={styles.sectionTitle}>
-          찬조·협찬 (잔액 미반영 {sponsorItems.length}건)
+          스폰 (잔액 미반영 {sponsorItems.length}건)
         </Text>
-        {sponsorItems.length === 0 ? <EmptyState title="찬조·협찬 기록이 없습니다" /> : null}
+        {sponsorItems.length === 0 ? <EmptyState title="스폰 기록이 없습니다" /> : null}
         {sponsorItems.map((item) => {
           const sponsorshipId = item.sponsorshipId ?? item.sponsorship?.id;
           const canEdit = canOpenSponsorshipEditor(writable) && Boolean(sponsorshipId);
@@ -234,7 +234,7 @@ export function EventLedgerDetailPane({
             <Pressable
               key={item.id}
               accessibilityRole="button"
-              accessibilityLabel="찬조·협찬 수정"
+              accessibilityLabel="스폰 수정"
               onPress={() => router.push(sponsorshipEditHref(groupId, sponsorshipId!))}
             >
               <AccountingLedgerRow item={item} eventTitles={eventTitles} variant="event" />

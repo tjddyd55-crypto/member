@@ -216,7 +216,7 @@ export function GroupFinancePane({
             >
               {formatWon(totals.balanceWon)}
             </Text>
-            <Text style={styles.balanceHint}>총수입 − 총지출 · 찬조·협찬은 반영되지 않음</Text>
+            <Text style={styles.balanceHint}>총수입 − 총지출 · 스폰은 반영되지 않음</Text>
           </View>
         </View>
       ) : null}
@@ -364,7 +364,7 @@ function AllLedgerTab({
             <Pressable
               key={item.id}
               accessibilityRole="button"
-              accessibilityLabel="찬조·협찬 수정"
+              accessibilityLabel="스폰 수정"
               onPress={() => router.push(sponsorshipEditHref(groupId, sponsorshipId))}
             >
               <AccountingLedgerRow item={item} eventTitles={eventTitles} />

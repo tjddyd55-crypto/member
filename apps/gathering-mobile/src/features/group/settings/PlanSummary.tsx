@@ -1,4 +1,3 @@
-import { SHOW_INVITATIONS } from '../../invitations/visibility';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { api } from '../../../api/client';
@@ -9,7 +8,7 @@ type Plan = Awaited<ReturnType<typeof api.subscription>>;
 const STATUS_LABEL: Record<string, string> = { ACTIVE: '이용 중', EXPIRED: '기간 만료', NONE: '이용권 없음' };
 const gb = (bytes: number) => `${(bytes / 1_000_000_000).toFixed(2)}GB`;
 
-/** STEP15: 모임 이용권 상태·만료·저장공간(초대장 용량 포함)과 공통 정책 표시. 결제 기능 없음. */
+/** STEP15: 모임 이용권 상태·만료·저장공간(초대장 용량 포함) 표시. */
 export function PlanSummary({ groupId }: { groupId: string }) {
   const [plan, setPlan] = useState<Plan | null>(null);
   useEffect(() => {
@@ -25,7 +24,6 @@ export function PlanSummary({ groupId }: { groupId: string }) {
     };
   }, [groupId]);
   if (!plan) return null;
-  const fee = plan.policy?.annualFeeWon ?? 60_000;
   return (
     <View style={styles.card} testID="group-plan-summary">
       <Text style={styles.title}>이용권·저장공간</Text>
@@ -38,9 +36,7 @@ export function PlanSummary({ groupId }: { groupId: string }) {
       {!plan.uploadsAllowed ? (
         <Text style={styles.warn}>지금은 새 자료를 올릴 수 없습니다. 기존 자료는 볼 수 있습니다.</Text>
       ) : null}
-      <Text style={styles.note}>
-        단체당 연 {fee.toLocaleString('ko-KR')}원 · 저장공간 단체당 50GB{SHOW_INVITATIONS ? ' · 초대장 무료 · 문자 별도 요금' : ''}
-      </Text>
+      <Text style={styles.note}>저장공간 단체당 50GB</Text>
     </View>
   );
 }

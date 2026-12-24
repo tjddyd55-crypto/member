@@ -9,7 +9,7 @@ import { isPaymentUrl } from '../../../../../src/features/invitations/is-payment
 import { clearInvitationLaunch, takeInvitationLaunch } from '../../../../../src/features/invitations/launch-session';
 import { theme } from '../../../../../src/theme';
 
-const PAYMENT_NOTICE = 'JCI 초대장은 무료입니다';
+const PAYMENT_NOTICE = '이 페이지는 앱에서 열 수 없습니다.';
 
 export default function InvitationEditorScreen() {
   const params = useLocalSearchParams<{ groupId: string; eventId?: string }>();

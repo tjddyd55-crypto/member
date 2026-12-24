@@ -30,7 +30,7 @@ describe('회계 메인 화면 구조 (HA-08)', () => {
   it('presentTotals 기반 요약과 찬조 미반영 안내를 표시한다', () => {
     expect(pane).toContain('presentTotals');
     expect(pane).toContain('올해 누적 수입 · 이월금 포함');
-    expect(pane).toContain('찬조·협찬은 반영되지 않음');
+    expect(pane).toContain('스폰은 반영되지 않음');
     expect(pane).not.toContain('기초잔액');
   });
   it('하단 추가 버튼 1개를 노출한다', () => {
@@ -80,7 +80,7 @@ describe('회계 메인 화면 구조 (HA-08)', () => {
     expect(mainSource).not.toContain("mimeType: 'application/pdf'");
   });
   it('전체 탭 필터 칩 4개 라벨을 쓴다', () => {
-    expect(LEDGER_FILTER_CHIPS.map((chip) => chip.label)).toEqual(['전체', '수입', '지출', '찬조·협찬']);
+    expect(LEDGER_FILTER_CHIPS.map((chip) => chip.label)).toEqual(['전체', '수입', '지출', '스폰']);
     for (const chip of LEDGER_FILTER_CHIPS) {
       expect(mainSource).toContain(chip.label);
     }
@@ -119,7 +119,7 @@ describe('ledger-view 표시 매핑', () => {
     const row = presentLedgerRow(item, eventTitles);
     expect(row.amountLabel).toBe('금액 없음');
     expect(row.badges).toContain('잔액 미반영');
-    expect(row.kindLabel).toBe('협찬');
+    expect(row.kindLabel).toBe('스폰');
     expect(row.sponsorshipRow).toBe(true);
   });
 

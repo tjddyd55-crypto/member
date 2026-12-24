@@ -110,3 +110,26 @@ export function sponsorshipViewToDraft(row: GatheringSponsorshipView): Sponsorsh
     eventId: row.eventId,
   };
 }
+
+/**
+ * '내용 또는 금액' 한 칸 ↔ 기존 API 필드(description, valueWon) 매핑.
+ * - 숫자(쉼표·'원' 허용)만 입력하면 금액(valueWon)으로 저장
+ * - 그 외 글자는 내용(description)으로 저장 (물품 찬조 등)
+ */
+export function sponsorshipContentFromDraft(draft: Pick<SponsorshipDraft, 'description' | 'valueAmount'>): string {
+  const description = draft.description.trim();
+  const amount = draft.valueAmount.trim();
+  if (description && amount) return description + ' (' + amount + '원)';
+  if (description) return description;
+  return amount;
+}
+
+export function sponsorshipContentToFields(raw: string): { description: string; valueAmount: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { description: '', valueAmount: '' };
+  const money = trimmed.replace(/\s*원$/, '');
+  if (/^[0-9][0-9,]*$/.test(money)) {
+    return { description: '', valueAmount: formatAmountInput(money) };
+  }
+  return { description: trimmed, valueAmount: '' };
+}

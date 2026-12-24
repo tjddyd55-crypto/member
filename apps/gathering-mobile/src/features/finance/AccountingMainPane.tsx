@@ -36,6 +36,9 @@ import { duesPaidLine, partitionDues } from './dues-tab-view';
 import { fiscalRange } from './fiscal-year';
 import { formatLedgerDate } from './ledger-view';
 import { AccountingLedgerRow } from './AccountingLedgerRow';
+import { MemberOrDirectInputField } from './MemberOrDirectInputField';
+import { SponsorshipProviderPickerSheet } from './SponsorshipProviderPickerSheet';
+import { financeAmountColor, financeColors } from './financeTheme';
 import { canOpenSponsorshipEditor, sponsorshipEditHref } from './sponsorship-edit';
 import {
   duesEntryNotice,
@@ -192,11 +195,13 @@ export function GroupFinancePane({
               label="총수입"
               hint={readOnly ? READ_ONLY_INCOME_HINT : '올해 누적 수입 · 이월금 포함'}
               value={formatWon(totals.totalIncomeWon)}
+              color={financeAmountColor('income')}
             />
             <SummaryHalf
               label="총지출"
               hint={readOnly ? READ_ONLY_EXPENSE_HINT : '올해 누적 지출'}
               value={formatWon(totals.totalExpenseWon)}
+              color={financeAmountColor('expense')}
             />
           </View>
           <View style={styles.balanceCard}>
@@ -206,12 +211,12 @@ export function GroupFinancePane({
             <Text
               style={[
                 styles.balanceValue,
-                totals.balanceWon < 0 && styles.balanceNegative,
+                { color: financeAmountColor('balance', totals.balanceWon < 0) },
               ]}
             >
               {formatWon(totals.balanceWon)}
             </Text>
-            <Text style={styles.balanceHint}>총수입 − 총지출 · 찬조·협찬은 반영되지 않음</Text>
+            <Text style={styles.balanceHint}>총수입 − 총지출 · 스폰은 반영되지 않음</Text>
           </View>
         </View>
       ) : null}
@@ -280,11 +285,11 @@ export function GroupFinancePane({
   );
 }
 
-function SummaryHalf({ label, hint, value }: { label: string; hint: string; value: string }) {
+function SummaryHalf({ label, hint, value, color }: { label: string; hint: string; value: string; color: string }) {
   return (
     <View style={styles.summaryHalf}>
       <Text style={styles.summaryLabel}>{label}</Text>
-      <Text style={styles.summaryValue} adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1}>
+      <Text style={[styles.summaryValue, { color }]} adjustsFontSizeToFit minimumFontScale={0.75} numberOfLines={1}>
         {value}
       </Text>
       <Text style={styles.summaryHint}>{hint}</Text>
@@ -359,7 +364,7 @@ function AllLedgerTab({
             <Pressable
               key={item.id}
               accessibilityRole="button"
-              accessibilityLabel="찬조·협찬 수정"
+              accessibilityLabel="스폰 수정"
               onPress={() => router.push(sponsorshipEditHref(groupId, sponsorshipId))}
             >
               <AccountingLedgerRow item={item} eventTitles={eventTitles} />
@@ -929,6 +934,26 @@ export function TransactionEditorModal({
   const [direction, setDirection] = useState<'INCOME' | 'EXPENSE'>(selected?.direction ?? 'EXPENSE');
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  /** 관련 회원: 회원 목록에서 고른 회원 id (직접 입력이면 null) */
+  const [relatedMemberId, setRelatedMemberId] = useState<string | null>(selected?.relatedMembershipId ?? null);
+  /** 관련 회원 입력칸에 보이는 이름 (직접 입력 또는 선택한 회원 이름) */
+  const [relatedText, setRelatedText] = useState(selected?.counterpartyName ?? '');
+  const [relatedMembers, setRelatedMembers] = useState<GatheringMemberView[]>([]);
+  const [relatedPickerOpen, setRelatedPickerOpen] = useState(false);
+
+  useEffect(() => {
+    void api
+      .members(groupId)
+      .then((res) => {
+        setRelatedMembers(res.items);
+        const id = selected?.relatedMembershipId;
+        if (id) {
+          const name = res.items.find((m) => m.membershipId === id)?.displayName;
+          if (name) setRelatedText((prev) => prev || name);
+        }
+      })
+      .catch(() => undefined);
+  }, [groupId, selected?.relatedMembershipId]);
   const duesHint = direction === 'INCOME' ? duesEntryNotice(label.trim()) : null;
 
   const save = async () => {
@@ -953,6 +978,9 @@ export function TransactionEditorModal({
         note: note.trim() || null,
         adjustment: selected?.adjustment,
         year: summaryYear,
+        // 수정 시 관련 회원을 빼먹으면 서버가 비우므로 항상 함께 보낸다 (입력칸을 비우면 해제)
+        relatedMembershipId: relatedMemberId,
+        counterpartyName: relatedMemberId ? null : relatedText.trim() || null,
       };
       if (selected) await api.updateTransaction(groupId, selected.id, body);
       else await api.createGeneralTransaction(groupId, body);
@@ -988,6 +1016,17 @@ export function TransactionEditorModal({
           value={formatAmountInput(amount)}
           onChangeText={(raw) => setAmount(formatAmountInput(raw))}
           keyboardType="number-pad"
+        />
+        <MemberOrDirectInputField
+          label="관련 회원 (선택)"
+          accessibilityLabel="관련 회원"
+          value={relatedText}
+          linked={relatedMemberId !== null}
+          onChangeText={(value) => {
+            setRelatedText(value);
+            setRelatedMemberId(null);
+          }}
+          onPressSelect={() => setRelatedPickerOpen(true)}
         />
         <TextField label="비고" value={note} onChangeText={setNote} multiline maxLength={500} />
         {duesHint ? <Notice>{duesHint}</Notice> : null}
@@ -1035,6 +1074,15 @@ export function TransactionEditorModal({
           </Pressable>
         ) : null}
         <Button label="닫기" disabled={saving} variant="text" onPress={onClose} />
+        <SponsorshipProviderPickerSheet
+          visible={relatedPickerOpen}
+          members={relatedMembers}
+          onClose={() => setRelatedPickerOpen(false)}
+          onPick={(member) => {
+            setRelatedMemberId(member.membershipId);
+            setRelatedText(member.displayName);
+          }}
+        />
         {dialog}
       </Screen>
     </Modal>
@@ -1050,7 +1098,7 @@ function dueLabel(status: string) {
 
 const styles = StyleSheet.create({
   stack: { gap: theme.space[16] },
-  sectionTitle: { ...theme.typography.bodySmall, fontWeight: '700', color: theme.colors.text.primary },
+  sectionTitle: { ...theme.typography.bodySmall, fontWeight: '700', color: financeColors.sectionLabel },
   row: { gap: theme.space[8], flexDirection: 'row', flexWrap: 'wrap' },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   headerText: { flex: 1, gap: 4 },
@@ -1074,8 +1122,8 @@ const styles = StyleSheet.create({
     padding: theme.space[12],
     gap: 4,
   },
-  summaryLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.primary },
-  summaryHint: { fontSize: 12, color: theme.colors.text.secondary },
+  summaryLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: financeColors.sectionLabel },
+  summaryHint: { fontSize: 12, color: financeColors.meta },
   summaryValue: { fontSize: 18, fontVariant: ['tabular-nums'], fontWeight: '700', color: theme.colors.text.primary },
   balanceCard: {
     backgroundColor: theme.colors.bg.default,
@@ -1085,10 +1133,10 @@ const styles = StyleSheet.create({
     padding: theme.space[12],
     gap: 6,
   },
-  balanceLabel: { color: theme.colors.text.secondary, fontSize: 14, fontWeight: '600' },
+  balanceLabel: { color: financeColors.sectionLabel, fontSize: 14, fontWeight: '600' },
   balanceValue: { color: theme.colors.text.primary, fontSize: 21, fontVariant: ['tabular-nums'], fontWeight: '700' },
   balanceNegative: { color: '#B42318' },
-  balanceHint: { color: theme.colors.text.secondary, fontSize: 12 },
+  balanceHint: { color: financeColors.meta, fontSize: 12 },
   mainTabs: {
     flexDirection: 'row',
     borderRadius: theme.radius[12],

@@ -19,7 +19,7 @@ const QUICK_ACTION_LABELS: Record<string, string> = {
   EVENT_CREATE: '행사 만들기',
   PHOTO_UPLOAD: '사진 올리기',
   TRANSACTION_ADD: '수입·지출',
-  SPONSORSHIP_ADD: '찬조·협찬',
+  SPONSORSHIP_ADD: '스폰',
   MEMBER_MANAGE: '회원 관리',
 };
 

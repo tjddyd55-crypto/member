@@ -242,31 +242,37 @@ function EventDetail({
           )}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
-          {EVENT_TABS.map(([id, label]) => (
-            <Pressable
-              key={id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === id }}
-              style={[styles.tab, tab === id && styles.selectedTab]}
-              onPress={() => selectTab(id)}
-            >
-              <Text
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-                maxFontSizeMultiplier={1.3}
-                numberOfLines={1}
-                style={[
-                  styles.tabLabel,
-                  { fontSize: tabLabelSize },
-                  tab === id && styles.selectedLabel,
-                ]}
+        <View style={styles.tabStrip}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.tabs}
+          >
+            {EVENT_TABS.map(([id, label]) => (
+              <Pressable
+                key={id}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: tab === id }}
+                style={[styles.tab, tab === id && styles.selectedTab]}
+                onPress={() => selectTab(id)}
               >
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+                <Text
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  maxFontSizeMultiplier={1.3}
+                  numberOfLines={1}
+                  style={[
+                    styles.tabLabel,
+                    { fontSize: tabLabelSize },
+                    tab === id && styles.selectedLabel,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
       </>
     ) : undefined;
   return (
@@ -419,7 +425,7 @@ function EventDetail({
               onRequestClose={() => {
                 if (!saving) setEditing(false);
               }}
-            >
+          >
               <Screen modal>
                 <Text style={styles.modalTitle}>행사 수정</Text>
                 <TextField label="행사명" value={title} onChangeText={setTitle} maxLength={80} />
@@ -485,7 +491,17 @@ const styles = StyleSheet.create({
   backLabel: { fontSize: 22, color: theme.colors.text.secondary },
   edit: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },
   editLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.primary.default },
-  tabs: { flexGrow: 1, flexDirection: 'row', gap: 2 },
+  // 종이 인덱스 탭: 탭 뒤 배경은 위 헤더와 같은 흰색으로 두어 각 탭의 둥근 윗모서리가 또렷하게 보이게 하고,
+  // 탭 사이를 간격(6)으로 띄운 뒤 탭 줄 아래 1px 선을 전체 폭으로 이어서 긋는다.
+  // 선택된 탭은 흰색으로 그 선을 덮어 아래 본문 흰 면과 하나로 이어진다.
+  tabStrip: {
+    backgroundColor: '#FFFFFF',
+    paddingTop: 8,
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+  },
+  tabs: { flexGrow: 1, flexDirection: 'row', gap: 6, alignItems: 'flex-end' },
   tab: {
     flex: 1,
     minWidth: 80,
@@ -493,19 +509,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    backgroundColor: '#ECEFF3',
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#EDF2F7',
   },
-  tabLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.text.secondary },
-  selectedLabel: { color: theme.colors.text.primary },
+  tabLabel: { fontSize: 14, fontWeight: '600', color: '#64748B' },
+  selectedLabel: { color: '#0F172A', fontWeight: '700' },
   selectedTab: {
-    backgroundColor: theme.colors.bg.subtle,
-    borderTopWidth: 2,
-    borderColor: theme.colors.text.primary,
+    backgroundColor: '#FFFFFF',
+    borderColor: '#CBD5E1',
+    borderBottomWidth: 0,
+    marginBottom: -1,
+    zIndex: 2,
   },
+  // 인덱스 탭 아래 흰 본문: 상단 여백 20을 두어 내용이 탭 줄에 붙지 않고 인덱스 페이지 안에 놓이게 한다.
   content: {
-    paddingVertical: 12,
+    paddingTop: 20,
+    paddingBottom: 12,
     marginTop: -theme.layout.horizontalGutter,
     gap: 12,
   },

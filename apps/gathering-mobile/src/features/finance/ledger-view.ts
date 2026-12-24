@@ -7,7 +7,7 @@ export const LEDGER_FILTER_CHIPS: ReadonlyArray<{ type: LedgerFilterType; label:
   { type: 'all', label: '전체' },
   { type: 'income', label: '수입' },
   { type: 'expense', label: '지출' },
-  { type: 'sponsorship', label: '찬조·협찬' },
+  { type: 'sponsorship', label: '스폰' },
 ];
 
 export type LedgerRowPresentation = {
@@ -20,6 +20,12 @@ export type LedgerRowPresentation = {
   sponsorshipRow: boolean;
   readOnly: boolean;
   amountTone: 'default' | 'negative' | 'muted';
+  /** 금액 의미 색 (SSOT financeColors) */
+  amountKind: 'income' | 'expense' | 'sponsorship' | 'muted' | 'balance';
+  /** 거래 메모(비고) */
+  memo: string | null;
+  /** 찬조 내용(물품 설명 등) */
+  detail: string | null;
 };
 
 const SPONSORSHIP_BG = '#FBF6EC';
@@ -48,10 +54,7 @@ export function duesEntryNotice(label: string) {
 
 function kindLabelFor(item: GatheringLedgerItem): string {
   if (item.entryType === 'SPONSORSHIP') {
-    const kind = item.sponsorship?.kind;
-    if (kind === 'CHANJO') return '찬조';
-    if (kind === 'HYEOPCHAN') return '협찬';
-    return '찬조·협찬';
+    return '스폰';
   }
   if (item.entryType === 'CARRY_OVER_HANDOVER' || item.kind === 'CARRY_OVER') return '이월';
   if (item.entryType === 'DEFICIT_CARRY_OVER') return '이월';
@@ -83,7 +86,7 @@ function amountLabelFor(item: GatheringLedgerItem): { label: string; tone: Ledge
   }
   const signed = item.direction === 'EXPENSE' ? -item.amountWon : item.amountWon;
   return {
-    label: formatWon(signed),
+    label: signed < 0 ? formatWon(signed) : `+${formatWon(signed)}`,
     tone: signed < 0 ? 'negative' : 'default',
   };
 }
@@ -107,7 +110,31 @@ export function presentLedgerRow(
       item.entryType === 'CARRY_OVER_HANDOVER' ||
       item.entryType === 'DEFICIT_CARRY_OVER',
     amountTone,
+    amountKind: amountKindFor(item, amountTone),
+    memo: memoFor(item),
+    detail:
+      item.entryType === 'SPONSORSHIP' ? item.sponsorship?.description?.trim() || null : null,
   };
+}
+
+function amountKindFor(
+  item: GatheringLedgerItem,
+  tone: LedgerRowPresentation['amountTone'],
+): LedgerRowPresentation['amountKind'] {
+  if (item.entryType === 'SPONSORSHIP') return tone === 'muted' ? 'muted' : 'sponsorship';
+  if (
+    item.entryType === 'DUES_TOTAL' ||
+    item.entryType === 'CARRY_OVER_HANDOVER' ||
+    item.entryType === 'DEFICIT_CARRY_OVER'
+  ) {
+    return item.direction === 'EXPENSE' ? 'expense' : 'balance';
+  }
+  return item.direction === 'EXPENSE' ? 'expense' : 'income';
+}
+
+function memoFor(item: GatheringLedgerItem): string | null {
+  const note = item.transaction?.note ?? item.sponsorship?.note ?? null;
+  return note?.trim() ? note.trim() : null;
 }
 
 export function ledgerFilterQuery(type: LedgerFilterType): LedgerFilterType {

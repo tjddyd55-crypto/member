@@ -26,6 +26,8 @@ export type LedgerRowPresentation = {
   memo: string | null;
   /** 찬조 내용(물품 설명 등) */
   detail: string | null;
+  /** 스폰 제공자 이름 (스폰 행에서만, 없으면 null) */
+  providerName: string | null;
 };
 
 const SPONSORSHIP_BG = '#FBF6EC';
@@ -114,6 +116,9 @@ export function presentLedgerRow(
     memo: memoFor(item),
     detail:
       item.entryType === 'SPONSORSHIP' ? item.sponsorship?.description?.trim() || null : null,
+
+    providerName:
+      item.entryType === 'SPONSORSHIP' ? item.sponsorship?.providerName?.trim() || null : null,
   };
 }
 

@@ -9,7 +9,7 @@ import {
   Platform,
   Modal,
   Pressable,
-  ScrollView,
+
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -76,7 +76,8 @@ function EventDetail({
 }) {
   const { width, fontScale } = useWindowDimensions();
   const showToast = useToast();
-  const tabLabelSize = eventTabLabelSize(Math.max(328, width - 2 * theme.layout.horizontalGutter), fontScale);
+  // 탭 줄 실제 폭 = 화면 폭 - 헤더 좌우 여백(12x2) - 탭 줄 좌우 여백(12x2)
+  const tabLabelSize = eventTabLabelSize(Math.max(240, width - 4 * theme.layout.horizontalGutter), fontScale);
   const [tab, setTab] = useState(initialTab);
   const [visited, setVisited] = useState<EventTab[]>([initialTab]);
   const [event, setEvent] = useState<GatheringEventView | null>(null);
@@ -243,17 +244,15 @@ function EventDetail({
         </View>
 
         <View style={styles.tabStrip}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.tabs}
-          >
+          {/* 뒤 레이어: 탭 줄 아래 전체 폭 1px 선. 선택된 탭의 흰 아래 테두리가 이 선을 덮는다. */}
+          <View pointerEvents="none" style={styles.tabBaseline} />
+          <View style={styles.tabs}>
             {EVENT_TABS.map(([id, label]) => (
               <Pressable
                 key={id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: tab === id }}
-                style={[styles.tab, tab === id && styles.selectedTab]}
+                style={[styles.tab, tab === id ? styles.selectedTab : styles.inactiveTab]}
                 onPress={() => selectTab(id)}
               >
                 <Text
@@ -271,7 +270,7 @@ function EventDetail({
                 </Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         </View>
       </>
     ) : undefined;
@@ -491,39 +490,52 @@ const styles = StyleSheet.create({
   backLabel: { fontSize: 22, color: theme.colors.text.secondary },
   edit: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },
   editLabel: { fontSize: 14, fontWeight: '600', color: theme.colors.primary.default },
-  // 종이 인덱스 탭: 탭 뒤 배경은 위 헤더와 같은 흰색으로 두어 각 탭의 둥근 윗모서리가 또렷하게 보이게 하고,
-  // 탭 사이를 간격(6)으로 띄운 뒤 탭 줄 아래 1px 선을 전체 폭으로 이어서 긋는다.
-  // 선택된 탭은 흰색으로 그 선을 덮어 아래 본문 흰 면과 하나로 이어진다.
+  // 종이 인덱스 탭: 탭 뒤 배경은 위 헤더와 같은 흰색, 탭 사이 간격 5.
+  // 하단 1px 선은 tabStrip의 borderBottom이 아니라 뒤 레이어(tabBaseline)로 그리고,
+  // 선택된 탭이 자기 아래 테두리(흰색 1px)로 그 선을 덮어 본문 흰 면과 한 장으로 이어진다.
+  // 음수 마진에 의존하지 않으므로 Android의 클리핑에도 선택 탭 아래 선이 남지 않는다.
   tabStrip: {
     backgroundColor: '#FFFFFF',
     paddingTop: 8,
     paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#CBD5E1',
+    position: 'relative',
   },
-  tabs: { flexGrow: 1, flexDirection: 'row', gap: 6, alignItems: 'flex-end' },
+  tabBaseline: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 1,
+    backgroundColor: '#CBD5E1',
+  },
+  // 가로 스크롤 없이 4개 탭이 한 화면 폭에 들어간다 (각 탭 flex: 1).
+  tabs: { flexDirection: 'row', gap: 5 },
   tab: {
     flex: 1,
-    minWidth: 80,
+    minWidth: 0,
     minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3,
+    paddingVertical: 10,
+    paddingHorizontal: 2,
     borderTopLeftRadius: 10,
     borderTopRightRadius: 10,
-    borderWidth: 1,
-    borderBottomWidth: 0,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
     borderColor: '#CBD5E1',
+  },
+  inactiveTab: {
     backgroundColor: '#EDF2F7',
+    borderBottomColor: '#CBD5E1',
   },
   tabLabel: { fontSize: 14, fontWeight: '600', color: '#64748B' },
   selectedLabel: { color: '#0F172A', fontWeight: '700' },
   selectedTab: {
     backgroundColor: '#FFFFFF',
     borderColor: '#CBD5E1',
-    borderBottomWidth: 0,
-    marginBottom: -1,
-    zIndex: 2,
+    borderBottomColor: '#FFFFFF',
   },
   // 인덱스 탭 아래 흰 본문: 상단 여백 20을 두어 내용이 탭 줄에 붙지 않고 인덱스 페이지 안에 놓이게 한다.
   content: {

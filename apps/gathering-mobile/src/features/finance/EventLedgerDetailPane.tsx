@@ -147,32 +147,55 @@ export function EventLedgerDetailPane({
   const body = (
     <View style={styles.stack}>
         {!embedded ? (
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push(`/(app)/groups/${groupId}/events/${eventId}`)}
-          >
-            <Text style={styles.eventDetailLink}>행사 상세 보기</Text>
-          </Pressable>
+          <View style={styles.standaloneHeader}>
+            <Text accessibilityRole="header" numberOfLines={2} style={styles.standaloneTitle}>
+              {ledger.event.title}
+            </Text>
+            <Pressable
+              accessibilityRole="link"
+              hitSlop={8}
+              onPress={() => router.push(`/(app)/groups/${groupId}/events/${eventId}`)}
+            >
+              <Text style={styles.eventDetailLink}>행사 상세 보기</Text>
+            </Pressable>
+          </View>
         ) : null}
 
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryTitle}>{ledger.event.title}</Text>
-          <Text style={styles.summaryMeta}>
-            {formatLedgerDate(ledger.event.startsAt)}
-            {ledger.event.place ? ` · ${ledger.event.place}` : ''}
-          </Text>
-          {ledger.receiptCount > 0 ? (
-            <View style={styles.receiptChip}>
-              <Text style={styles.receiptChipText}>영수증 {ledger.receiptCount}장</Text>
-            </View>
-          ) : null}
-          <View style={styles.totalsRow}>
-            <Text style={styles.totalsLine}>수입 {formatWon(ledger.incomeWon)}</Text>
-            <Text style={styles.totalsLine}>지출 {formatWon(ledger.expenseWon)}</Text>
+        <View
+          accessible
+          accessibilityLabel={`수입 ${formatWon(ledger.incomeWon)}, 지출 ${formatWon(ledger.expenseWon)}, 잔액 ${formatWon(ledger.balanceWon)}`}
+          style={styles.summaryBar}
+        >
+          <View style={styles.summaryCell}>
+            <Text style={styles.summaryLabel}>수입</Text>
+            <Text style={styles.summaryValue} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>
+              {formatWon(ledger.incomeWon)}
+            </Text>
           </View>
-          <Text style={styles.balanceValue}>{formatWon(ledger.balanceWon)}</Text>
-          <Text style={styles.balanceLabel}>잔액</Text>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryCell}>
+            <Text style={styles.summaryLabel}>지출</Text>
+            <Text style={styles.summaryValue} adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1}>
+              {formatWon(ledger.expenseWon)}
+            </Text>
+          </View>
+          <View style={styles.summaryDivider} />
+          <View style={styles.summaryCell}>
+            <Text style={styles.summaryLabel}>잔액</Text>
+            <Text
+              style={[styles.summaryValue, ledger.balanceWon < 0 && styles.summaryNegative]}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              numberOfLines={1}
+            >
+              {formatWon(ledger.balanceWon)}
+            </Text>
+          </View>
         </View>
+        <Text style={styles.summaryMeta}>
+          {formatLedgerDate(ledger.event.startsAt)}
+          {ledger.receiptCount > 0 ? ` · 영수증 ${ledger.receiptCount}장` : ''}
+        </Text>
 
         {message ? <Notice>{message}</Notice> : null}
 
@@ -222,16 +245,20 @@ export function EventLedgerDetailPane({
 
         {writable ? (
           <View style={styles.actionRow}>
+            <View style={styles.actionItem}>
             <Button
               label="찬조·협찬 기록"
               variant="secondary"
               onPress={() => router.push(financeAddHref(groupId, eventId, { sponsorship: true }, eventContext))}
             />
+            </View>
+            <View style={styles.actionItem}>
             <Button
               label="+ 거래 추가"
               variant="primary"
               onPress={() => router.push(financeAddHref(groupId, eventId, { type: 'expense' }, eventContext))}
             />
+            </View>
           </View>
         ) : null}
       </View>
@@ -258,28 +285,33 @@ export function EventLedgerDetailPane({
 
 const styles = StyleSheet.create({
   stack: { gap: theme.space[12] },
+  standaloneHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.space[8],
+  },
+  standaloneTitle: { ...theme.typography.body, fontSize: 18, fontWeight: '700', color: theme.colors.text.primary, flex: 1 },
   eventDetailLink: { ...theme.typography.bodySmall, color: '#1B3A6B', fontWeight: '600' },
-  summaryCard: {
-    backgroundColor: '#1B3A6B',
+  summaryBar: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    backgroundColor: theme.colors.bg.subtle,
     borderRadius: theme.radius[12],
-    padding: theme.space[12],
-    gap: 6,
+    paddingVertical: theme.space[12],
   },
-  summaryTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
-  summaryMeta: { color: '#C5D4EB', fontSize: 13 },
-  receiptChip: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+  summaryCell: { flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: theme.space[8] },
+  summaryDivider: { width: 1, backgroundColor: theme.colors.border.default },
+  summaryLabel: { ...theme.typography.bodySmall, fontWeight: '600', color: theme.colors.text.secondary },
+  summaryValue: {
+    fontSize: 17,
+    fontVariant: ['tabular-nums'],
+    fontWeight: '700',
+    color: theme.colors.text.primary,
   },
-  receiptChipText: { color: '#E8EEF7', fontSize: 12, fontWeight: '600' },
-  totalsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  totalsLine: { color: '#E8EEF7', fontSize: 13, fontWeight: '600' },
-  balanceValue: { color: '#FFFFFF', fontSize: 26, fontWeight: '700', marginTop: 4 },
-  balanceLabel: { color: '#C5D4EB', fontSize: 12 },
+  summaryNegative: { color: '#B42318' },
+  summaryMeta: { fontSize: 12, color: theme.colors.text.secondary, marginTop: -theme.space[4] },
   sectionTitle: { ...theme.typography.body, fontWeight: '700', color: theme.colors.text.primary },
-  actionRow: { gap: theme.space[8], marginTop: theme.space[8] },
+  actionRow: { flexDirection: 'row', gap: theme.space[8], marginTop: theme.space[8] },
+  actionItem: { flex: 1 },
 });
-

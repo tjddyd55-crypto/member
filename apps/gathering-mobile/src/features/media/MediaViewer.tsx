@@ -24,6 +24,8 @@ export type ViewerItem = {
   uri?: string;
   fileName?: string;
   canDelete?: boolean;
+  /** True when the signed-in member uploaded this item (report is hidden for own uploads). */
+  mine?: boolean;
 };
 
 // A single-item invocation is retained for the existing receipt preview.
@@ -38,6 +40,8 @@ export function MediaViewer(props: {
   onClose: () => void;
   onDelete?: (item: ViewerItem, index: number) => void;
   deleting?: boolean;
+  onReport?: (item: ViewerItem, index: number) => void;
+  reporting?: boolean;
 }) {
   const items = props.items ?? [
     { id: 'receipt', uri: props.uri, kind: props.kind ?? 'PHOTO', fileName: props.fileName },
@@ -121,6 +125,14 @@ export function MediaViewer(props: {
                 disabled={saving || !uri}
                 onPress={() => void download()}
               />
+              {props.onReport && !item.mine ? (
+                <Control
+                  label="신고"
+                  accessibilityLabel="신고"
+                  disabled={props.reporting}
+                  onPress={() => props.onReport?.(item, index)}
+                />
+              ) : null}
               {item.canDelete && props.onDelete ? (
                 <Control
                   label="삭제"

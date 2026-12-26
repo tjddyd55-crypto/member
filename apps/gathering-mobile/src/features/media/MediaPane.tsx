@@ -18,7 +18,7 @@ import {
 import { api, ApiError } from '../../api/client';
 import { Body, Button, EmptyState, ErrorState, Notice, Screen } from '../../design/ui';
 import { theme } from '../../theme';
-import { MediaViewer } from './MediaViewer';
+import { MediaViewer, type ViewerItem } from './MediaViewer';
 import { prepareAsset, putPreparedFile, type PreparedUpload } from './prepare';
 import { uploadBlockReason } from './upload-block';
 import { useToast } from '../../design/toast';
@@ -77,6 +77,8 @@ export function MediaPane({
   const selecting = selected.length > 0;
   const [deleting, setDeleting] = useState(false);
   const deletePending = useRef(false);
+  const [reporting, setReporting] = useState(false);
+  const reportPending = useRef(false);
   const [albumRevision, setAlbumRevision] = useState(0);
   const [gridWidth, setGridWidth] = useState(0);
   const { cellSize } = mediaGridLayout(gridWidth);
@@ -347,6 +349,33 @@ export function MediaPane({
       setDeleting(false);
     }
   };
+  const submitReport = async (item: ViewerItem, reason: string) => {
+    if (reportPending.current) return;
+    reportPending.current = true;
+    setReporting(true);
+    try {
+      await api.reportMedia(groupId, item.id, reason);
+      alert('신고 접수', '신고가 접수되었습니다.');
+    } catch (error) {
+      alert(
+        '신고 실패',
+        error instanceof Error ? error.message : '신고하지 못했습니다. 다시 시도해 주세요.',
+      );
+    } finally {
+      reportPending.current = false;
+      setReporting(false);
+    }
+  };
+  const reportReasons = ['부적절한 콘텐츠', '스팸·광고', '개인정보 노출', '기타'];
+  const confirmReport = (item: ViewerItem) =>
+    alert('사진·영상 신고', '신고 사유를 선택해 주세요. 운영진이 신고 내용을 확인합니다.', [
+      ...reportReasons.map((reason) => ({
+        text: reason,
+        onPress: () => void submitReport(item, reason),
+      })),
+      { text: '취소', style: 'cancel' as const },
+    ]);
+
   const confirmRemove = (assets: GatheringMediaView[], index?: number) =>
     alert(mediaDeletePrompt(assets), undefined, [
       { text: '취소', style: 'cancel' },
@@ -624,6 +653,8 @@ export function MediaPane({
               index,
             )
           }
+          reporting={reporting}
+          onReport={(item) => confirmReport(item)}
           initialIndex={viewer.initialIndex}
           resolveUri={async (item) => (await api.downloadMedia(groupId, item.id)).url}
           onClose={() => setViewer(null)}
